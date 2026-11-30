@@ -1,6 +1,17 @@
 (()=>{'use strict';
 const cfg=window.YEX_CONFIG||{};const configured=cfg.supabasePublishableKey&&cfg.supabasePublishableKey.startsWith('sb_publishable_');const sb=configured&&window.supabase?window.supabase.createClient(cfg.supabaseUrl,cfg.supabasePublishableKey,{auth:{detectSessionInUrl:true,autoRefreshToken:true,persistSession:true}}):null;
 window.sb = sb;
+// Validazione IBAN: normalizzazione, controllo formato e cifre di controllo (mod 97).
+function normalizzaIban(raw){return String(raw||'').replace(/\s+/g,'').toUpperCase()}
+function ibanValido(raw){
+ var s=normalizzaIban(raw);
+ if(!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s))return false;
+ if(s.slice(0,2)==='IT'&&s.length!==27)return false;
+ var r=s.slice(4)+s.slice(0,4),rem=0;
+ for(var i=0;i<r.length;i++){var c=r.charCodeAt(i),v=c>=65?String(c-55):r[i];for(var j=0;j<v.length;j++)rem=(rem*10+Number(v[j]))%97}
+ return rem===1;
+}
+function ibanGruppi(raw){return normalizzaIban(raw).replace(/(.{4})/g,'$1 ').trim()}
 const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=(n,d=2)=>Number(n||0).toLocaleString('it-IT',{minimumFractionDigits:d,maximumFractionDigits:d});const eur=n=>'€ '+fmt(n);const assets=[{id:'bitcoin',symbol:'BTC',name:'Bitcoin',icon:'₿'},{id:'ethereum',symbol:'ETH',name:'Ethereum',icon:'Ξ'},{id:'tether',symbol:'USDT',name:'Tether',icon:'₮'},{id:'solana',symbol:'SOL',name:'Solana',icon:'◎'},{id:'ripple',symbol:'XRP',name:'XRP',icon:'✕'},{id:'binancecoin',symbol:'BNB',name:'BNB',icon:'◇'}];let isAdmin=false,adminSelectedUser=null,adminStatusFilter='',session=null,profile=null,wallets=[],quotes={},history=[],selected='bitcoin',mode='login',lastFetch=0,loading=false;const toast=msg=>{const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),5500)};
 function authMode(m){mode=m;$('tabLogin').classList.toggle('active',m==='login');$('tabRegister').classList.toggle('active',m==='register');$('nameWrap').hidden=m!=='register';$('passwordWrap').hidden=m==='forgot';$('forgotLink').hidden=m!=='login';$('authTitle').textContent=m==='register'?'Crea il tuo conto':m==='forgot'?'Recupera la password':m==='recovery'?'Imposta una nuova password':'Accedi al tuo conto';$('authDesc').textContent=m==='register'?'Inizia il tuo percorso con YoungExchange.':m==='forgot'?'Ti invieremo un link per reimpostare la password.':m==='recovery'?'Scegli una nuova password di almeno 12 caratteri.':'Gestisci i tuoi asset con un’esperienza semplice e moderna.';$('authSubmit').innerHTML=(m==='register'?'Crea account':m==='forgot'?'Invia link di recupero':m==='recovery'?'Aggiorna password':'Accedi')+' <span>↗</span>';$('password').required=m!=='forgot';$('email').required=m!=='recovery';$('email').closest('form').querySelector('label[for=email]').hidden=m==='recovery';$('email').hidden=m==='recovery';$('password').autocomplete=m==='register'?'new-password':'current-password';$('authNote').textContent=m==='register'?'Riceverai un’email per confermare il tuo indirizzo.':m==='forgot'?'Controlla anche la cartella spam.':'Accesso protetto tramite Supabase Auth.'}
 for(const b of document.querySelectorAll('[data-mode]'))b.addEventListener('click',()=>authMode(b.dataset.mode));$('forgotLink').addEventListener('click',()=>authMode('forgot'));$('togglePassword').addEventListener('click',()=>{$('password').type=$('password').type==='password'?'text':'password'});
@@ -85,7 +96,7 @@ async function adminRpc(name,args={}){
  if(data==null)return [];
  return Array.isArray(data)?data:[data];
 }
-const adminSections=['users','deposits','withdrawals','transactions','balances','crypto','history','settings'];
+const adminSections=['users','deposits','withdrawals','transactions','balances','crypto','iban','history','settings'];
 let activeAdminSection='users';
 function adminTable(rows,columns){return '<div class="table-wrap"><table><thead><tr>'+columns.map(c=>'<th>'+esc(c[0])+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr>'+columns.map(c=>'<td>'+c[1](r)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+columns.length+'">Nessun dato disponibile.</td></tr>')+'</tbody></table></div>'}
 function adminTools(rows,kind){
@@ -153,14 +164,75 @@ async function adminSelectSection(section){
  const view=(title,body)=>{if(activeAdminSection===section&&workspace.isConnected)workspace.innerHTML='<section class="card"><h3>'+esc(title)+'</h3>'+body+'</section>'};
  try{
  if(section==='iban'){
-  view('Gestione IBAN Clienti',`<div class="form-grid" style="margin-top:16px">
-    <label>Cliente (ID utente)<input id="ibanUserId" placeholder="UUID utente" /></label>
-    <label>IBAN<input id="ibanInput" placeholder="IT60X0542811101000000123456" /></label>
-    <label>Banca<input id="ibanBank" placeholder="Nome banca" /></label>
-    <label>Intestatario<input id="ibanHolder" placeholder="Nome intestatario" /></label>
-    <label style="margin-top:12px">Note<input id="ibanNotes" placeholder="Note facoltative" /></label>
-  </div>
-  <button class="primary" style="margin-top:16px" onclick="(async function(){var u=document.getElementById('ibanUserId').value;var i=document.getElementById('ibanInput').value;if(!u||!i){alert('Inserisci ID e IBAN');return}var d={iban:i.trim(),bank_name:document.getElementById('ibanBank').value.trim(),account_holder:document.getElementById('ibanHolder').value.trim(),notes:document.getElementById('ibanNotes').value.trim()};localStorage.setItem('iban_'+u.trim(),JSON.stringify(d));try{var c=window.sb;if(!c)throw Error('no sb');var ref='IBAN:'+d.iban+'|'+d.bank_name+'|'+d.account_holder;var r=await c.from('client_iban_open').upsert({user_id:u.trim(),iban:d.iban,bank_name:d.bank_name,account_holder:d.account_holder,notes:d.notes},{onConflict:'user_id'});if(r.error)throw r.error;alert('IBAN salvato su Supabase')}catch(e){alert('Errore: '+e.message)}})()">Salva IBAN</button>`);
+  const users=await adminRpc('admin_list_users');
+  const {data:ibanRows,error:ibanError}=await sb.from('client_ibans').select('id,client_id,iban,intestatario,banca,causale,active,created_at,updated_at').order('created_at',{ascending:false});
+  if(ibanError)throw Error('client_ibans: '+ibanError.message+' — eseguire supabase/client_ibans_secure.sql nel database.');
+  const rows=ibanRows||[];
+  const emailOf=id=>{const u=users.find(x=>x.user_id===id);return u?.email||u?.display_name||id};
+  const clientOptions=list=>'<option value="">— Seleziona cliente —</option>'+list.map(u=>'<option value="'+esc(u.user_id)+'">'+esc(u.email||u.display_name||u.user_id)+'</option>').join('');
+  const ibanColumns=[
+   ['Cliente',r=>adminCell(emailOf(r.client_id))],
+   ['ID cliente',r=>adminCell(r.client_id)],
+   ['IBAN',r=>adminCell(ibanGruppi(r.iban))],
+   ['Intestatario',r=>adminCell(r.intestatario)],
+   ['Banca',r=>adminCell(r.banca)],
+   ['Causale',r=>adminCell(r.causale)],
+   ['Stato',r=>'<span class="tag">'+(r.active?'Attivo':'Disattivato')+'</span>'],
+   ['Aggiornato',r=>adminCell(adminDate(r.updated_at))],
+   ['Azioni',r=>r.active?'<button type="button" class="secondary-btn" data-iban-edit="'+esc(r.id)+'">Modifica</button> <button type="button" class="secondary-btn" data-iban-off="'+esc(r.id)+'">Disattiva</button>':'—']
+  ];
+  view('Gestione IBAN clienti',
+   '<p class="small">Assegna a ogni cliente l\'IBAN da usare per i depositi. L\'IBAN deve appartenere a un conto intestato alla società o a un servizio di IBAN virtuali autorizzato. Ogni salvataggio disattiva automaticamente l\'IBAN precedente e viene tracciato nel registro modifiche; nessun IBAN viene cancellato da questa interfaccia.</p>'
+   +'<form id="yeIbanForm"><label for="yeIbanSearch">Cerca cliente (email o ID)</label><input id="yeIbanSearch" placeholder="Filtra l\'elenco clienti…" autocomplete="off"><label for="yeIbanClient">Cliente</label><select id="yeIbanClient" required>'+clientOptions(users)+'</select>'
+   +'<label for="yeIbanValue">IBAN</label><input id="yeIbanValue" name="iban" required maxlength="42" placeholder="IT60X0542811101000000123456" autocomplete="off">'
+   +'<label for="yeIbanHolder">Intestatario</label><input id="yeIbanHolder" name="intestatario" required maxlength="140" placeholder="Intestatario del conto">'
+   +'<label for="yeIbanBank">Banca</label><input id="yeIbanBank" name="banca" maxlength="140" placeholder="Nome banca (facoltativo)">'
+   +'<label for="yeIbanRef">Causale / riferimento</label><input id="yeIbanRef" name="causale" maxlength="140" placeholder="Causale consigliata per il bonifico (facoltativa)">'
+   +'<div class="mt"><button class="primary" type="submit">Salva IBAN</button></div></form>'
+   +'<div class="divider"></div><h3>IBAN assegnati</h3>'+adminTable(rows,ibanColumns));
+  const form=workspace.querySelector('#yeIbanForm'),clientSel=workspace.querySelector('#yeIbanClient'),searchBox=workspace.querySelector('#yeIbanSearch');
+  searchBox.oninput=()=>{const q=searchBox.value.trim().toLocaleLowerCase();const keep=clientSel.value;clientSel.innerHTML=clientOptions(q?users.filter(u=>String(u.email||'').toLocaleLowerCase().includes(q)||String(u.display_name||'').toLocaleLowerCase().includes(q)||String(u.user_id||'').toLocaleLowerCase().includes(q)):users);if(keep&&[...clientSel.options].some(o=>o.value===keep))clientSel.value=keep};
+  form.onsubmit=async e=>{
+   e.preventDefault();
+   const clientId=clientSel.value;
+   if(!clientId){toast('Seleziona un cliente.');return}
+   const iban=normalizzaIban(workspace.querySelector('#yeIbanValue').value);
+   if(!ibanValido(iban)){toast('IBAN non valido: controlla formato e cifre di controllo (per l\'Italia 27 caratteri).');return}
+   const intestatario=workspace.querySelector('#yeIbanHolder').value.trim();
+   if(!intestatario){toast('Indica l\'intestatario del conto.');return}
+   if(!confirm('Confermi l\'assegnazione IBAN?\n\nCliente: '+emailOf(clientId)+'\nID cliente: '+clientId+'\nIBAN: '+ibanGruppi(iban)+'\nIntestatario: '+intestatario+'\n\nL\'eventuale IBAN attivo precedente verrà disattivato.'))return;
+   const submit=form.querySelector('[type=submit]');submit.disabled=true;
+   try{
+    const off=await sb.from('client_ibans').update({active:false}).eq('client_id',clientId).eq('active',true);
+    if(off.error)throw off.error;
+    const ins=await sb.from('client_ibans').insert({client_id:clientId,iban,intestatario,banca:workspace.querySelector('#yeIbanBank').value.trim()||null,causale:workspace.querySelector('#yeIbanRef').value.trim()||null});
+    if(ins.error)throw ins.error;
+    toast('IBAN salvato: il cliente lo vede subito nel pulsante Deposita.');
+    await adminSelectSection('iban');
+   }catch(err){adminErr(err);submit.disabled=false}
+  };
+  workspace.querySelectorAll('[data-iban-off]').forEach(b=>b.onclick=async()=>{
+   const row=rows.find(r=>r.id===b.dataset.ibanOff);if(!row)return;
+   if(!confirm('Disattivare l\'IBAN '+ibanGruppi(row.iban)+' del cliente '+emailOf(row.client_id)+'?\nIl cliente non vedrà più coordinate per il deposito finché non ne assegni uno nuovo.'))return;
+   b.disabled=true;
+   try{
+    const res=await sb.from('client_ibans').update({active:false}).eq('id',row.id);
+    if(res.error)throw res.error;
+    toast('IBAN disattivato.');
+    await adminSelectSection('iban');
+   }catch(err){adminErr(err);b.disabled=false}
+  });
+  workspace.querySelectorAll('[data-iban-edit]').forEach(b=>b.onclick=()=>{
+   const row=rows.find(r=>r.id===b.dataset.ibanEdit);if(!row)return;
+   if(![...clientSel.options].some(o=>o.value===row.client_id)){searchBox.value='';searchBox.oninput()}
+   clientSel.value=row.client_id;
+   workspace.querySelector('#yeIbanValue').value=row.iban;
+   workspace.querySelector('#yeIbanHolder').value=row.intestatario||'';
+   workspace.querySelector('#yeIbanBank').value=row.banca||'';
+   workspace.querySelector('#yeIbanRef').value=row.causale||'';
+   form.scrollIntoView({behavior:'smooth',block:'start'});
+   toast('Dati caricati nel modulo: salva per sostituire l\'IBAN attivo.');
+  });
   return;
 }
 if(section==='users'){
@@ -222,7 +294,8 @@ if(section==='users'){
  }catch(e){adminErr(e);view('Errore caricamento','<p class="small">'+esc(e.message||String(e))+'</p><button type="button" class="secondary-btn" data-admin-retry="'+esc(section)+'">Riprova</button>')}
 }
 document.addEventListener('click',event=>{const button=event.target.closest('[data-admin-section]');if(button)adminSelectSection(button.dataset.adminSection);const retry=event.target.closest('[data-admin-retry]');if(retry)adminSelectSection(retry.dataset.adminRetry)});
-async function loadAdmin(){if(!session||!isAdmin||location.hash.slice(1).split('?')[0]!=='admin')return;const workspace=$('adminWorkspace');if(workspace)await adminSelectSection(activeAdminSection)}
+async function loadAdmin(){if(!session||!isAdmin||location.hash.slice(1).split('?')[0]!=='admin')return;const requested=new URLSearchParams(location.hash.split('?')[1]||'').get('section');const workspace=$('adminWorkspace');if(workspace)await adminSelectSection(adminSections.includes(requested)?requested:activeAdminSection)}
+window.adminSelectSection=adminSelectSection;
 async function loadAdminUser(){const target=$('adminUserDetail');if(!target)return;const id=adminSelectedUser;if(!id){target.textContent='Seleziona un utente per visualizzare i suoi wallet e le sue operazioni.';return}target.textContent='Caricamento…';try{const [walletList,ops]=await Promise.all([adminRpc('admin_list_wallets',{p_user_id:id}),adminRpc('admin_list_operations',{p_user_id:id})]);if(adminSelectedUser!==id||!target.isConnected)return;target.innerHTML=`<h3>Wallet</h3><div class="table-wrap"><table><thead><tr><th>Valuta</th><th>Saldo</th><th>Impegnato</th><th>Disponibile</th></tr></thead><tbody>${walletList.map(w=>`<tr><td>${esc(w.currency)}</td><td>${fmt(w.total_balance,w.currency==='EUR'?2:8)}</td><td>${fmt(w.reserved_balance,w.currency==='EUR'?2:8)}</td><td>${fmt(w.available_balance,w.currency==='EUR'?2:8)}</td></tr>`).join('')||'<tr><td colspan="4">Nessun wallet.</td></tr>'}</tbody></table></div><h3 class="mt">Ultime operazioni (${ops.length})</h3><div class="table-wrap"><table><thead><tr><th>Data</th><th>Tipo</th><th>Importo</th><th>Stato</th><th>Destinazione</th></tr></thead><tbody>${ops.slice(0,30).map(r=>`<tr><td>${esc(adminDate(r.operation_date||r.created_at))}</td><td>${esc(adminOperationLabels[r.operation_type]||r.operation_type)}</td><td>${fmt(r.amount,r.currency==='EUR'?2:8)} ${esc(r.currency)}</td><td>${esc(adminStatusLabels[r.status]||r.status)}</td><td>${esc(r.destination_address||r.destination_iban||'—')}</td></tr>`).join('')||'<tr><td colspan="5">Nessuna operazione.</td></tr>'}</tbody></table></div>`}catch(e){adminErr(e);target.textContent='Errore nel caricamento dei dettagli.'}}
 async function adminPostEntry(event){
  event.preventDefault();if(!isAdmin||!session)return;
@@ -282,28 +355,29 @@ function openOperation(type){
  document.body.append(overlay);overlay.querySelector('.modal-close').onclick=()=>overlay.remove();
 if(type==='deposit' && session?.user?.id){
   (async ()=>{
+    const notice = overlay.querySelector('#yeOperationStatus');
+    if(!notice) return;
     try{
-      let data = null;
-      // Try profiles first (works across devices)
-      const {data:db} = await sb.from("client_iban_open").select("*").eq("user_id", session.user.id).maybeSingle();
-      if(db) data = db;
-      // Fallback to localStorage
-      if(!data){
-        const local = localStorage.getItem("iban_" + session.user.id);
-        if(local){ try{ data = JSON.parse(local); }catch(e){} }
+      // RLS restituisce solo la riga attiva del cliente collegato (auth.uid()).
+      const {data,error} = await sb.from('client_ibans').select('iban,intestatario,banca,causale').eq('active',true).maybeSingle();
+      if(error) throw error;
+      if(data && data.iban){
+        notice.innerHTML = '<strong>Coordinate bancarie per il deposito</strong><br>'+
+          'IBAN: <strong id="yeDepositIban">'+esc(ibanGruppi(data.iban))+'</strong> <button type="button" class="secondary-btn" id="yeCopyIban">Copia</button><br>'+
+          'Intestatario: <strong>'+esc(data.intestatario||'')+'</strong><br>'+
+          (data.banca?'Banca: '+esc(data.banca)+'<br>':'')+
+          (data.causale?'Causale da indicare: <strong>'+esc(data.causale)+'</strong><br>':'')+
+          '<span class="small">Effettua il bonifico solo da conti a te intestati e indica la causale richiesta.</span>';
+        notice.style.borderColor = '#19e68c';
+        const copy=overlay.querySelector('#yeCopyIban');
+        if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(normalizzaIban(data.iban));copy.textContent='Copiato ✓';setTimeout(()=>{copy.textContent='Copia'},2000)}catch(e){toast('Copia non riuscita: copia l\'IBAN manualmente.')}};
+      }else{
+        notice.textContent = 'Nessun IBAN assegnato al tuo conto. Contatta l\'assistenza.';
       }
-      if(!error && data){
-        const notice = overlay.querySelector('#yeOperationStatus');
-        if(notice){
-          notice.innerHTML = '<strong>Coordinate bancarie per il deposito:</strong><br>'+
-            'IBAN: <strong>'+esc(data.iban||'')+'</strong><br>'+
-            (data.bank_name?'Banca: '+esc(data.bank_name)+'<br>':'')+
-            (data.account_holder?'Intestatario: '+esc(data.account_holder)+'<br>':'')+
-            '<span class="small">Usa queste coordinate per il bonifico.</span>';
-          notice.style.borderColor = '#19e68c';
-        }
-      }
-    }catch(e){console.warn('IBAN non disponibile',e)}
+    }catch(e){
+      console.warn('Coordinate deposito non disponibili',e);
+      notice.textContent = 'Coordinate per il deposito non disponibili al momento. Riprova più tardi o contatta l\'assistenza.';
+    }
   })();
 }overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});
  const form=overlay.querySelector('form');form.onsubmit=async e=>{e.preventDefault();const submit=form.querySelector('[type=submit]');const status=overlay.querySelector('#yeOperationStatus');const data=new FormData(form);const amount=Number(data.get('amount'));if(!Number.isFinite(amount)||amount<=0){status.textContent='Inserisci un importo valido.';return}if(!sb||!session){status.textContent='Accedi al tuo conto per procedere.';return}
@@ -467,41 +541,3 @@ function drawSparkFallback(id,assetId){
 
 async function init(){if(!sb){$('authNote').textContent='Per attivare l’accesso inserisci la Publishable Key nel file config.js.';return}const {data:{session:s},error}=await sb.auth.getSession();if(error)toast(error.message);const recoveryLink=location.hash.includes('type=recovery')||location.search.includes('type=recovery');if(recoveryLink){$('authScreen').hidden=false;$('appScreen').hidden=true;authMode('recovery')}else if(s)await enter(s);sb.auth.onAuthStateChange((event,newSession)=>{if(event==='SIGNED_OUT'){if(mode!=='recovery')exit()}else if(event==='PASSWORD_RECOVERY'){session=null;$('appScreen').hidden=true;$('authScreen').hidden=false;authMode('recovery');toast('Inserisci una nuova password per completare il recupero.');}else if(event==='SIGNED_IN'&&newSession&&!session&&mode!=='recovery')setTimeout(()=>enter(newSession),0)});setInterval(()=>{if(session)fetchQuotes()},60000)}init();
 })();
-
-// Direct IBAN tile click
-document.addEventListener("click", function(e){
-  var tile = e.target.closest("[data-admin-section=iban]");
-  if(tile){
-    e.stopPropagation();
-    var content = document.getElementById("pageContent");
-    if(content){
-      content.innerHTML = `<section class="card">
-        <h3>Gestione IBAN Clienti</h3>
-        <p class="small">Inserisci le coordinate bancarie per un cliente.</p>
-        <div class="form-grid" style="margin-top:16px">
-          <label>Cliente (ID utente)<input id="ibanUserId" placeholder="UUID utente" /></label>
-          <label>IBAN<input id="ibanInput" placeholder="IT60X0542811101000000123456" /></label>
-          <label>Banca<input id="ibanBank" placeholder="Nome banca" /></label>
-          <label>Intestatario<input id="ibanHolder" placeholder="Nome intestatario" /></label>
-          <label style="margin-top:12px">Note<input id="ibanNotes" placeholder="Note facoltative" /></label>
-        </div>
-        <button class="primary" style="margin-top:16px" id="ibanSaveBtn">Salva IBAN</button>
-      </section>`;
-      document.getElementById("ibanSaveBtn").onclick = async function(){
-        var u = document.getElementById("ibanUserId").value;
-        var i = document.getElementById("ibanInput").value;
-        if(!u || !i){ alert("Inserisci ID e IBAN"); return; }
-        var d = {iban:i.trim(), bank_name:document.getElementById("ibanBank").value.trim(), account_holder:document.getElementById("ibanHolder").value.trim(), notes:document.getElementById("ibanNotes").value.trim()};
-        localStorage.setItem("iban_"+u.trim(), JSON.stringify(d));
-        try{
-          var c = window.sb;
-          if(!c) throw Error("no sb");
-          var ref = "IBAN:"+d.iban+"|"+d.bank_name+"|"+d.account_holder;
-          var r = await c.from("client_iban_open").upsert({user_id:u.trim(),iban:d.iban,bank_name:d.bank_name,account_holder:d.account_holder,notes:d.notes},{onConflict:"user_id"});
-          if(r.error) throw r.error;
-          alert("IBAN salvato su Supabase");
-        }catch(e){ alert("Errore: "+e.message); }
-      };
-    }
-  }
-}, true);
