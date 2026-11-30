@@ -34,3 +34,7 @@ select option {
   background: #0d1a17 !important;
   color: #edf8f2 !important;
 }
+
+/* Campi compilati automaticamente dal browser: mantieni lo stile scuro del tema (evita lo sfondo bianco dell'autofill). */
+input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus,select:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #10231b inset;box-shadow:0 0 0 1000px #10231b inset;-webkit-text-fill-color:var(--text);caret-color:var(--text);border:1px solid rgba(90,255,180,.35);transition:background-color 99999s ease-in-out 0s}
+input:autofill{box-shadow:0 0 0 1000px #10231b inset;-webkit-text-fill-color:var(--text)}
