@@ -166,7 +166,14 @@ async function adminSelectSection(section){
  if(section==='iban'){
   const users=await adminRpc('admin_list_users');
   const {data:ibanRows,error:ibanError}=await sb.from('client_ibans').select('id,client_id,iban,intestatario,banca,causale,active,created_at,updated_at').order('created_at',{ascending:false});
-  if(ibanError)throw Error('client_ibans: '+ibanError.message+' — eseguire supabase/client_ibans_secure.sql nel database.');
+  if(ibanError){
+   const code=ibanError.code||'';
+   if(code==='42703'||code==='42P01'||code==='PGRST205'||/does not exist|schema cache/i.test(ibanError.message||'')){
+    view('Gestione IBAN clienti','<p class="small">⚠ Il database non è ancora pronto per la gestione IBAN: va eseguito, una sola volta, lo script <strong>supabase/client_ibans_secure.sql</strong> nel SQL Editor di Supabase. Al termine riapri questa sezione.</p>');
+    return;
+   }
+   throw Error('client_ibans: '+ibanError.message);
+  }
   const rows=ibanRows||[];
   const emailOf=id=>{const u=users.find(x=>x.user_id===id);return u?.email||u?.display_name||id};
   const clientOptions=list=>'<option value="">— Seleziona cliente —</option>'+list.map(u=>'<option value="'+esc(u.user_id)+'">'+esc(u.email||u.display_name||u.user_id)+'</option>').join('');
