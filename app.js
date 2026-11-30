@@ -354,11 +354,14 @@ function openOperation(type){
  const depositCoords=type==='deposit'?'<div class="notice" id="yeDepositCoords" hidden></div>':'';
  overlay.innerHTML='<div class="modal ye-operation" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><button class="modal-close" aria-label="Chiudi">×</button><div class="eyebrow">YOUNGEXCHANGE / OPERAZIONI</div><h3>'+esc(title)+'</h3><p id="yeOperationIntro">'+esc(disclaimer)+'</p><form id="yeOperationForm">'+currency+depositCoords+amount+destination+swap+common+'<div class="notice" id="yeOperationStatus" role="status">I dati saranno verificati prima della registrazione.</div><button class="primary full mt" type="submit">'+(type==='transfer'?'Conferma trasferimento interno':'Invia richiesta')+'</button></form></div>';
  document.body.append(overlay);overlay.querySelector('.modal-close').onclick=()=>overlay.remove();
-if(type==='deposit' && session?.user?.id){
+if(type==='deposit'){
   (async ()=>{
     const box = overlay.querySelector('#yeDepositCoords');
     const intro = overlay.querySelector('#yeOperationIntro');
     if(!box) return;
+    // TEMP: diagnostica visibile del motivo per cui l'IBAN non compare, da rimuovere dopo la verifica in produzione.
+    const tempReason=msg=>{if(intro)intro.textContent='[VERIFICA TEMPORANEA] '+msg};
+    if(!session?.user?.id){tempReason('Nessun utente autenticato: la sessione non è attiva. Accedi di nuovo e riapri il modale.');return}
     try{
       // RLS restituisce solo la riga attiva del cliente autenticato (auth.uid()): nessun ID passato dal browser.
       const {data,error} = await sb.from('client_ibans').select('iban,intestatario,banca,causale').eq('active',true).maybeSingle();
@@ -377,11 +380,15 @@ if(type==='deposit' && session?.user?.id){
         if(intro)intro.hidden = true;
         const copy=overlay.querySelector('#yeCopyIban');
         if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(normalizzaIban(data.iban));copy.textContent='Copiato';setTimeout(()=>{copy.textContent='Copia'},2000)}catch(e){toast('Copia non riuscita: copia l\'IBAN manualmente.')}};
+      }else{
+        tempReason('Utente autenticato ('+session.user.id+') ma nessuna riga IBAN attiva trovata: l\'amministrazione non ha ancora assegnato un IBAN a questo ID, oppure è stato disattivato.');
       }
-      // Nessun IBAN attivo: il testo introduttivo resta invariato.
     }catch(e){
       console.warn('Coordinate deposito non disponibili',e);
-      if(intro)intro.textContent='Coordinate di pagamento non disponibili al momento. Riprova più tardi o contatta l\'assistenza.';
+      const code=e?.code||'';const msg=e?.message||String(e);
+      if(code==='42501')tempReason('Permesso negato dal database (RLS 42501): la policy non consente la lettura a questo utente.');
+      else if(code==='42703'||code==='42P01'||code==='PGRST205'||/does not exist|schema cache/i.test(msg))tempReason('Schema database non aggiornato ('+(code||'colonna/tabella mancante')+'): eseguire supabase/client_ibans_secure.sql nel SQL Editor.');
+      else tempReason('Errore di lettura: '+msg);
     }
   })();
 }overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});
