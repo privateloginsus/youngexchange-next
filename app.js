@@ -185,9 +185,9 @@ async function adminSelectSection(section){
    '<p class="small">Assegna a ogni cliente l\'IBAN da usare per i depositi. L\'IBAN deve appartenere a un conto intestato alla società o a un servizio di IBAN virtuali autorizzato. Ogni salvataggio disattiva automaticamente l\'IBAN precedente e viene tracciato nel registro modifiche; nessun IBAN viene cancellato da questa interfaccia.</p>'
    +'<form id="yeIbanForm"><label for="yeIbanSearch">Cerca cliente (email o ID)</label><input id="yeIbanSearch" placeholder="Filtra l\'elenco clienti…" autocomplete="off"><label for="yeIbanClient">Cliente</label><select id="yeIbanClient" required>'+clientOptions(users)+'</select>'
    +'<label for="yeIbanValue">IBAN</label><input id="yeIbanValue" name="iban" required maxlength="42" placeholder="IT60X0542811101000000123456" autocomplete="off">'
-   +'<label for="yeIbanHolder">Intestatario</label><input id="yeIbanHolder" name="intestatario" required maxlength="140" placeholder="Intestatario del conto">'
-   +'<label for="yeIbanBank">Banca</label><input id="yeIbanBank" name="banca" maxlength="140" placeholder="Nome banca (facoltativo)">'
-   +'<label for="yeIbanRef">Causale / riferimento</label><input id="yeIbanRef" name="causale" maxlength="140" placeholder="Causale consigliata per il bonifico (facoltativa)">'
+   +'<label for="yeIbanHolder">Intestatario</label><input id="yeIbanHolder" name="intestatario" required maxlength="140" placeholder="Intestatario del conto" autocomplete="off">'
+   +'<label for="yeIbanBank">Banca</label><input id="yeIbanBank" name="banca" maxlength="140" placeholder="Nome banca (facoltativo)" autocomplete="off">'
+   +'<label for="yeIbanRef">Causale / riferimento</label><input id="yeIbanRef" name="causale" maxlength="140" placeholder="Causale consigliata per il bonifico (facoltativa)" autocomplete="off">'
    +'<div class="mt"><button class="primary" type="submit">Salva IBAN</button></div></form>'
    +'<div class="divider"></div><h3>IBAN assegnati</h3>'+adminTable(rows,ibanColumns));
   const form=workspace.querySelector('#yeIbanForm'),clientSel=workspace.querySelector('#yeIbanClient'),searchBox=workspace.querySelector('#yeIbanSearch');
@@ -357,29 +357,31 @@ function openOperation(type){
 if(type==='deposit' && session?.user?.id){
   (async ()=>{
     const box = overlay.querySelector('#yeDepositCoords');
+    const intro = overlay.querySelector('#yeOperationIntro');
     if(!box) return;
     try{
       // RLS restituisce solo la riga attiva del cliente autenticato (auth.uid()): nessun ID passato dal browser.
       const {data,error} = await sb.from('client_ibans').select('iban,intestatario,banca,causale').eq('active',true).maybeSingle();
+      // TEMP: log di verifica, da rimuovere dopo i test in produzione.
+      console.log('[TEMP verifica IBAN] utente autenticato:',session.user.id,'risultato query client_ibans:',data,'errore:',error);
       if(error) throw error;
       if(data && data.iban){
-        box.innerHTML = '<strong>Coordinate bancarie per il deposito</strong><br>'+
-          'IBAN: <strong id="yeDepositIban">'+esc(ibanGruppi(data.iban))+'</strong> <button type="button" class="secondary-btn" id="yeCopyIban">Copia</button><br>'+
+        box.innerHTML = '<strong>Coordinate di pagamento</strong><br>'+
           'Intestatario: <strong>'+esc(data.intestatario||'')+'</strong><br>'+
           (data.banca?'Banca: '+esc(data.banca)+'<br>':'')+
-          (data.causale?'Causale da indicare: <strong>'+esc(data.causale)+'</strong><br>':'')+
+          'IBAN: <strong id="yeDepositIban" style="color:#19e68c;font-size:14px;letter-spacing:.5px">'+esc(ibanGruppi(data.iban))+'</strong> <button type="button" class="secondary-btn" id="yeCopyIban" style="padding:6px 12px">Copia</button><br>'+
+          (data.causale?'Note / causale da indicare: <strong>'+esc(data.causale)+'</strong><br>':'')+
           '<span class="small">Effettua il bonifico solo da conti a te intestati e indica la causale richiesta.</span>';
         box.style.borderColor = '#19e68c';
         box.hidden = false;
-        const intro=overlay.querySelector('#yeOperationIntro');
-        if(intro)intro.textContent='Usa le coordinate bancarie indicate qui sotto per effettuare il bonifico.';
+        if(intro)intro.hidden = true;
         const copy=overlay.querySelector('#yeCopyIban');
-        if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(normalizzaIban(data.iban));copy.textContent='Copiato ✓';setTimeout(()=>{copy.textContent='Copia'},2000)}catch(e){toast('Copia non riuscita: copia l\'IBAN manualmente.')}};
+        if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(normalizzaIban(data.iban));copy.textContent='Copiato';setTimeout(()=>{copy.textContent='Copia'},2000)}catch(e){toast('Copia non riuscita: copia l\'IBAN manualmente.')}};
       }
       // Nessun IBAN attivo: il testo introduttivo resta invariato.
     }catch(e){
-      // Errore di lettura: nessun dettaglio tecnico nel modale, testo invariato.
       console.warn('Coordinate deposito non disponibili',e);
+      if(intro)intro.textContent='Coordinate di pagamento non disponibili al momento. Riprova più tardi o contatta l\'assistenza.';
     }
   })();
 }overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});
