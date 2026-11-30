@@ -425,6 +425,7 @@ resolveDepositRequest(id) {
 
 const _originalAction = action;
 action = async function(type) {
+console.log('>>> NUOVO ACTION ATTIVO', type);
     if (type === 'deposit' && sb && session) {
         try {
             const { data, error } = await sb.rpc('get_client_iban', { p_user_id: session.user.id });
