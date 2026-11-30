@@ -351,32 +351,35 @@ function openOperation(type){
  const destination=type==='transfer'?field('ID destinatario YoungExchange','<input name="recipient" required placeholder="UUID del conto destinatario">'):type==='withdraw'?field('Destinazione del prelievo','<input name="destination" required placeholder="IBAN o indirizzo destinazione">'):'';
  const swap=type==='swap'||type==='buy'||type==='sell'?field('Asset desiderato','<select name="target">'+currencies+'</select>'):'';
  const disclaimer=type==='deposit'?'La richiesta sarà salvata sul tuo conto. Le coordinate di pagamento devono essere assegnate dall’amministrazione.':type==='transfer'?'Il trasferimento tra conti YoungExchange viene registrato solo dopo la conferma del server.':type==='withdraw'?'Il prelievo viene inviato all’amministrazione per approvazione; l’approvazione non equivale all’invio esterno.':'Inserisci i dati per una richiesta di operazione. Il prezzo indicativo non costituisce un’esecuzione.';
- overlay.innerHTML='<div class="modal ye-operation" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><button class="modal-close" aria-label="Chiudi">×</button><div class="eyebrow">YOUNGEXCHANGE / OPERAZIONI</div><h3>'+esc(title)+'</h3><p>'+esc(disclaimer)+'</p><form id="yeOperationForm">'+currency+amount+destination+swap+common+'<div class="notice" id="yeOperationStatus" role="status">I dati saranno verificati prima della registrazione.</div><button class="primary full mt" type="submit">'+(type==='transfer'?'Conferma trasferimento interno':'Invia richiesta')+'</button></form></div>';
+ const depositCoords=type==='deposit'?'<div class="notice" id="yeDepositCoords" hidden></div>':'';
+ overlay.innerHTML='<div class="modal ye-operation" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><button class="modal-close" aria-label="Chiudi">×</button><div class="eyebrow">YOUNGEXCHANGE / OPERAZIONI</div><h3>'+esc(title)+'</h3><p id="yeOperationIntro">'+esc(disclaimer)+'</p><form id="yeOperationForm">'+currency+depositCoords+amount+destination+swap+common+'<div class="notice" id="yeOperationStatus" role="status">I dati saranno verificati prima della registrazione.</div><button class="primary full mt" type="submit">'+(type==='transfer'?'Conferma trasferimento interno':'Invia richiesta')+'</button></form></div>';
  document.body.append(overlay);overlay.querySelector('.modal-close').onclick=()=>overlay.remove();
 if(type==='deposit' && session?.user?.id){
   (async ()=>{
-    const notice = overlay.querySelector('#yeOperationStatus');
-    if(!notice) return;
+    const box = overlay.querySelector('#yeDepositCoords');
+    if(!box) return;
     try{
-      // RLS restituisce solo la riga attiva del cliente collegato (auth.uid()).
+      // RLS restituisce solo la riga attiva del cliente autenticato (auth.uid()): nessun ID passato dal browser.
       const {data,error} = await sb.from('client_ibans').select('iban,intestatario,banca,causale').eq('active',true).maybeSingle();
       if(error) throw error;
       if(data && data.iban){
-        notice.innerHTML = '<strong>Coordinate bancarie per il deposito</strong><br>'+
+        box.innerHTML = '<strong>Coordinate bancarie per il deposito</strong><br>'+
           'IBAN: <strong id="yeDepositIban">'+esc(ibanGruppi(data.iban))+'</strong> <button type="button" class="secondary-btn" id="yeCopyIban">Copia</button><br>'+
           'Intestatario: <strong>'+esc(data.intestatario||'')+'</strong><br>'+
           (data.banca?'Banca: '+esc(data.banca)+'<br>':'')+
           (data.causale?'Causale da indicare: <strong>'+esc(data.causale)+'</strong><br>':'')+
           '<span class="small">Effettua il bonifico solo da conti a te intestati e indica la causale richiesta.</span>';
-        notice.style.borderColor = '#19e68c';
+        box.style.borderColor = '#19e68c';
+        box.hidden = false;
+        const intro=overlay.querySelector('#yeOperationIntro');
+        if(intro)intro.textContent='Usa le coordinate bancarie indicate qui sotto per effettuare il bonifico.';
         const copy=overlay.querySelector('#yeCopyIban');
         if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(normalizzaIban(data.iban));copy.textContent='Copiato ✓';setTimeout(()=>{copy.textContent='Copia'},2000)}catch(e){toast('Copia non riuscita: copia l\'IBAN manualmente.')}};
-      }else{
-        notice.textContent = 'Nessun IBAN assegnato al tuo conto. Contatta l\'assistenza.';
       }
+      // Nessun IBAN attivo: il testo introduttivo resta invariato.
     }catch(e){
+      // Errore di lettura: nessun dettaglio tecnico nel modale, testo invariato.
       console.warn('Coordinate deposito non disponibili',e);
-      notice.textContent = 'Coordinate per il deposito non disponibili al momento. Riprova più tardi o contatta l\'assistenza.';
     }
   })();
 }overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});
