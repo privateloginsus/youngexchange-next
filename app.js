@@ -12,6 +12,23 @@ function ibanValido(raw){
  return rem===1;
 }
 function ibanGruppi(raw){return normalizzaIban(raw).replace(/(.{4})/g,'$1 ').trim()}
+// Wallet crypto: reti ammesse per valuta e formati degli indirizzi.
+// I formati sono IDENTICI al vincolo client_crypto_wallets_address_format
+// di supabase/wallet_crypto_clienti.sql: la verifica vera resta nel database.
+const CRYPTO_NETWORKS={BTC:['BTC'],ETH:['ETH'],USDT:['ERC20','TRC20','BEP20']};
+function cryptoAddressValido(network,address){
+ const a=String(address||'').trim();
+ if(network==='BTC')return /^(bc1[a-z0-9]{20,74}|[13][a-km-zA-HJ-NP-Z1-9]{24,33})$/.test(a);
+ if(network==='ETH'||network==='ERC20'||network==='BEP20')return /^0x[0-9a-fA-F]{40}$/.test(a);
+ if(network==='TRC20')return /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a);
+ return false;
+}
+function cryptoAddressHint(network){
+ if(network==='BTC')return 'un indirizzo BTC inizia con bc1 oppure con 1 o 3';
+ if(network==='TRC20')return 'un indirizzo TRC20 è T seguito da 33 caratteri';
+ return 'un indirizzo '+network+' è 0x seguito da 40 caratteri esadecimali';
+}
+function cryptoAbbr(address){const s=String(address||'');return s.length>18?s.slice(0,10)+'…'+s.slice(-6):s}
 const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=(n,d=2)=>Number(n||0).toLocaleString('it-IT',{minimumFractionDigits:d,maximumFractionDigits:d});const eur=n=>'€ '+fmt(n);const assets=[{id:'bitcoin',symbol:'BTC',name:'Bitcoin',icon:'₿'},{id:'ethereum',symbol:'ETH',name:'Ethereum',icon:'Ξ'},{id:'tether',symbol:'USDT',name:'Tether',icon:'₮'},{id:'solana',symbol:'SOL',name:'Solana',icon:'◎'},{id:'ripple',symbol:'XRP',name:'XRP',icon:'✕'},{id:'binancecoin',symbol:'BNB',name:'BNB',icon:'◇'}];let isAdmin=false,adminSelectedUser=null,adminStatusFilter='',session=null,profile=null,wallets=[],quotes={},history=[],selected='bitcoin',mode='login',lastFetch=0,loading=false;const toast=msg=>{const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),5500)};
 function authMode(m){mode=m;$('tabLogin').classList.toggle('active',m==='login');$('tabRegister').classList.toggle('active',m==='register');$('nameWrap').hidden=m!=='register';$('passwordWrap').hidden=m==='forgot';$('forgotLink').hidden=m!=='login';$('authTitle').textContent=m==='register'?'Crea il tuo conto':m==='forgot'?'Recupera la password':m==='recovery'?'Imposta una nuova password':'Accedi al tuo conto';$('authDesc').textContent=m==='register'?'Inizia il tuo percorso con YoungExchange.':m==='forgot'?'Ti invieremo un link per reimpostare la password.':m==='recovery'?'Scegli una nuova password di almeno 12 caratteri.':'Gestisci i tuoi asset con un’esperienza semplice e moderna.';$('authSubmit').innerHTML=(m==='register'?'Crea account':m==='forgot'?'Invia link di recupero':m==='recovery'?'Aggiorna password':'Accedi')+' <span>↗</span>';$('password').required=m!=='forgot';$('email').required=m!=='recovery';$('email').closest('form').querySelector('label[for=email]').hidden=m==='recovery';$('email').hidden=m==='recovery';$('password').autocomplete=m==='register'?'new-password':'current-password';$('authNote').textContent=m==='register'?'Riceverai un’email per confermare il tuo indirizzo.':m==='forgot'?'Controlla anche la cartella spam.':'Accesso protetto tramite Supabase Auth.'}
 for(const b of document.querySelectorAll('[data-mode]'))b.addEventListener('click',()=>authMode(b.dataset.mode));$('forgotLink').addEventListener('click',()=>authMode('forgot'));$('togglePassword').addEventListener('click',()=>{$('password').type=$('password').type==='password'?'text':'password'});
@@ -98,6 +115,7 @@ async function adminRpc(name,args={}){
 }
 const adminSections=['users','deposits','withdrawals','transactions','balances','crypto','iban','history','settings'];
 let activeAdminSection='users';
+let yeIbanTab='iban'; // scheda attiva nella sezione "IBAN clienti": 'iban' | 'crypto'
 function adminTable(rows,columns){return '<div class="table-wrap"><table><thead><tr>'+columns.map(c=>'<th>'+esc(c[0])+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr>'+columns.map(c=>'<td>'+c[1](r)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+columns.length+'">Nessun dato disponibile.</td></tr>')+'</tbody></table></div>'}
 function adminTools(rows,kind){
  const id='adm-'+kind;
@@ -165,11 +183,74 @@ async function adminSelectSection(section){
  try{
  if(section==='iban'){
   const users=await adminRpc('admin_list_users');
+  const emailOf=id=>{const u=users.find(x=>x.user_id===id);return u?.email||u?.display_name||id};
+  const clientOptions=list=>'<option value="">— Seleziona cliente —</option>'+list.map(u=>'<option value="'+esc(u.user_id)+'">'+esc(u.email||u.display_name||u.user_id)+'</option>').join('');
+  const tabsHtml='<div class="tabs" style="max-width:360px;margin:14px 0 20px"><button type="button" data-ye-iban-tab="iban" class="'+(yeIbanTab==='iban'?'active':'')+'">IBAN</button><button type="button" data-ye-iban-tab="crypto" class="'+(yeIbanTab==='crypto'?'active':'')+'">Wallet crypto</button></div>';
+  const bindTabs=()=>workspace.querySelectorAll('[data-ye-iban-tab]').forEach(b=>b.onclick=()=>{if(yeIbanTab!==b.dataset.yeIbanTab){yeIbanTab=b.dataset.yeIbanTab;adminSelectSection('iban')}});
+  const bindClientSearch=(searchBox,clientSel,after)=>{searchBox.oninput=()=>{const q=searchBox.value.trim().toLocaleLowerCase();const keep=clientSel.value;clientSel.innerHTML=clientOptions(q?users.filter(u=>String(u.email||'').toLocaleLowerCase().includes(q)||String(u.display_name||'').toLocaleLowerCase().includes(q)||String(u.user_id||'').toLocaleLowerCase().includes(q)):users);if(keep&&[...clientSel.options].some(o=>o.value===keep))clientSel.value=keep;if(after)after()}};
+  if(yeIbanTab==='crypto'){
+   const cw=await sb.from('client_crypto_wallets').select('id,client_id,asset,network,address,memo,note,active,created_at,updated_at').order('created_at',{ascending:false});
+   if(cw.error){
+    const code=cw.error.code||'';
+    if(code==='42P01'||code==='PGRST205'||/does not exist|schema cache/i.test(cw.error.message||'')){
+     view('Gestione wallet crypto clienti',tabsHtml+'<p class="small">⚠ Il database non è ancora pronto per i wallet crypto: va eseguito, una sola volta, lo script <strong>supabase/wallet_crypto_clienti.sql</strong> nel SQL Editor di Supabase. Al termine riapri questa scheda. La scheda IBAN continua a funzionare normalmente.</p>');
+     bindTabs();
+     return;
+    }
+    throw Error('client_crypto_wallets: '+cw.error.message);
+   }
+   const cwRows=cw.data||[];
+   view('Gestione wallet crypto clienti',tabsHtml
+    +'<p class="small">Assegna a ogni cliente l\'indirizzo del wallet da usare per i depositi crypto. Un nuovo indirizzo per la stessa valuta e rete disattiva automaticamente il precedente; nessun wallet viene cancellato: i sostituiti restano nello storico.</p>'
+    +'<form id="yeCwForm"><label for="yeCwSearch">Cerca cliente (email o ID)</label><input id="yeCwSearch" placeholder="Filtra l\'elenco clienti…" autocomplete="off"><label for="yeCwClient">Cliente</label><select id="yeCwClient" required>'+clientOptions(users)+'</select>'
+    +'<label for="yeCwAsset">Valuta</label><select id="yeCwAsset"><option>BTC</option><option>ETH</option><option>USDT</option></select>'
+    +'<label for="yeCwNetwork">Rete</label><select id="yeCwNetwork"></select>'
+    +'<label for="yeCwAddress">Indirizzo</label><input id="yeCwAddress" required maxlength="100" placeholder="Indirizzo del wallet" autocomplete="off">'
+    +'<label for="yeCwMemo">Memo / tag (facoltativo)</label><input id="yeCwMemo" maxlength="100" placeholder="Solo se la rete lo richiede" autocomplete="off">'
+    +'<label for="yeCwNote">Note</label><input id="yeCwNote" maxlength="200" placeholder="Note interne (facoltative)" autocomplete="off">'
+    +'<div class="mt"><button class="primary" type="submit">Salva wallet</button></div></form>'
+    +'<div class="divider"></div><h3>Wallet del cliente selezionato</h3><div id="yeCwList"></div>');
+   bindTabs();
+   const form=workspace.querySelector('#yeCwForm'),clientSel=workspace.querySelector('#yeCwClient'),searchBox=workspace.querySelector('#yeCwSearch');
+   const assetSel=workspace.querySelector('#yeCwAsset'),netSel=workspace.querySelector('#yeCwNetwork'),listEl=workspace.querySelector('#yeCwList');
+   const syncNet=()=>{const nets=CRYPTO_NETWORKS[assetSel.value];netSel.innerHTML=(nets.length>1?'<option value="">— Seleziona rete —</option>':'')+nets.map(n=>'<option>'+n+'</option>').join('');netSel.disabled=nets.length===1};
+   assetSel.onchange=syncNet;syncNet();
+   const renderList=()=>{
+    const id=clientSel.value;
+    if(!id){listEl.innerHTML='<p class="small">Seleziona un cliente per vedere i suoi wallet.</p>';return}
+    listEl.innerHTML=adminTable(cwRows.filter(r=>r.client_id===id),[
+     ['Valuta',r=>adminCell(r.asset)],
+     ['Rete',r=>adminCell(r.network)],
+     ['Indirizzo',r=>'<span title="'+esc(r.address)+'">'+esc(cryptoAbbr(r.address))+'</span>'],
+     ['Memo / tag',r=>adminCell(r.memo)],
+     ['Stato',r=>'<span class="tag">'+(r.active?'Attivo':'Storico')+'</span>'],
+     ['Data',r=>adminCell(adminDate(r.updated_at||r.created_at))]
+    ]);
+   };
+   clientSel.onchange=renderList;renderList();
+   bindClientSearch(searchBox,clientSel,renderList);
+   form.onsubmit=async e=>{
+    e.preventDefault();
+    const clientId=clientSel.value;
+    if(!clientId){toast('Seleziona un cliente.');return}
+    const asset=assetSel.value,network=netSel.value;
+    if(!network){toast('Seleziona la rete per '+asset+' (ERC20, TRC20 o BEP20): è obbligatoria.');return}
+    const address=workspace.querySelector('#yeCwAddress').value.trim();
+    if(!cryptoAddressValido(network,address)){toast('Indirizzo non valido per la rete '+network+': '+cryptoAddressHint(network)+'.');return}
+    if(!confirm('Confermi l\'assegnazione del wallet?\n\nCliente: '+emailOf(clientId)+'\nValuta: '+asset+'\nRete: '+network+'\nIndirizzo: '+address+'\n\nControlla la rete: un indirizzo sulla rete sbagliata comporta la perdita dei fondi.\n\nL\'eventuale wallet attivo precedente per questa valuta e rete verrà disattivato.'))return;
+    const submit=form.querySelector('[type=submit]');submit.disabled=true;
+    try{
+     const ins=await sb.from('client_crypto_wallets').insert({client_id:clientId,asset,network,address,memo:workspace.querySelector('#yeCwMemo').value.trim()||null,note:workspace.querySelector('#yeCwNote').value.trim()||null});
+     if(ins.error)throw ins.error;
+     toast('Wallet salvato: il cliente lo vede subito nel pulsante Deposita.');
+     await adminSelectSection('iban');
+    }catch(err){adminErr(err);submit.disabled=false}
+   };
+   return;
+  }
   const {data:ibanRows,error:ibanError}=await sb.from('client_ibans').select('id,client_id,iban,intestatario,banca,causale,active,created_at,updated_at').order('created_at',{ascending:false});
   if(ibanError)throw Error('client_ibans: '+ibanError.message+' — eseguire supabase/client_ibans_secure.sql nel database.');
   const rows=ibanRows||[];
-  const emailOf=id=>{const u=users.find(x=>x.user_id===id);return u?.email||u?.display_name||id};
-  const clientOptions=list=>'<option value="">— Seleziona cliente —</option>'+list.map(u=>'<option value="'+esc(u.user_id)+'">'+esc(u.email||u.display_name||u.user_id)+'</option>').join('');
   const ibanColumns=[
    ['Cliente',r=>adminCell(emailOf(r.client_id))],
    ['ID cliente',r=>adminCell(r.client_id)],
@@ -181,8 +262,8 @@ async function adminSelectSection(section){
    ['Aggiornato',r=>adminCell(adminDate(r.updated_at))],
    ['Azioni',r=>r.active?'<button type="button" class="secondary-btn" data-iban-edit="'+esc(r.id)+'">Modifica</button> <button type="button" class="secondary-btn" data-iban-off="'+esc(r.id)+'">Disattiva</button>':'—']
   ];
-  view('Gestione IBAN clienti',
-   '<p class="small">Assegna a ogni cliente l\'IBAN da usare per i depositi. L\'IBAN deve appartenere a un conto intestato alla società o a un servizio di IBAN virtuali autorizzato. Ogni salvataggio disattiva automaticamente l\'IBAN precedente e viene tracciato nel registro modifiche; nessun IBAN viene cancellato da questa interfaccia.</p>'
+  view('Gestione IBAN clienti',tabsHtml
+   +'<p class="small">Assegna a ogni cliente l\'IBAN da usare per i depositi. L\'IBAN deve appartenere a un conto intestato alla società o a un servizio di IBAN virtuali autorizzato. Ogni salvataggio disattiva automaticamente l\'IBAN precedente e viene tracciato nel registro modifiche; nessun IBAN viene cancellato da questa interfaccia.</p>'
    +'<form id="yeIbanForm"><label for="yeIbanSearch">Cerca cliente (email o ID)</label><input id="yeIbanSearch" placeholder="Filtra l\'elenco clienti…" autocomplete="off"><label for="yeIbanClient">Cliente</label><select id="yeIbanClient" required>'+clientOptions(users)+'</select>'
    +'<label for="yeIbanValue">IBAN</label><input id="yeIbanValue" name="iban" required maxlength="42" placeholder="IT60X0542811101000000123456" autocomplete="off">'
    +'<label for="yeIbanHolder">Intestatario</label><input id="yeIbanHolder" name="intestatario" required maxlength="140" placeholder="Intestatario del conto" autocomplete="off">'
@@ -191,7 +272,8 @@ async function adminSelectSection(section){
    +'<div class="mt"><button class="primary" type="submit">Salva IBAN</button></div></form>'
    +'<div class="divider"></div><h3>IBAN assegnati</h3>'+adminTable(rows,ibanColumns));
   const form=workspace.querySelector('#yeIbanForm'),clientSel=workspace.querySelector('#yeIbanClient'),searchBox=workspace.querySelector('#yeIbanSearch');
-  searchBox.oninput=()=>{const q=searchBox.value.trim().toLocaleLowerCase();const keep=clientSel.value;clientSel.innerHTML=clientOptions(q?users.filter(u=>String(u.email||'').toLocaleLowerCase().includes(q)||String(u.display_name||'').toLocaleLowerCase().includes(q)||String(u.user_id||'').toLocaleLowerCase().includes(q)):users);if(keep&&[...clientSel.options].some(o=>o.value===keep))clientSel.value=keep};
+  bindTabs();
+  bindClientSearch(searchBox,clientSel);
   form.onsubmit=async e=>{
    e.preventDefault();
    const clientId=clientSel.value;
@@ -341,7 +423,7 @@ function action(type){
  if(['deposit','withdraw','transfer','swap','buy','sell'].includes(type)){openOperation(type);return}
 }
 function openOperation(type){
- const title={deposit:'Deposito EUR',withdraw:'Prelievo',transfer:'Trasferimento interno',swap:'Conversione',buy:'Acquisto asset',sell:'Vendita asset'}[type];
+ const title={deposit:'Deposito',withdraw:'Prelievo',transfer:'Trasferimento interno',swap:'Conversione',buy:'Acquisto asset',sell:'Vendita asset'}[type];
  const overlay=document.createElement('div');overlay.className='modal-overlay';
  const currencies='<option>EUR</option><option>BTC</option><option>ETH</option><option>USDT</option>';
  const field=(label,html)=>'<label>'+label+html+'</label>';
@@ -356,23 +438,63 @@ function openOperation(type){
   overlay.querySelector('.modal-close').onclick=close;
   overlay.querySelector('#yeDepositClose').onclick=close;
   overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
+  const sel=overlay.querySelector('select[name="currency"]');
+  const bindCopy=(btn,text)=>{btn.onclick=async()=>{try{await navigator.clipboard.writeText(text);btn.textContent='Copiato';setTimeout(()=>{btn.textContent='Copia'},2000)}catch(e){toast('Copia non riuscita: copia manualmente.')}}};
+  const walletBox=w=>'<div class="notice" style="border-color:#19e68c"><strong>Il tuo wallet '+esc(w.asset)+'</strong><br>'+
+   'Rete: <strong style="color:#19e68c;font-size:15px;letter-spacing:.5px">'+esc(w.network)+'</strong><br>'+
+   'Indirizzo: <strong class="ye-cw-addr" style="color:#19e68c;font-size:13px;letter-spacing:.3px;word-break:break-all">'+esc(w.address)+'</strong> <button type="button" class="secondary-btn ye-cw-copy" style="padding:6px 12px">Copia</button><br>'+
+   (w.memo?'Memo / tag da indicare: <strong>'+esc(w.memo)+'</strong><br>':'')+
+   '<span class="small">Invia solo '+esc(w.asset)+' sulla rete '+esc(w.network)+'. Un invio su una rete diversa comporta la perdita dei fondi.</span></div>';
   const loadCoords=async()=>{
    const myId=++loadId;
+   const cur=sel.value;
    zone.innerHTML='<div class="ye-deposit-loading"><div class="ye-eur-spinner" aria-hidden="true"></div><p class="small">Stiamo caricando i tuoi dati…</p></div>';
    const minWait=new Promise(r=>setTimeout(r,800));
    let data=null,failed=false;
    try{
     if(!sb||!session?.user?.id)throw new Error('Sessione non attiva');
-    // RLS restituisce solo la riga attiva del cliente autenticato (auth.uid()): nessun ID passato dal browser.
-    const res=await sb.from('client_ibans').select('iban,intestatario,banca,causale').eq('active',true).maybeSingle();
-    if(res.error)throw res.error;
-    data=res.data;
+    // RLS restituisce solo le righe attive del cliente autenticato (auth.uid()): nessun ID passato dal browser.
+    if(cur==='EUR'){
+     const res=await sb.from('client_ibans').select('iban,intestatario,banca,causale').eq('active',true).maybeSingle();
+     if(res.error)throw res.error;
+     data=res.data;
+    }else{
+     const res=await sb.from('client_crypto_wallets').select('asset,network,address,memo').eq('asset',cur).eq('active',true);
+     if(res.error)throw res.error;
+     data=res.data||[];
+    }
    }catch(e){console.warn('Coordinate deposito non disponibili',e);failed=true}
    await minWait;
-   if(myId!==loadId||!zone.isConnected)return;
+   // Ignora la risposta se il modale è chiuso, se è partito un nuovo caricamento o se la valuta è cambiata.
+   if(myId!==loadId||!zone.isConnected||sel.value!==cur)return;
    if(failed){
     zone.innerHTML='<div class="ye-deposit-message ye-fade-in"><p class="small">Non riusciamo a caricare le tue coordinate di pagamento in questo momento. Controlla la connessione e riprova.</p><button type="button" class="secondary-btn" id="yeDepositRetry">Riprova</button></div>';
     zone.querySelector('#yeDepositRetry').onclick=()=>loadCoords();
+    return;
+   }
+   if(cur!=='EUR'){
+    const rows=(data||[]).filter(w=>w&&w.address);
+    if(!rows.length){
+     zone.innerHTML='<div class="ye-deposit-message ye-fade-in"><p class="small">Nessun wallet '+esc(cur)+' assegnato al tuo conto. Contatta l\'assistenza.</p></div>';
+     return;
+    }
+    const showWallet=w=>{
+     const slot=zone.querySelector('#yeCwWalletSlot');if(!slot)return;
+     slot.innerHTML=walletBox(w);
+     bindCopy(slot.querySelector('.ye-cw-copy'),w.address);
+    };
+    if(rows.length===1){
+     zone.innerHTML='<div class="ye-fade-in" id="yeCwWalletSlot"></div>';
+     showWallet(rows[0]);
+    }else{
+     // Più reti attive (USDT): prima la scelta della rete, poi l'indirizzo di quella rete.
+     zone.innerHTML='<div class="ye-fade-in"><p class="small" style="text-align:center">Hai più reti disponibili per '+esc(cur)+'. Scegli la rete del deposito:</p><div class="btn-row" style="justify-content:center;margin:12px 0 16px">'+rows.map(w=>'<button type="button" class="secondary-btn" data-ye-cw-net="'+esc(w.network)+'">'+esc(w.network)+'</button>').join('')+'</div><div id="yeCwWalletSlot"></div></div>';
+     zone.querySelectorAll('[data-ye-cw-net]').forEach(b=>b.onclick=()=>{
+      zone.querySelectorAll('[data-ye-cw-net]').forEach(x=>x.style.borderColor='');
+      b.style.borderColor='#19e68c';
+      showWallet(rows.find(w=>w.network===b.dataset.yeCwNet));
+     });
+    }
     return;
    }
    if(data&&data.iban){
@@ -388,6 +510,7 @@ function openOperation(type){
     zone.innerHTML='<div class="ye-deposit-message ye-fade-in"><p class="small">Nessun IBAN assegnato al tuo conto. Contatta l\'assistenza.</p></div>';
    }
   };
+  sel.onchange=()=>loadCoords();
   loadCoords();
   return;
  }
