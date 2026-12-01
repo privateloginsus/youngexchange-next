@@ -13,7 +13,17 @@
 .ye-eur-availability .small{font-size:13px;line-height:1.6}
 .ye-eur-spinner{width:56px;height:56px;border:4px solid rgba(54,226,153,.18);border-top-color:#36e299;border-radius:50%;margin:14px auto 25px;animation:ye-eur-rotate 1.25s linear infinite}
 @keyframes ye-eur-rotate{to{transform:rotate(360deg)}}
-@media(prefers-reduced-motion:reduce){.ye-eur-spinner{animation:none;border-top-color:#36e299}}
+@media(prefers-reduced-motion:reduce){.ye-eur-spinner{animation-duration:8s}}
+
+/* Deposito EUR: zona centrale del modale con altezza minima fissa (spinner / coordinate / messaggi) */
+.ye-deposit-zone{min-height:240px;display:grid;align-content:center;margin-top:20px}
+.ye-deposit-loading{text-align:center;color:var(--muted)}
+.ye-deposit-loading .ye-eur-spinner{margin:0 auto 16px}
+.ye-deposit-message{display:grid;justify-items:center;gap:14px;text-align:center;padding:10px}
+.ye-deposit-message .small{font-size:13px;line-height:1.7;max-width:360px}
+.ye-fade-in{animation:ye-deposit-fade .25s ease-out}
+@keyframes ye-deposit-fade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.ye-fade-in{animation:none}}
 
 /* Dark theme for select dropdowns */
 select {
