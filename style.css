@@ -90,3 +90,28 @@ tr.ye-mkt-row:hover td{background:#0e2a1f44}
  .ye-mkt-table .ye-col-wide,.ye-mkt-table .ye-col-spark,.ye-mkt-table .ye-col-7g{display:none}
  .ye-mkt-controls input{max-width:none}
 }
+
+/* ===== Strumenti di mercato: pannello a schede sotto il grafico principale ===== */
+.ye-left-stack{display:flex;flex-direction:column;gap:14px;min-width:0}
+.ye-tools-panel{flex:1;display:flex;flex-direction:column;min-height:240px}
+.ye-tools-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:2px 0 14px}
+.ye-tools-tabs button{font-size:10px;letter-spacing:.3px;color:#a5d1bb;padding:8px 12px;border:1px solid #1add9b3d;border-radius:8px;background:transparent;cursor:pointer}
+.ye-tools-tabs button.is-on{color:#fff;background:#00744e;border-color:#22ffaf;box-shadow:0 0 12px #00f8a35c}
+.ye-tool-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px;align-items:end}
+.ye-tool-grid label{margin:0;font-size:11px;color:#c9e8d7;min-width:0}
+.ye-tool-grid input,.ye-tool-grid select{margin-top:6px;padding:10px 11px;font-size:13px;border-radius:9px}
+.ye-swap{align-self:end;height:41px;width:41px;border:1px solid #1add9b3d;border-radius:9px;background:#0b1f1844;color:#36ffc1;font-size:16px;cursor:pointer;justify-self:center}
+.ye-swap:hover{border-color:#22ffaf;box-shadow:0 0 10px #00ffae55}
+.ye-tool-out{margin:14px 0 4px;padding:13px 15px;border:1px solid #1f4a37;border-radius:11px;background:#0b1f1866;font-size:12.5px;line-height:1.9;min-height:56px}
+.ye-tool-out strong{font-size:14px}
+.ye-tool-time{display:block;margin-top:7px;color:var(--muted);font-size:10.5px}
+.ye-tool-warn{color:#f0c36a;font-size:12px;margin:0;line-height:1.7}
+.ye-movers{margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:10px;padding-top:14px;border-top:1px solid #2ddba51e}
+.ye-mover-col{display:grid;gap:6px;align-content:start}
+.ye-mover-label{font-size:9px;letter-spacing:1.2px;color:#82a998}
+.ye-mover{display:flex;align-items:center;gap:7px;border:1px solid #1add9b2a;background:#0b1f1844;border-radius:9px;padding:6px 9px;color:#d8f9e8;font-size:11px;cursor:pointer;min-width:0}
+.ye-mover:hover{border-color:#22ffaf;box-shadow:0 0 10px #00ffae40}
+.ye-mover-sym{font-weight:800}
+.ye-mover>span:last-child{margin-left:auto;white-space:nowrap}
+.ye-tools-note{color:#82ae9c;font-size:10px;margin:12px 0 0}
+@media(max-width:540px){.ye-movers{grid-template-columns:1fr}.ye-tool-grid{grid-template-columns:1fr 1fr}.ye-swap{width:100%}}
