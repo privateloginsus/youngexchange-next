@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anteprima Mappa dei mercati</title>
+<style>
+:root{--em:#2ee6a6;--em2:#12a877;--bg:#03140e;--red:#e5484d;--txt:#e9fff7;--mut:#8fb8a8}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 30% 0,#073323,#020b08);font-family:Inter,system-ui,sans-serif;color:var(--txt);display:flex;justify-content:center;padding:24px}
+.panel{width:420px;display:flex;flex-direction:column;gap:14px;height:620px}
+.note{font-size:11px;color:var(--mut);text-align:center}
+.badge{border:1px solid rgba(46,230,166,.25);border-radius:16px;padding:14px 16px;background:linear-gradient(135deg,rgba(46,230,166,.10),rgba(2,20,14,.6));font-weight:700}
+.badge small{display:block;color:var(--mut);font-weight:500;margin-top:2px}
+.map{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;border:1px solid rgba(46,230,166,.25);border-radius:16px;padding:14px;background:linear-gradient(160deg,rgba(46,230,166,.07),rgba(2,20,14,.75));position:relative;overflow:hidden}
+.map:before{content:"";position:absolute;inset:0;background:radial-gradient(300px 120px at 85% 0,rgba(46,230,166,.12),transparent);pointer-events:none}
+.hd{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut)}
+.hd b{color:var(--txt);letter-spacing:.14em}
+.live{display:flex;align-items:center;gap:6px;text-transform:none;letter-spacing:0}
+.live i{width:6px;height:6px;border-radius:50%;background:var(--em);box-shadow:0 0 8px var(--em);animation:p 2s infinite}
+@keyframes p{50%{opacity:.35}}
+.grid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(6,1fr);grid-auto-rows:1fr;gap:5px}
+.t{border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;cursor:default;border:1px solid rgba(255,255,255,.06);transition:transform .15s,border-color .15s;min-height:0}
+.t:hover,.t:focus{transform:scale(1.06);border-color:rgba(255,255,255,.5);outline:none;z-index:2}
+.t b{font-size:12px;letter-spacing:.02em}
+.t span{font-size:10.5px;font-variant-numeric:tabular-nums;opacity:.92}
+.t.big{grid-column:span 2}
+.t.big b{font-size:14px}
+.det{height:30px;border-radius:9px;background:rgba(0,0,0,.28);display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:12px;color:var(--mut)}
+.det strong{color:var(--txt)}
+.breadth{display:flex;flex-direction:column;gap:6px}
+.bar{display:flex;height:7px;border-radius:7px;overflow:hidden;background:#0a1f17}
+.bar i{display:block;transition:width .6s}
+.bl{display:flex;justify-content:space-between;font-size:11.5px}
+.up{color:var(--em)}.dn{color:#ff7377}
+.bw{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.bw div{border-radius:10px;background:rgba(0,0,0,.25);padding:8px 10px;font-size:11px;color:var(--mut)}
+.bw b{display:block;font-size:14px;margin-top:2px}
+@media (prefers-reduced-motion:reduce){.live i{animation:none}.t,.bar i{transition:none}}
+</style>
+</head>
+<body>
+<div>
+<div class="panel">
+  <div class="badge">Servizio disponibile in tutta Italia<small>YoungExchange</small></div>
+  <section class="map" aria-label="Mappa dei mercati nelle ultime 24 ore">
+    <div class="hd"><b>Mappa dei mercati · 24h</b><span class="live"><i></i><span id="ts">--:--:--</span></span></div>
+    <div class="grid" id="grid"></div>
+    <div class="det" id="det"><span>Passa sopra una moneta</span><strong>&nbsp;</strong></div>
+    <div class="breadth">
+      <div class="bar"><i id="bu" style="background:var(--em)"></i><i id="bd" style="background:var(--red)"></i></div>
+      <div class="bl"><span class="up" id="lu"></span><span class="dn" id="ld"></span></div>
+    </div>
+    <div class="bw"><div>Migliore 24h<b class="up" id="best"></b></div><div>Peggiore 24h<b class="dn" id="worst"></b></div></div>
+  </section>
+</div>
+<p class="note">Anteprima: i valori sono di esempio. Sul sito vengono dai prezzi reali già caricati nel pannello.</p>
+</div>
+<script>
+// DATI DI ESEMPIO (solo anteprima). Sul sito: stessi dati del pannello Mercati.
+var COINS=[["BTC","Bitcoin",92150,1.84],["ETH","Ethereum",3120,2.41],["USDT","Tether",.92,0.01],["BNB","BNB",610,-0.72],["USDC","USD Coin",.92,0],["SOL","Solana",178,4.35],["TRX","TRON",.24,1.12],["ZEC","Zcash",48,-2.9],["DOGE","Dogecoin",.31,3.08],["XMR","Monero",165,0.55],["LINK","Chainlink",15.2,-1.4],["ADA","Cardano",.62,-3.6],["BCH","Bitcoin Cash",430,0.9],["DAI","Dai",.92,-0.02],["NEAR","NEAR",5.1,5.7],["LTC","Litecoin",78,-0.3],["UNI","Uniswap",4.54,6.3],["XRP","XRP",2.1,1.7],["AVAX","Avalanche",34,-1.9],["DOT","Polkadot",6.2,-2.2],["TON","Toncoin",5.4,0.4],["SHIB","Shiba Inu",0.00002,2.6],["MATIC","Polygon",.45,-0.8]];
+var fmt=function(v){return (v>0?"+":"")+v.toFixed(2).replace(".",",")+"%"};
+function color(c){var a=Math.min(Math.abs(c)/6,1),b=.14+a*.62;
+  if(c>=0)return"rgba(46,230,166,"+b.toFixed(2)+")";return"rgba(229,72,77,"+b.toFixed(2)+")"}
+function render(){
+  var d=COINS.filter(function(x){return typeof x[3]==="number"}).sort(function(a,b){return b[3]-a[3]});
+  var g=document.getElementById("grid");g.innerHTML="";
+  d.forEach(function(x,i){var e=document.createElement("div");e.className="t"+(i===0?" big":"");e.tabIndex=0;
+    e.style.background=color(x[3]);e.innerHTML="<b>"+x[0]+"</b><span>"+fmt(x[3])+"</span>";
+    var show=function(){var s=document.getElementById("det");s.innerHTML="<span>"+x[1]+" · € "+x[2].toLocaleString("it-IT",{maximumFractionDigits:x[2]<1?5:2})+"</span><strong class='"+(x[3]>=0?"up":"dn")+"'>"+fmt(x[3])+"</strong>"};
+    e.onmouseenter=show;e.onfocus=show;g.appendChild(e)});
+  var u=d.filter(function(x){return x[3]>0}).length,n=d.filter(function(x){return x[3]<0}).length,t=d.length;
+  document.getElementById("bu").style.width=(u/t*100)+"%";document.getElementById("bd").style.width=(n/t*100)+"%";
+  document.getElementById("lu").textContent="▲ "+u+" in rialzo";document.getElementById("ld").textContent=n+" in ribasso ▼";
+  document.getElementById("best").textContent=d[0][0]+"  "+fmt(d[0][3]);
+  document.getElementById("worst").textContent=d[t-1][0]+"  "+fmt(d[t-1][3]);
+  document.getElementById("ts").textContent=new Date().toLocaleTimeString("it-IT");
+}
+render();setInterval(function(){document.getElementById("ts").textContent=new Date().toLocaleTimeString("it-IT")},1000);
+</script>
+</body>
+</html>
