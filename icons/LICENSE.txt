@@ -1,5 +1,5 @@
 Icone delle criptovalute in questa cartella (usdc.svg, trx.svg, zec.svg,
-doge.svg, xmr.svg):
+doge.svg, xmr.svg, link.svg, xlm.svg, bch.svg, dai.svg, ltc.svg, uni.svg):
 
 Fonte: pacchetto open source "cryptocurrency-icons" v0.18.1
 https://github.com/spothq/cryptocurrency-icons

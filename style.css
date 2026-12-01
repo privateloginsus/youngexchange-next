@@ -115,3 +115,24 @@ tr.ye-mkt-row:hover td{background:#0e2a1f44}
 .ye-mover>span:last-child{margin-left:auto;white-space:nowrap}
 .ye-tools-note{color:#82ae9c;font-size:10px;margin:12px 0 0}
 @media(max-width:540px){.ye-movers{grid-template-columns:1fr}.ye-tool-grid{grid-template-columns:1fr 1fr}.ye-swap{width:100%}}
+
+/* ===== Mercati con 23 monete: lista scorrevole e selettore moneta con ricerca ===== */
+.pl-market-list{max-height:646px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#1f6b4d transparent;padding-right:3px}
+.pl-market-list::-webkit-scrollbar{width:7px}
+.pl-market-list::-webkit-scrollbar-thumb{background:#1f6b4d;border-radius:6px}
+.pl-market-list::-webkit-scrollbar-track{background:transparent}
+img.ye-cicon{box-shadow:0 0 0 1px #ffffff1f;border-radius:50%}
+.ye-tool-field{min-width:0}
+.ye-tool-lbl{display:block;font-size:11px;color:#c9e8d7;font-weight:700;margin-bottom:6px}
+.ye-picker{position:relative;min-width:0}
+.ye-picker-btn{display:flex;align-items:center;gap:8px;width:100%;height:41px;padding:0 11px;border:1px solid rgba(90,255,180,.35);border-radius:9px;background:transparent;color:var(--text);font-size:13px;font-weight:700;cursor:pointer}
+.ye-picker-btn i{margin-left:auto;color:var(--muted);font-style:normal;font-size:10px}
+.ye-picker-btn:hover{border-color:rgba(100,255,190,.6)}
+.ye-picker-pop{position:absolute;z-index:40;top:calc(100% + 6px);left:0;width:min(260px,74vw);background:#0d211a;border:1px solid #2c6b4e;border-radius:12px;box-shadow:0 18px 50px #000a;padding:8px}
+.ye-picker-search{width:100%;padding:9px 11px;font-size:12px;border-radius:8px;margin-bottom:6px}
+.ye-picker-list{max-height:236px;overflow-y:auto;display:grid;gap:2px;scrollbar-width:thin;scrollbar-color:#1f6b4d transparent}
+.ye-picker-opt{display:flex;align-items:center;gap:8px;width:100%;padding:7px 9px;border:0;background:transparent;color:#d8f9e8;font-size:12px;border-radius:8px;cursor:pointer;text-align:left}
+.ye-picker-opt:hover{background:#17452f}
+.ye-picker-opt span{font-weight:800}
+.ye-picker-opt small{color:var(--muted);margin-left:auto;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
+@media(max-width:760px){.pl-market-list{max-height:472px}}

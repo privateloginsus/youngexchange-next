@@ -197,6 +197,19 @@ function yeRowNoChart(row){
 function yeBindMarkets(){
  const root=$('pageContent');if(!root||root._yeMktBound)return;root._yeMktBound=true;
  const activate=target=>{
+  // Selettore moneta con ricerca: apertura, scelta e chiusura.
+  if(!target.closest('.ye-picker'))yeClosePickers(null);
+  const pickOpt=target.closest('[data-ye-pick]');
+  if(pickOpt){
+   const picker=pickOpt.closest('[data-ye-picker]');
+   if(picker){const field=picker.dataset.yePicker,s=yeToolState[yeTool];s[field]=pickOpt.dataset.yePick;if(yeTool==='pnl'&&field==='coin')s.sellTouched=false;const body=$('yeToolBody');if(body)body.innerHTML=yeToolForm();if(yeTool==='pnl')yeToolPrefillSell();yeToolsRecalc()}
+   return}
+  const pickBtn=target.closest('.ye-picker-btn');
+  if(pickBtn){
+   const picker=pickBtn.closest('[data-ye-picker]'),pop=picker.querySelector('.ye-picker-pop');
+   const show=pop.hidden;yeClosePickers(show?picker:null);pop.hidden=!show;pickBtn.setAttribute('aria-expanded',show?'true':'false');
+   if(show)pop.querySelector('.ye-picker-search')?.focus();
+   return}
   const tool=target.closest('[data-ye-tool]');
   if(tool){yeTool=tool.dataset.yeTool;const body=$('yeToolBody');if(body)body.innerHTML=yeToolForm();document.querySelectorAll('[data-ye-tools-tabs]').forEach(t=>t.innerHTML=yeToolsTabsHtml());yeToolsRecalc();return}
   const swap=target.closest('[data-ye-swap]');
@@ -219,8 +232,8 @@ function yeBindMarkets(){
   else if($('marketChart')){selected=a.id;draw('marketChart',a.id);yeMarketTitle()}
  };
  root.addEventListener('click',e=>activate(e.target));
- root.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-ye-row],[data-ye-tab]')){e.preventDefault();activate(e.target)}});
- root.addEventListener('input',e=>{if(e.target.id==='yeMktSearch'){yeMktSearch=e.target.value;const list=$('yeMktPanelList');if(list)list.innerHTML=yeMarketRows();const tbody=$('yeMktTableBody');if(tbody)tbody.innerHTML=yeMarketTableRows();return}yeToolsInput(e)});
+ root.addEventListener('keydown',e=>{if(e.key==='Escape'){yeClosePickers(null);return}if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-ye-row],[data-ye-tab]')){e.preventDefault();activate(e.target)}});
+ root.addEventListener('input',e=>{if(e.target.id==='yeMktSearch'){yeMktSearch=e.target.value;const list=$('yeMktPanelList');if(list)list.innerHTML=yeMarketRows();const tbody=$('yeMktTableBody');if(tbody)tbody.innerHTML=yeMarketTableRows();return}if(e.target.classList&&e.target.classList.contains('ye-picker-search')){const picker=e.target.closest('[data-ye-picker]');if(picker){const list=picker.querySelector('.ye-picker-list');if(list)list.innerHTML=yePickerOptions(picker.dataset.yeWithEur,e.target.value)}return}yeToolsInput(e)});
  root.addEventListener('change',e=>yeToolsInput(e));
 }
 // ===== Pannello "Strumenti di mercato": convertitore, profitto/perdita, obiettivo =====
@@ -250,12 +263,27 @@ function yePriceTime(symbols){
  return t?'<span class="ye-tool-time">Ultimo prezzo usato: ore '+new Date(t).toLocaleTimeString('it-IT')+'</span>':'';
 }
 const yeToolOpts=(sel,withEur)=>((withEur?['EUR']:[]).concat(assets.map(a=>a.symbol))).map(s=>'<option'+(s===sel?' selected':'')+'>'+s+'</option>').join('');
+// Selettore moneta con icona e ricerca (Convertitore, Profitto/Perdita, Obiettivo).
+const YE_EURO={symbol:'EUR',name:'Euro',color:'#1c7a57',fg:'#fff',glyph:'€'};
+const yePickerAsset=sym=>sym==='EUR'?YE_EURO:(assets.find(x=>x.symbol===sym)||assets[0]);
+function yePickerOptions(withEur,qstr){
+ const list=(withEur==='1'?[YE_EURO]:[]).concat(assets);
+ const s=String(qstr||'').trim().toLocaleLowerCase();
+ const f=s?list.filter(a=>a.symbol.toLocaleLowerCase().includes(s)||a.name.toLocaleLowerCase().includes(s)):list;
+ return f.length?f.map(a=>`<button type="button" class="ye-picker-opt" data-ye-pick="${a.symbol}" role="option">${coinIcon(a,18)}<span>${a.symbol}</span><small>${esc(a.name)}</small></button>`).join(''):'<p class="small" style="padding:6px 8px;margin:0">Nessuna moneta trovata.</p>';
+}
+function yeCoinPicker(field,sym,withEur){
+ const a=yePickerAsset(sym);
+ return `<div class="ye-picker" data-ye-picker="${field}" data-ye-with-eur="${withEur?'1':'0'}"><button type="button" class="ye-picker-btn" aria-haspopup="listbox" aria-expanded="false" title="Scegli la moneta">${coinIcon(a,20)}<span>${esc(a.symbol)}</span><i aria-hidden="true">▾</i></button><div class="ye-picker-pop" hidden><input type="search" class="ye-picker-search" placeholder="Cerca moneta…" aria-label="Cerca moneta" autocomplete="off"><div class="ye-picker-list" role="listbox">${yePickerOptions(withEur?'1':'0','')}</div></div></div>`;
+}
+function yeClosePickers(except){document.querySelectorAll('.ye-picker-pop').forEach(p=>{if(p.parentElement!==except){p.hidden=true;p.parentElement.querySelector('.ye-picker-btn')?.setAttribute('aria-expanded','false')}})}
 const yeToolsTabsHtml=()=>[['conv','Convertitore'],['pnl','Profitto / Perdita'],['target','Obiettivo di prezzo']].map(([k,l])=>`<button type="button" data-ye-tool="${k}" class="${yeTool===k?'is-on':''}">${l}</button>`).join('');
 function yeToolForm(){
  const s=yeToolState[yeTool];
- if(yeTool==='conv')return `<div class="ye-tool-grid"><label>Importo<input data-ye-tf="amount" value="${esc(s.amount)}" inputmode="decimal" placeholder="es. 100" autocomplete="off"></label><label>Da<select data-ye-tf="from">${yeToolOpts(s.from,true)}</select></label><button type="button" class="ye-swap" data-ye-swap title="Inverti le valute" aria-label="Inverti le valute">⇅</button><label>A<select data-ye-tf="to">${yeToolOpts(s.to,true)}</select></label></div><div class="ye-tool-out" id="yeToolOut" role="status" aria-live="polite"></div>`;
- if(yeTool==='pnl')return `<div class="ye-tool-grid"><label>Moneta<select data-ye-tf="coin">${yeToolOpts(s.coin,false)}</select></label><label>Quantità<input data-ye-tf="qty" value="${esc(s.qty)}" inputmode="decimal" placeholder="es. 0,1" autocomplete="off"></label><label>Prezzo d'acquisto (€)<input data-ye-tf="buy" value="${esc(s.buy)}" inputmode="decimal" placeholder="es. 50.000" autocomplete="off"></label><label>Prezzo di vendita (€)<input data-ye-tf="sell" value="${esc(s.sell)}" inputmode="decimal" placeholder="prezzo attuale" autocomplete="off"></label><label>Commissione % per operazione<input data-ye-tf="fee" value="${esc(s.fee)}" inputmode="decimal" placeholder="es. 0,1" autocomplete="off"></label></div><div class="ye-tool-out" id="yeToolOut" role="status" aria-live="polite"></div>`;
- return `<div class="ye-tool-grid"><label>Moneta<select data-ye-tf="coin">${yeToolOpts(s.coin,false)}</select></label><label>Variazione % (anche negativa)<input data-ye-tf="pct" value="${esc(s.pct)}" inputmode="decimal" placeholder="es. +10 o -5" autocomplete="off"></label><label>Oppure prezzo obiettivo (€)<input data-ye-tf="price" value="${esc(s.price)}" inputmode="decimal" placeholder="es. 61.252,40" autocomplete="off"></label><label>Quante unità compro con (€)<input data-ye-tf="spend" value="${esc(s.spend)}" inputmode="decimal" placeholder="es. 100" autocomplete="off"></label></div><div class="ye-tool-out" id="yeToolOut" role="status" aria-live="polite"></div>`;
+ const pick=(label,field,sym,withEur)=>`<div class="ye-tool-field"><span class="ye-tool-lbl">${label}</span>${yeCoinPicker(field,sym,withEur)}</div>`;
+ if(yeTool==='conv')return `<div class="ye-tool-grid"><label>Importo<input data-ye-tf="amount" value="${esc(s.amount)}" inputmode="decimal" placeholder="es. 100" autocomplete="off"></label>${pick('Da','from',s.from,true)}<button type="button" class="ye-swap" data-ye-swap title="Inverti le valute" aria-label="Inverti le valute">⇅</button>${pick('A','to',s.to,true)}</div><div class="ye-tool-out" id="yeToolOut" role="status" aria-live="polite"></div>`;
+ if(yeTool==='pnl')return `<div class="ye-tool-grid">${pick('Moneta','coin',s.coin,false)}<label>Quantità<input data-ye-tf="qty" value="${esc(s.qty)}" inputmode="decimal" placeholder="es. 0,1" autocomplete="off"></label><label>Prezzo d'acquisto (€)<input data-ye-tf="buy" value="${esc(s.buy)}" inputmode="decimal" placeholder="es. 50.000" autocomplete="off"></label><label>Prezzo di vendita (€)<input data-ye-tf="sell" value="${esc(s.sell)}" inputmode="decimal" placeholder="prezzo attuale" autocomplete="off"></label><label>Commissione % per operazione<input data-ye-tf="fee" value="${esc(s.fee)}" inputmode="decimal" placeholder="es. 0,1" autocomplete="off"></label></div><div class="ye-tool-out" id="yeToolOut" role="status" aria-live="polite"></div>`;
+ return `<div class="ye-tool-grid">${pick('Moneta','coin',s.coin,false)}<label>Variazione % (anche negativa)<input data-ye-tf="pct" value="${esc(s.pct)}" inputmode="decimal" placeholder="es. +10 o -5" autocomplete="off"></label><label>Oppure prezzo obiettivo (€)<input data-ye-tf="price" value="${esc(s.price)}" inputmode="decimal" placeholder="es. 61.252,40" autocomplete="off"></label><label>Quante unità compro con (€)<input data-ye-tf="spend" value="${esc(s.spend)}" inputmode="decimal" placeholder="es. 100" autocomplete="off"></label></div><div class="ye-tool-out" id="yeToolOut" role="status" aria-live="polite"></div>`;
 }
 function yeToolPrefillSell(){
  if(!YC)return;
@@ -318,8 +346,11 @@ function yeMoversHtml(){
  const withCh=assets.map(a=>{const item=q(a);const v=item?.yeBaseline24h>0?(item.current_price/item.yeBaseline24h-1)*100:Number(item?.price_change_percentage_24h);return {a,v}}).filter(x=>Number.isFinite(x.v));
  if(withCh.length<6)return '<p class="small">In attesa dei dati di mercato…</p>';
  const sorted=[...withCh].sort((x,y)=>y.v-x.v);
+ const worst=sorted.slice(-3).reverse();
+ // Se anche le "peggiori" sono positive, il titolo diventa "Meno performanti".
+ const worstLabel=worst.every(x=>x.v>=0)?'MENO PERFORMANTI 24 ORE':'PEGGIORI 24 ORE';
  const chip=({a,v})=>`<button type="button" class="ye-mover" data-ye-row="${a.id}" title="Mostra il grafico" aria-label="Mostra il grafico ${esc(a.name)}">${coinIcon(a,20)}<span class="ye-mover-sym">${a.symbol}</span><span class="${v>=0?'positive':'negative'}">${v>=0?'▲':'▼'} ${fmt(Math.abs(v))}%</span></button>`;
- return '<div class="ye-mover-col"><span class="ye-mover-label">MIGLIORI 24 ORE</span>'+sorted.slice(0,3).map(chip).join('')+'</div><div class="ye-mover-col"><span class="ye-mover-label">PEGGIORI 24 ORE</span>'+sorted.slice(-3).reverse().map(chip).join('')+'</div>';
+ return '<div class="ye-mover-col"><span class="ye-mover-label">MIGLIORI 24 ORE</span>'+sorted.slice(0,3).map(chip).join('')+'</div><div class="ye-mover-col"><span class="ye-mover-label">'+worstLabel+'</span>'+worst.map(chip).join('')+'</div>';
 }
 function yeToolsPanel(){
  return `<section class="pl-panel ye-tools-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">STRUMENTI DI MERCATO</span><h2>Calcolatori</h2></div><span class="ye-stale" data-ye-stale hidden>Dati non aggiornati</span></div><div class="ye-tools-tabs" data-ye-tools-tabs>${yeToolsTabsHtml()}</div><div id="yeToolBody">${yeToolForm()}</div><div class="ye-movers" id="yeMovers">${yeMoversHtml()}</div><p class="ye-tools-note">Strumenti informativi, non consulenza finanziaria.</p></section>`;
