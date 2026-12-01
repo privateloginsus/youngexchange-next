@@ -136,3 +136,7 @@ img.ye-cicon{box-shadow:0 0 0 1px #ffffff1f;border-radius:50%}
 .ye-picker-opt span{font-weight:800}
 .ye-picker-opt small{color:var(--muted);margin-left:auto;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:130px}
 @media(max-width:760px){.pl-market-list{max-height:472px}}
+
+/* Collegamenti legali nel piè di pagina dell'app. */
+.px-foot-legal a{color:var(--green);font-weight:600}
+.px-foot-legal a:hover{text-decoration:underline}
