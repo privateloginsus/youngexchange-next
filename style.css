@@ -172,3 +172,41 @@ img.ye-cicon{box-shadow:0 0 0 1px #ffffff1f;border-radius:50%}
 .ye-set-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin-top:10px}
 .ye-set-chk{display:flex;align-items:center;gap:9px;font-size:12px;margin:0;font-weight:600}
 .ye-set-chk input{width:auto;margin:0}
+
+/* ===== Mappa dei mercati · 24h (mappa termica sotto il badge) ===== */
+.pl-markets-panel{display:flex;flex-direction:column}
+.ye-heat{flex:1;margin-top:12px;border:1px solid #1add9b3d;border-radius:14px;padding:13px 14px;display:flex;flex-direction:column;gap:10px;background:linear-gradient(150deg,#07201835,#03110c66);min-height:0}
+.ye-heat-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.ye-heat-title{font:800 12px Manrope,sans-serif;letter-spacing:.4px;color:#d7f7e7}
+.ye-heat-clock{display:flex;align-items:center;gap:6px;font-size:10px;color:var(--muted);white-space:nowrap}
+.ye-heat-clock i{width:7px;height:7px;border-radius:50%;background:#73887e;display:inline-block;flex:none}
+.ye-heat-clock i.is-live{background:#2bffb0;box-shadow:0 0 8px #2bffb0}
+.ye-heat-grid{flex:1;display:grid;grid-template-columns:repeat(6,1fr);grid-auto-rows:minmax(34px,1fr);gap:5px;min-height:150px}
+.ye-heat-cell{border:0;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;color:#eafff5;cursor:default;min-width:0;padding:2px;overflow:hidden;transition:background-color .6s ease,transform .15s ease}
+.ye-heat-cell span{font-weight:800;font-size:10px;letter-spacing:.2px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.ye-heat-cell small{font-size:8.5px;opacity:.95;white-space:nowrap}
+.ye-heat-cell.is-top{grid-column:span 2}
+.ye-heat-cell:hover,.ye-heat-cell:focus-visible{transform:scale(1.05);outline:1px solid #baffe0aa;z-index:1}
+.ye-heat-cell.is-nodata{background:#ffffff0d;color:#8da79b}
+.ye-heat-empty{grid-column:1/-1;align-self:center;text-align:center;color:var(--muted);font-size:12px;margin:20px 0}
+.ye-heat-detail{min-height:18px;font-size:11px;color:#c9e8d7;border-top:1px solid #2ddba51e;padding-top:8px}
+.ye-heat-counts{display:flex;gap:12px;align-items:center;font-size:10.5px;flex-wrap:wrap}
+.ye-heat-meter{height:5px;border-radius:4px;background:#ff637855;overflow:hidden;margin-top:6px}
+.ye-heat-meter i{display:block;height:100%;background:#15bd80;border-radius:4px;transition:width .6s ease}
+.ye-heat-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ye-heat-card{border:1px solid #1add9b2a;border-radius:10px;padding:9px 11px;background:#0b1f1844;min-width:0}
+.ye-heat-card-label{font-size:9px;letter-spacing:1.2px;color:#82a998;display:block;margin-bottom:6px;text-transform:uppercase}
+.ye-heat-card-row{display:flex;align-items:center;gap:7px;font-size:12px;min-width:0}
+.ye-heat-card-row span:last-child{margin-left:auto;white-space:nowrap}
+.ye-heat-card small{display:block;margin-top:5px;color:var(--muted);font-size:10.5px}
+@media(prefers-reduced-motion:reduce){
+ .ye-heat-cell,.ye-heat-meter i{transition:none}
+ .ye-heat-cell:hover,.ye-heat-cell:focus-visible{transform:none}
+}
+@media(max-width:760px){
+ .ye-heat{padding:11px 10px}
+ .ye-heat-grid{grid-auto-rows:minmax(30px,1fr);gap:4px}
+ .ye-heat-cell span{font-size:8.5px}
+ .ye-heat-cell small{font-size:7.5px}
+ .ye-heat-cards{grid-template-columns:1fr 1fr;gap:7px}
+}
