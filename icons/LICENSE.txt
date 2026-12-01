@@ -1,0 +1,9 @@
+Icone delle criptovalute in questa cartella (usdc.svg, trx.svg, zec.svg,
+doge.svg, xmr.svg):
+
+Fonte: pacchetto open source "cryptocurrency-icons" v0.18.1
+https://github.com/spothq/cryptocurrency-icons
+
+Licenza: CC0-1.0 (Creative Commons Zero v1.0 Universal).
+Il pacchetto è rilasciato nel pubblico dominio: l'uso commerciale è
+consentito senza obbligo di attribuzione.

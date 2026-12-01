@@ -48,3 +48,45 @@ select option {
 /* Campi compilati automaticamente dal browser: mantieni lo stile scuro del tema (evita lo sfondo bianco dell'autofill). */
 input:-webkit-autofill,input:-webkit-autofill:hover,input:-webkit-autofill:focus,select:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px #10231b inset;box-shadow:0 0 0 1000px #10231b inset;-webkit-text-fill-color:var(--text);caret-color:var(--text);border:1px solid rgba(90,255,180,.35);transition:background-color 99999s ease-in-out 0s}
 input:autofill{box-shadow:0 0 0 1000px #10231b inset;-webkit-text-fill-color:var(--text)}
+
+/* ===== Mercati: icone del catalogo, mini-grafici 7g, lampeggio prezzi, filtri ===== */
+.ye-cicon{display:inline-grid;place-items:center;border-radius:50%;font-weight:800;flex:none;line-height:1;letter-spacing:0;text-align:center;vertical-align:middle}
+img.ye-cicon{object-fit:contain;background:transparent}
+.ye-sparkwrap{display:inline-flex;align-items:center;flex:none}
+.ye-spark{display:block;opacity:.92}
+.pl-market-row .ye-sparkwrap{margin:0 4px}
+/* Lampeggio breve del prezzo: verde se sale, rosso se scende. */
+@keyframes yeFlashUp{0%{color:#31e5a4;text-shadow:0 0 12px #31e5a466}70%{color:#31e5a4}}
+@keyframes yeFlashDown{0%{color:#ff7185;text-shadow:0 0 12px #ff718566}70%{color:#ff7185}}
+.ye-flash-up{animation:yeFlashUp .7s ease-out}
+.ye-flash-down{animation:yeFlashDown .7s ease-out}
+@media(prefers-reduced-motion:reduce){.ye-flash-up,.ye-flash-down{animation:none}}
+/* Stella dei preferiti (salvati nel browser). */
+.ye-fav{background:none;border:0;color:#44654f;font-size:15px;padding:4px 2px;cursor:pointer;flex:none;line-height:1}
+.ye-fav:hover{color:#7da58d}
+.ye-fav.is-fav{color:#f5c95f;text-shadow:0 0 10px #f5c95f55}
+/* Avviso dati non aggiornati (nessun tick da più di 30 secondi). */
+.ye-stale{display:inline-block;padding:4px 9px;border:1px solid #8a6a2f;border-radius:8px;background:#2a211139;color:#f0c36a;font-size:10px;letter-spacing:.4px;white-space:nowrap}
+/* Ricerca e ordinamento del pannello Mercati. */
+.ye-mkt-controls{display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap}
+.ye-mkt-controls input{flex:1;min-width:120px;max-width:260px;padding:9px 12px;font-size:12px;border-radius:9px}
+.ye-mkt-sort{border:1px solid #1add9b3d;background:transparent;color:#a5d1bb;border-radius:8px;padding:8px 11px;font-size:10px;white-space:nowrap}
+.ye-mkt-sort.is-on{color:#fff;background:#00744e;border-color:#22ffaf}
+.pl-market-tabs span{cursor:pointer}
+.ye-mkt-row{cursor:pointer}
+.pl-market-row.ye-mkt-row:hover{background:#0e2a1f55}
+.ye-nochart{display:block;color:#f4b7a9;font-size:9px;margin-top:2px}
+.pl-market-price .ye-flash-up,.pl-market-price .ye-flash-down{display:inline}
+.ye-mkt-table{min-width:760px}
+.ye-mkt-table td{white-space:nowrap}
+.ye-mkt-actions{white-space:nowrap}
+tr.ye-mkt-row:hover td{background:#0e2a1f44}
+/* Telefono: colonne ridotte e mini-grafico nascosto, pannello sempre leggibile. */
+@media(max-width:760px){
+ .pl-market-row .ye-sparkwrap{display:none}
+ .pl-market-row{gap:6px}
+ .pl-market-price{font-size:10.5px}
+ .ye-mkt-table{min-width:430px}
+ .ye-mkt-table .ye-col-wide,.ye-mkt-table .ye-col-spark,.ye-mkt-table .ye-col-7g{display:none}
+ .ye-mkt-controls input{max-width:none}
+}
