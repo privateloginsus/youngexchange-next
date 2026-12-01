@@ -35,5 +35,20 @@ window.YE_COINS=[
  {id:'zcash',      symbol:'ZEC', name:'Zcash',        color:'#F4B728',fg:'#fff',    img:'icons/zec.svg',   kraken:'ZEC/EUR', ohlc:'ZECEUR', stable:false,depositi:false},
  {id:'dogecoin',   symbol:'DOGE',name:'Dogecoin',     color:'#C2A633',fg:'#fff',    img:'icons/doge.svg',  kraken:'DOGE/EUR',ohlc:'XDGEUR', stable:false,depositi:false},
  {id:'leo-token',  symbol:'LEO', name:'UNUS SED LEO', color:'#17130B',fg:'#F4B63F', glyph:'LEO',           kraken:null,      ohlc:null,     stable:false,depositi:false},
- {id:'monero',     symbol:'XMR', name:'Monero',       color:'#FF6600',fg:'#fff',    img:'icons/xmr.svg',   kraken:'XMR/EUR', ohlc:'XMREUR', stable:false,depositi:false}
+ {id:'monero',      symbol:'XMR', name:'Monero',       color:'#FF6600',fg:'#fff',    img:'icons/xmr.svg',   kraken:'XMR/EUR', ohlc:'XMREUR', stable:false,depositi:false},
+ // --- Monete aggiunte dopo le prime 13 (solo Mercati e Strumenti: depositi false) ---
+ // ADA: l'icona del pacchetto è un cerchio quasi nero, illeggibile sul tema scuro →
+ // cerchio di contrasto nel blu ufficiale Cardano. USDe e NEAR mancano dal pacchetto;
+ // CC (Canton, 2025) non c'è nel pacchetto del 2021: cerchi con il simbolo scritto,
+ // nei colori dei marchi ufficiali (Canton: lime chiaro su scuro, dal brand kit).
+ {id:'chainlink',   symbol:'LINK',name:'Chainlink',    color:'#2A5ADA',fg:'#fff',    img:'icons/link.svg',  kraken:'LINK/EUR',ohlc:'LINKEUR',stable:false,depositi:false},
+ {id:'cardano',     symbol:'ADA', name:'Cardano',      color:'#0033AD',fg:'#fff',    glyph:'₳',             kraken:'ADA/EUR', ohlc:'ADAEUR', stable:false,depositi:false},
+ {id:'ethena-usde', symbol:'USDe',name:'Ethena USDe',  color:'#17191d',fg:'#fff',    glyph:'USDe',          kraken:'USDE/EUR',ohlc:'USDEEUR',stable:true, depositi:false},
+ {id:'stellar',     symbol:'XLM', name:'Stellar',      color:'#000',   fg:'#fff',    img:'icons/xlm.svg',   kraken:'XLM/EUR', ohlc:'XLMEUR', stable:false,depositi:false},
+ {id:'bitcoin-cash',symbol:'BCH', name:'Bitcoin Cash', color:'#8DC351',fg:'#fff',    img:'icons/bch.svg',   kraken:'BCH/EUR', ohlc:'BCHEUR', stable:false,depositi:false},
+ {id:'dai',         symbol:'DAI', name:'Dai',          color:'#F5AC37',fg:'#fff',    img:'icons/dai.svg',   kraken:'DAI/EUR', ohlc:'DAIEUR', stable:true, depositi:false},
+ {id:'near',        symbol:'NEAR',name:'NEAR Protocol',color:'#00EC97',fg:'#0b241a', glyph:'NEAR',          kraken:'NEAR/EUR',ohlc:'NEAREUR',stable:false,depositi:false},
+ {id:'litecoin',    symbol:'LTC', name:'Litecoin',     color:'#BFBBBB',fg:'#fff',    img:'icons/ltc.svg',   kraken:'LTC/EUR', ohlc:'LTCEUR', stable:false,depositi:false},
+ {id:'canton-network',symbol:'CC',name:'Canton',       color:'#1B1B1B',fg:'#F3FF97', glyph:'CC',            kraken:'CC/EUR',  ohlc:'CCEUR',  stable:false,depositi:false},
+ {id:'uniswap',     symbol:'UNI', name:'Uniswap',      color:'#FF007A',fg:'#fff',    img:'icons/uni.svg',   kraken:'UNI/EUR', ohlc:'UNIEUR', stable:false,depositi:false}
 ];
