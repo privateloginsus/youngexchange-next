@@ -346,52 +346,59 @@ function openOperation(type){
  const currencies='<option>EUR</option><option>BTC</option><option>ETH</option><option>USDT</option>';
  const field=(label,html)=>'<label>'+label+html+'</label>';
  const currency=field('Valuta','<select name="currency">'+currencies+'</select>');
+ if(type==='deposit'){
+  overlay.innerHTML='<div class="modal ye-operation" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><button class="modal-close" aria-label="Chiudi">×</button><div class="eyebrow">YOUNGEXCHANGE / OPERAZIONI</div><h3>'+esc(title)+'</h3>'+currency+'<div class="ye-deposit-zone" id="yeDepositZone" role="status" aria-live="polite"></div><button type="button" class="secondary-btn full mt" id="yeDepositClose">Chiudi</button></div>';
+  document.body.append(overlay);
+  const zone=overlay.querySelector('#yeDepositZone');
+  // loadId invalida le risposte in ritardo: alla chiusura o a un nuovo caricamento, quelle precedenti vengono ignorate.
+  let loadId=0;
+  const close=()=>{loadId++;overlay.remove()};
+  overlay.querySelector('.modal-close').onclick=close;
+  overlay.querySelector('#yeDepositClose').onclick=close;
+  overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
+  const loadCoords=async()=>{
+   const myId=++loadId;
+   zone.innerHTML='<div class="ye-deposit-loading"><div class="ye-eur-spinner" aria-hidden="true"></div><p class="small">Stiamo caricando i tuoi dati…</p></div>';
+   const minWait=new Promise(r=>setTimeout(r,800));
+   let data=null,failed=false;
+   try{
+    if(!sb||!session?.user?.id)throw new Error('Sessione non attiva');
+    // RLS restituisce solo la riga attiva del cliente autenticato (auth.uid()): nessun ID passato dal browser.
+    const res=await sb.from('client_ibans').select('iban,intestatario,banca,causale').eq('active',true).maybeSingle();
+    if(res.error)throw res.error;
+    data=res.data;
+   }catch(e){console.warn('Coordinate deposito non disponibili',e);failed=true}
+   await minWait;
+   if(myId!==loadId||!zone.isConnected)return;
+   if(failed){
+    zone.innerHTML='<div class="ye-deposit-message ye-fade-in"><p class="small">Non riusciamo a caricare le tue coordinate di pagamento in questo momento. Controlla la connessione e riprova.</p><button type="button" class="secondary-btn" id="yeDepositRetry">Riprova</button></div>';
+    zone.querySelector('#yeDepositRetry').onclick=()=>loadCoords();
+    return;
+   }
+   if(data&&data.iban){
+    zone.innerHTML='<div class="notice ye-fade-in" id="yeDepositCoords" style="border-color:#19e68c"><strong>Coordinate di pagamento</strong><br>'+
+     'Intestatario: <strong>'+esc(data.intestatario||'')+'</strong><br>'+
+     (data.banca?'Banca: '+esc(data.banca)+'<br>':'')+
+     'IBAN: <strong id="yeDepositIban" style="color:#19e68c;font-size:14px;letter-spacing:.5px">'+esc(ibanGruppi(data.iban))+'</strong> <button type="button" class="secondary-btn" id="yeCopyIban" style="padding:6px 12px">Copia</button><br>'+
+     (data.causale?'Note / causale da indicare: <strong>'+esc(data.causale)+'</strong><br>':'')+
+     '<span class="small">Effettua il bonifico solo da conti a te intestati e indica la causale richiesta.</span></div>';
+    const copy=zone.querySelector('#yeCopyIban');
+    copy.onclick=async()=>{try{await navigator.clipboard.writeText(normalizzaIban(data.iban));copy.textContent='Copiato';setTimeout(()=>{copy.textContent='Copia'},2000)}catch(e){toast('Copia non riuscita: copia l\'IBAN manualmente.')}};
+   }else{
+    zone.innerHTML='<div class="ye-deposit-message ye-fade-in"><p class="small">Nessun IBAN assegnato al tuo conto. Contatta l\'assistenza.</p></div>';
+   }
+  };
+  loadCoords();
+  return;
+ }
  const amount=field('Importo','<input name="amount" type="number" min="0.00000001" step="any" required placeholder="0,00">');
  const common=field('Riferimento / causale','<input name="reference" maxlength="150" placeholder="Riferimento operazione">');
  const destination=type==='transfer'?field('ID destinatario YoungExchange','<input name="recipient" required placeholder="UUID del conto destinatario">'):type==='withdraw'?field('Destinazione del prelievo','<input name="destination" required placeholder="IBAN o indirizzo destinazione">'):'';
  const swap=type==='swap'||type==='buy'||type==='sell'?field('Asset desiderato','<select name="target">'+currencies+'</select>'):'';
- const disclaimer=type==='deposit'?'La richiesta sarà salvata sul tuo conto. Le coordinate di pagamento devono essere assegnate dall’amministrazione.':type==='transfer'?'Il trasferimento tra conti YoungExchange viene registrato solo dopo la conferma del server.':type==='withdraw'?'Il prelievo viene inviato all’amministrazione per approvazione; l’approvazione non equivale all’invio esterno.':'Inserisci i dati per una richiesta di operazione. Il prezzo indicativo non costituisce un’esecuzione.';
- const depositCoords=type==='deposit'?'<div class="notice" id="yeDepositCoords" hidden></div>':'';
- overlay.innerHTML='<div class="modal ye-operation" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><button class="modal-close" aria-label="Chiudi">×</button><div class="eyebrow">YOUNGEXCHANGE / OPERAZIONI</div><h3>'+esc(title)+'</h3><p id="yeOperationIntro">'+esc(disclaimer)+'</p><form id="yeOperationForm">'+currency+depositCoords+amount+destination+swap+common+'<div class="notice" id="yeOperationStatus" role="status">I dati saranno verificati prima della registrazione.</div><button class="primary full mt" type="submit">'+(type==='transfer'?'Conferma trasferimento interno':'Invia richiesta')+'</button></form></div>';
+ const disclaimer=type==='transfer'?'Il trasferimento tra conti YoungExchange viene registrato solo dopo la conferma del server.':type==='withdraw'?'Il prelievo viene inviato all’amministrazione per approvazione; l’approvazione non equivale all’invio esterno.':'Inserisci i dati per una richiesta di operazione. Il prezzo indicativo non costituisce un’esecuzione.';
+ overlay.innerHTML='<div class="modal ye-operation" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><button class="modal-close" aria-label="Chiudi">×</button><div class="eyebrow">YOUNGEXCHANGE / OPERAZIONI</div><h3>'+esc(title)+'</h3><p id="yeOperationIntro">'+esc(disclaimer)+'</p><form id="yeOperationForm">'+currency+amount+destination+swap+common+'<div class="notice" id="yeOperationStatus" role="status">I dati saranno verificati prima della registrazione.</div><button class="primary full mt" type="submit">'+(type==='transfer'?'Conferma trasferimento interno':'Invia richiesta')+'</button></form></div>';
  document.body.append(overlay);overlay.querySelector('.modal-close').onclick=()=>overlay.remove();
-if(type==='deposit'){
-  (async ()=>{
-    const box = overlay.querySelector('#yeDepositCoords');
-    const intro = overlay.querySelector('#yeOperationIntro');
-    if(!box) return;
-    // TEMP: diagnostica visibile del motivo per cui l'IBAN non compare, da rimuovere dopo la verifica in produzione.
-    const tempReason=msg=>{if(intro)intro.textContent='[VERIFICA TEMPORANEA] '+msg};
-    if(!session?.user?.id){tempReason('Nessun utente autenticato: la sessione non è attiva. Accedi di nuovo e riapri il modale.');return}
-    try{
-      // RLS restituisce solo la riga attiva del cliente autenticato (auth.uid()): nessun ID passato dal browser.
-      const {data,error} = await sb.from('client_ibans').select('iban,intestatario,banca,causale').eq('active',true).maybeSingle();
-      // TEMP: log di verifica, da rimuovere dopo i test in produzione.
-      console.log('[TEMP verifica IBAN] utente autenticato:',session.user.id,'risultato query client_ibans:',data,'errore:',error);
-      if(error) throw error;
-      if(data && data.iban){
-        box.innerHTML = '<strong>Coordinate di pagamento</strong><br>'+
-          'Intestatario: <strong>'+esc(data.intestatario||'')+'</strong><br>'+
-          (data.banca?'Banca: '+esc(data.banca)+'<br>':'')+
-          'IBAN: <strong id="yeDepositIban" style="color:#19e68c;font-size:14px;letter-spacing:.5px">'+esc(ibanGruppi(data.iban))+'</strong> <button type="button" class="secondary-btn" id="yeCopyIban" style="padding:6px 12px">Copia</button><br>'+
-          (data.causale?'Note / causale da indicare: <strong>'+esc(data.causale)+'</strong><br>':'')+
-          '<span class="small">Effettua il bonifico solo da conti a te intestati e indica la causale richiesta.</span>';
-        box.style.borderColor = '#19e68c';
-        box.hidden = false;
-        if(intro)intro.hidden = true;
-        const copy=overlay.querySelector('#yeCopyIban');
-        if(copy)copy.onclick=async()=>{try{await navigator.clipboard.writeText(normalizzaIban(data.iban));copy.textContent='Copiato';setTimeout(()=>{copy.textContent='Copia'},2000)}catch(e){toast('Copia non riuscita: copia l\'IBAN manualmente.')}};
-      }else{
-        tempReason('Utente autenticato ('+session.user.id+') ma nessuna riga IBAN attiva trovata: l\'amministrazione non ha ancora assegnato un IBAN a questo ID, oppure è stato disattivato.');
-      }
-    }catch(e){
-      console.warn('Coordinate deposito non disponibili',e);
-      const code=e?.code||'';const msg=e?.message||String(e);
-      if(code==='42501')tempReason('Permesso negato dal database (RLS 42501): la policy non consente la lettura a questo utente.');
-      else if(code==='42703'||code==='42P01'||code==='PGRST205'||/does not exist|schema cache/i.test(msg))tempReason('Schema database non aggiornato ('+(code||'colonna/tabella mancante')+'): eseguire supabase/client_ibans_secure.sql nel SQL Editor.');
-      else tempReason('Errore di lettura: '+msg);
-    }
-  })();
-}overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});
+overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});
  const form=overlay.querySelector('form');form.onsubmit=async e=>{e.preventDefault();const submit=form.querySelector('[type=submit]');const status=overlay.querySelector('#yeOperationStatus');const data=new FormData(form);const amount=Number(data.get('amount'));if(!Number.isFinite(amount)||amount<=0){status.textContent='Inserisci un importo valido.';return}if(!sb||!session){status.textContent='Accedi al tuo conto per procedere.';return}
  submit.disabled=true;status.textContent='Verifica e registrazione in corso…';try{
  let result;
