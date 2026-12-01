@@ -140,3 +140,35 @@ img.ye-cicon{box-shadow:0 0 0 1px #ffffff1f;border-radius:50%}
 /* Collegamenti legali nel piè di pagina dell'app. */
 .px-foot-legal a{color:var(--green);font-weight:600}
 .px-foot-legal a:hover{text-decoration:underline}
+
+/* ===== Riquadro messaggi a rotazione sotto la lista dei Mercati ===== */
+.ye-badge{position:relative;margin-top:12px;padding:15px 16px 12px;border:1px solid #1add9b3d;border-radius:14px;overflow:hidden;outline:none;min-height:96px;display:flex;flex-direction:column;justify-content:space-between}
+.ye-badge:focus-visible{border-color:#22ffaf;box-shadow:0 0 12px #00f8a35c}
+.ye-badge-g1{background:linear-gradient(120deg,#0a3b2b,#02130e 72%)}
+.ye-badge-g2{background:linear-gradient(120deg,#0a2f3f,#02101a 72%)}
+.ye-badge-g3{background:linear-gradient(120deg,#123a20,#051607 72%)}
+.ye-badge-g4{background:linear-gradient(120deg,#33270b,#120d02 72%)}
+.ye-badge-g5{background:linear-gradient(120deg,#231a3c,#0a0714 72%)}
+.ye-badge-g6{background:linear-gradient(120deg,#0d3335,#02110f 72%)}
+.ye-badge-slide{display:flex;align-items:center;gap:12px;opacity:1;transition:opacity .3s ease;animation:yeBadgeIn .3s ease-out}
+.ye-badge-slide.is-out{opacity:0}
+@keyframes yeBadgeIn{from{opacity:0}}
+.ye-badge-ico{width:42px;height:42px;flex:none;display:grid;place-items:center;border:1px solid #ffffff26;border-radius:12px;background:#ffffff12;font-size:19px;color:#d9ffef}
+.ye-badge-copy{min-width:0}
+.ye-badge-title{font:800 15.5px/1.3 Manrope,sans-serif;letter-spacing:-.2px}
+.ye-badge-sub{color:#b9d9c9;font-size:11px;margin-top:3px}
+.ye-badge-dots{display:flex;gap:6px;margin-top:11px}
+.ye-badge-dot{height:4px;width:16px;border:0;padding:0;border-radius:4px;background:#ffffff24;cursor:pointer;position:relative;overflow:hidden;transition:width .3s;flex:none}
+.ye-badge-dot.is-on{width:36px;background:#ffffff2e}
+.ye-badge-dot.is-on::after{content:'';position:absolute;inset:0;background:#2bffb0;border-radius:4px;transform-origin:left;animation:yeBadgeProg 6s linear forwards}
+.ye-badge.is-paused .ye-badge-dot.is-on::after{animation-play-state:paused}
+@keyframes yeBadgeProg{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){
+ .ye-badge-slide{animation:none;transition:none}
+ .ye-badge-dot{transition:none}
+ .ye-badge-dot.is-on::after{animation:none;transform:scaleX(1)}
+}
+/* Impostazioni del riquadro nell'amministrazione. */
+.ye-set-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin-top:10px}
+.ye-set-chk{display:flex;align-items:center;gap:9px;font-size:12px;margin:0;font-weight:600}
+.ye-set-chk input{width:auto;margin:0}

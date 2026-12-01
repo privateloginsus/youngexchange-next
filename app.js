@@ -44,7 +44,7 @@ const yeSaveFavs=()=>{try{localStorage.setItem('yeFavs',JSON.stringify([...yeFav
 function authMode(m){mode=m;$('tabLogin').classList.toggle('active',m==='login');$('tabRegister').classList.toggle('active',m==='register');$('nameWrap').hidden=m!=='register';$('passwordWrap').hidden=m==='forgot';$('forgotLink').hidden=m!=='login';$('authTitle').textContent=m==='register'?'Crea il tuo conto':m==='forgot'?'Recupera la password':m==='recovery'?'Imposta una nuova password':'Accedi al tuo conto';$('authDesc').textContent=m==='register'?'Inizia il tuo percorso con YoungExchange.':m==='forgot'?'Ti invieremo un link per reimpostare la password.':m==='recovery'?'Scegli una nuova password di almeno 12 caratteri.':'Gestisci i tuoi asset con un’esperienza semplice e moderna.';$('authSubmit').innerHTML=(m==='register'?'Crea account':m==='forgot'?'Invia link di recupero':m==='recovery'?'Aggiorna password':'Accedi')+' <span>↗</span>';$('password').required=m!=='forgot';$('email').required=m!=='recovery';$('email').closest('form').querySelector('label[for=email]').hidden=m==='recovery';$('email').hidden=m==='recovery';$('password').autocomplete=m==='register'?'new-password':'current-password';$('authNote').textContent=m==='register'?'Riceverai un’email per confermare il tuo indirizzo.':m==='forgot'?'Controlla anche la cartella spam.':'Accesso protetto tramite Supabase Auth.'}
 for(const b of document.querySelectorAll('[data-mode]'))b.addEventListener('click',()=>authMode(b.dataset.mode));$('forgotLink').addEventListener('click',()=>authMode('forgot'));$('togglePassword').addEventListener('click',()=>{$('password').type=$('password').type==='password'?'text':'password'});
 $('authForm').addEventListener('submit',async e=>{e.preventDefault();if(!sb){toast('Apri config.js e inserisci la tua Supabase Publishable Key per attivare l’accesso.');return}const email=$('email').value.trim(),password=$('password').value;const b=$('authSubmit');b.disabled=true;try{let result;if(mode==='recovery'){result=await sb.auth.updateUser({password});if(!result.error){toast('Password aggiornata. Accedi con la nuova password.');await sb.auth.signOut();exit()}}else if(mode==='register'){result=await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname,data:{display_name:$('displayName').value.trim().slice(0,80)}}});if(!result.error)toast('Registrazione inviata. Controlla la tua email e conferma l’account.')}else if(mode==='forgot'){result=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});if(!result.error)toast('Se l’indirizzo è registrato, riceverai un link di recupero.')}else{result=await sb.auth.signInWithPassword({email,password});if(!result.error&&result.data.session)await enter(result.data.session)}if(result?.error)throw result.error}catch(err){toast('Operazione non riuscita: '+err.message)}finally{b.disabled=false}});
-async function enter(s){session=s;$('authScreen').hidden=true;$('appScreen').hidden=false;if(!document.getElementById('yeCorner')){const badge=document.createElement('div');badge.id='yeCorner';badge.className='ye-corner';badge.innerHTML='<span class="ye-orbit">Y</span><span>YoungExchange · Workspace</span>';document.body.append(badge);}const mail=s.user.email||'';$('avatar').textContent=mail.charAt(0).toUpperCase()||'Y';await loadPrivate();await checkAdmin();route();fetchQuotes();yeStartMarketStream();}function exit(){yeStopMarketStream();document.getElementById('yeCorner')?.remove();isAdmin=false;adminSelectedUser=null;const adminLink=$('adminNavLink');if(adminLink){adminLink.hidden=true;adminLink.style.display='none'};session=null;profile=null;wallets=[];$('appScreen').hidden=true;$('authScreen').hidden=false;authMode('login')}
+async function enter(s){session=s;$('authScreen').hidden=true;$('appScreen').hidden=false;if(!document.getElementById('yeCorner')){const badge=document.createElement('div');badge.id='yeCorner';badge.className='ye-corner';badge.innerHTML='<span class="ye-orbit">Y</span><span>YoungExchange · Workspace</span>';document.body.append(badge);}const mail=s.user.email||'';$('avatar').textContent=mail.charAt(0).toUpperCase()||'Y';await loadPrivate();await checkAdmin();route();fetchQuotes();yeStartMarketStream();yeLoadBadgeData();}function exit(){yeStopMarketStream();document.getElementById('yeCorner')?.remove();isAdmin=false;adminSelectedUser=null;const adminLink=$('adminNavLink');if(adminLink){adminLink.hidden=true;adminLink.style.display='none'};session=null;profile=null;wallets=[];$('appScreen').hidden=true;$('authScreen').hidden=false;authMode('login')}
 async function loadPrivate(){if(!sb||!session)return;const id=session.user.id;const [p,w]=await Promise.all([sb.from('profiles').select('id,display_name,phone_verified,created_at').eq('id',id).maybeSingle(),sb.from('wallets').select('id,currency,balance,locked_balance').eq('user_id',id)]);if(p.error)toast('Profilo non disponibile: '+p.error.message);if(w.error)toast('Wallet non disponibili: '+w.error.message);profile=p.data||null;wallets=w.data||[]}
 async function checkAdmin(){isAdmin=false;try{const {data,error}=await sb.rpc('is_youngexchange_admin');if(error)throw error;isAdmin=data===true}catch(e){console.warn('Controllo amministratore non disponibile',e)}const link=$('adminNavLink');if(link){link.hidden=!isAdmin;link.style.display=isAdmin?'':'none'}}
 $('signout').addEventListener('click',async()=>{if(sb)await sb.auth.signOut();exit()});$('menuToggle').addEventListener('click',()=>document.querySelector('.sidebar').classList.toggle('open'));document.querySelectorAll('#nav a').forEach(a=>a.addEventListener('click',()=>document.querySelector('.sidebar').classList.remove('open')));
@@ -210,6 +210,8 @@ function yeBindMarkets(){
    const show=pop.hidden;yeClosePickers(show?picker:null);pop.hidden=!show;pickBtn.setAttribute('aria-expanded',show?'true':'false');
    if(show)pop.querySelector('.ye-picker-search')?.focus();
    return}
+  const badgeDot=target.closest('[data-ye-badge-dot]');
+  if(badgeDot){yeBadgeIdx=Number(badgeDot.dataset.yeBadgeDot)||0;yeRenderBadge();return}
   const tool=target.closest('[data-ye-tool]');
   if(tool){yeTool=tool.dataset.yeTool;const body=$('yeToolBody');if(body)body.innerHTML=yeToolForm();document.querySelectorAll('[data-ye-tools-tabs]').forEach(t=>t.innerHTML=yeToolsTabsHtml());yeToolsRecalc();return}
   const swap=target.closest('[data-ye-swap]');
@@ -355,12 +357,82 @@ function yeMoversHtml(){
 function yeToolsPanel(){
  return `<section class="pl-panel ye-tools-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">STRUMENTI DI MERCATO</span><h2>Calcolatori</h2></div><span class="ye-stale" data-ye-stale hidden>Dati non aggiornati</span></div><div class="ye-tools-tabs" data-ye-tools-tabs>${yeToolsTabsHtml()}</div><div id="yeToolBody">${yeToolForm()}</div><div class="ye-movers" id="yeMovers">${yeMoversHtml()}</div><p class="ye-tools-note">Strumenti informativi, non consulenza finanziaria.</p></section>`;
 }
+// ===== Riquadro messaggi a rotazione sotto la lista dei Mercati =====
+// I contenuti arrivano dal catalogo, dalle funzioni reali del sito e dalla
+// tabella site_badge_settings (script supabase/badge_mercati.sql). Se tabella
+// o funzione non esistono ancora, i messaggi relativi non compaiono: nessun
+// errore e nessun valore inventato. Nessun numero fisso nel codice.
+let yeBadgeIdx=0,yeBadgeTimer=null,yeBadgePaused=false;
+const yeBadgeData={settings:null,usersTier:null};
+const yeBadgeReduced=()=>window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+async function yeLoadBadgeData(){
+ if(!sb||!session)return;
+ try{const r=await sb.from('site_badge_settings').select('*').eq('id',1).maybeSingle();yeBadgeData.settings=r.error?null:r.data}catch(e){yeBadgeData.settings=null}
+ try{const r=await sb.rpc('ye_active_users_tier');const v=Number(r.data);yeBadgeData.usersTier=!r.error&&Number.isFinite(v)&&v>=1000?v:null}catch(e){yeBadgeData.usersTier=null}
+ yeRenderBadge();
+}
+function yeBadgeMessages(){
+ const s=yeBadgeData.settings;
+ const on=k=>s?s[k]!==false:true; // senza tabella: messaggi di base attivi
+ const msgs=[];
+ const fixedText=s?String(s.fixed_text||'').trim():'Servizio disponibile in tutta Italia';
+ if(on('fixed_enabled')&&fixedText)msgs.push({g:1,icon:'◈',title:fixedText,sub:'YoungExchange'});
+ if(on('coins_enabled')&&assets.length)msgs.push({g:2,icon:'⌁',title:assets.length+' monete con prezzi in tempo reale',sub:'Quotazioni live dai mercati, mai simulate'});
+ const dep=assets.filter(a=>a.depositi).map(a=>a.symbol);
+ if(on('deposits_enabled')&&dep.length)msgs.push({g:3,icon:'↓',title:'Depositi disponibili in '+dep.join(', '),sub:'Wallet dedicati assegnati al tuo conto'});
+ // Funzioni mostrate solo se esistono davvero nel codice del sito.
+ if(on('phone_enabled'))msgs.push({g:4,icon:'♢',title:'Verifica del telefono disponibile',sub:'Proteggi il conto dalla sezione Sicurezza'});
+ if(on('support_enabled')&&cfg.crispWebsiteId)msgs.push({g:5,icon:'◌',title:'Assistenza via chat integrata',sub:'Il team ti risponde dalla sezione Assistenza'});
+ if(on('users_enabled')&&yeBadgeData.usersTier)msgs.push({g:6,icon:'♙',title:'Oltre '+String(yeBadgeData.usersTier).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+' utenti attivi',sub:'Soglia calcolata dal database, aggiornata automaticamente'});
+ if(on('company_enabled')&&s&&[s.company_name,s.company_vat,s.company_seat].every(v=>String(v||'').trim())){
+  msgs.push({g:1,icon:'▤',title:String(s.company_name).trim(),sub:'P. IVA '+String(s.company_vat).trim()+' · '+String(s.company_seat).trim()+(String(s.company_reg||'').trim()?' · '+String(s.company_reg).trim():'')});
+ }
+ return msgs;
+}
+function yeRenderBadge(){
+ const host=$('yeBadge');if(!host)return;
+ clearTimeout(yeBadgeTimer);yeBadgeTimer=null;
+ const msgs=yeBadgeMessages();
+ if(!msgs.length){host.hidden=true;return}
+ host.hidden=false;
+ if(yeBadgeIdx>=msgs.length)yeBadgeIdx=0;
+ const m=msgs[yeBadgeIdx];
+ host.className='ye-badge ye-badge-g'+m.g+(yeBadgePaused?' is-paused':'');
+ host.innerHTML='<div class="ye-badge-slide"><span class="ye-badge-ico" aria-hidden="true">'+m.icon+'</span><div class="ye-badge-copy"><div class="ye-badge-title">'+esc(m.title)+'</div><div class="ye-badge-sub">'+esc(m.sub)+'</div></div></div>'
+  +(msgs.length>1?'<div class="ye-badge-dots" role="tablist" aria-label="Scegli il messaggio">'+msgs.map((x,i)=>'<button type="button" class="ye-badge-dot'+(i===yeBadgeIdx?' is-on':'')+'" data-ye-badge-dot="'+i+'" aria-label="Messaggio '+(i+1)+' di '+msgs.length+'"'+(i===yeBadgeIdx?' aria-current="true"':'')+'></button>').join('')+'</div>':'');
+ if(msgs.length>1&&!yeBadgePaused&&!yeBadgeReduced())yeBadgeTimer=setTimeout(yeBadgeAdvance,6000);
+}
+function yeBadgeAdvance(){
+ const host=$('yeBadge');
+ if(!host||!host.isConnected)return;
+ if(document.hidden||yeBadgePaused||yeBadgeReduced()){yeRenderBadge();return}
+ const slide=host.querySelector('.ye-badge-slide');
+ if(slide)slide.classList.add('is-out');
+ // Dissolvenza di circa 600 ms: 300 ms in uscita + 300 ms in entrata.
+ setTimeout(()=>{if(!host.isConnected)return;yeBadgeIdx++;yeRenderBadge()},300);
+}
+function yeBadgePause(flag){
+ if(yeBadgePaused===flag)return;
+ yeBadgePaused=flag;
+ const host=$('yeBadge');if(!host)return;
+ host.classList.toggle('is-paused',flag);
+ clearTimeout(yeBadgeTimer);yeBadgeTimer=null;
+ if(!flag)yeRenderBadge(); // alla ripresa il ciclo riparte pulito
+}
+function yeBindBadge(){
+ const host=$('yeBadge');if(!host||host._yeBound)return;host._yeBound=true;
+ host.addEventListener('mouseenter',()=>yeBadgePause(true));
+ host.addEventListener('mouseleave',()=>yeBadgePause(false));
+ host.addEventListener('focusin',()=>yeBadgePause(true));
+ host.addEventListener('focusout',e=>{if(!host.contains(e.relatedTarget))yeBadgePause(false)});
+ yeRenderBadge();
+}
 function dashboard(){
  const mainA=assets.find(a=>a.id===mainAsset)||assets[0];
  const ticker=assets.slice(0,5).map(a=>`<div class="pl-tick">${coinIcon(a,26)}<b>${a.symbol}</b><span>${livePrice(a)}</span><span>${liveChange(a)}</span></div>`).join('');
  const kpi=[['◈','Patrimonio complessivo',eur(total()),'Valore stimato EUR'],['▣','Saldo disponibile',eur(balance('EUR')),'Conto EUR'],['◎','Portafogli attivi',wallets.length,'Asset del conto'],['▥','Mercati monitorati',Object.keys(quotes).length,'Quotazioni disponibili']];
  const cards=kpi.map(([icon,label,value,note])=>`<section class="pl-kpi"><span class="pl-kpi-icon">${icon}</span><div><div class="pl-kpi-label">${label}</div><div class="pl-kpi-value">${value}</div><small>${note}</small></div></section>`).join('');
- return `<div class="pl-dashboard"><div class="pl-ticker"><span class="pl-ticker-label">PLATINUM <i>◆</i></span><div class="pl-ticker-scroll">${ticker}</div><span class="pl-live-indicator"><i></i> LIVE</span></div><div class="pl-intro"><div><span class="pl-eyebrow">YOUNGEXCHANGE / PLATINUM EXPERIENCE</span><h1>Panoramica<span class="pl-head-spark">✦</span></h1><p>Il tuo spazio finanziario, in una nuova dimensione.</p></div><span class="pl-intro-chip">✧ PLATINUM WORKSPACE</span></div><div class="pl-kpi-grid">${cards}</div><div class="pl-main-grid"><div class="ye-left-stack"><section class="pl-panel pl-chart-panel"><div class="pl-chart-heading"><div><span class="pl-eyebrow">ANALISI DEI MERCATI</span><h2 id="yeMainPairTitle">${coinIcon(mainA,24)} ${esc(mainA.name)} / EUR <small>${mainA.symbol}/EUR</small></h2><div class="pl-price-line"><span id="yeChartPriceMain" data-ye-price="${mainA.id}">${price(mainA)}</span><span data-ye-change="${mainA.id}">${change(mainA)}</span></div></div><span class="pl-live-indicator"><i></i> MERCATO</span></div><div class="pl-chart-subhead"><span>GRAFICO A CANDELE</span><span id="yeStatsMain">Dati OHLC disponibili</span></div>${yeChartControls('mainChart')}<div class="ye-chart-workspace"><div class="ye-chart-plot"><canvas class="chart chart-tall" id="mainChart"></canvas></div><aside class="ye-chart-side"><div class="ye-side-title">Panoramica <span>● LIVE</span></div><div id="yeChartSummaryMain" class="ye-summary-rows">Caricamento dati di mercato…</div><p>Dati di mercato, non un sistema di esecuzione.</p></aside></div></section>${yeToolsPanel()}</div><section class="pl-panel pl-markets-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">PANORAMICA ASSET</span><h2>Mercati <span class="pl-green">↗</span></h2></div><span class="ye-stale" data-ye-stale hidden>Dati non aggiornati</span><a href="#markets">Esplora tutti ↗</a></div><div class="pl-market-tabs" data-ye-mkt-tabs>${yeMktTabsHtml()}</div>${yeMktControls()}<div class="pl-market-list" id="yeMktPanelList">${yeMarketRows()}</div></section></div><div class="pl-bottom-grid"><section class="pl-panel pl-activity-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">WORKSPACE</span><h2>Attività recenti</h2></div><a href="#activity">Apri attività ↗</a></div><div class="pl-empty"><span>▤</span><div><strong>Le tue operazioni, in un unico posto</strong><p>Consulta lo storico delle richieste e dei movimenti nella sezione Attività.</p></div></div><a class="pl-inline-link" href="#activity">Visualizza attività →</a></section><section class="pl-panel pl-wallet-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">PORTAFOGLIO</span><h2>I tuoi saldi</h2></div><a href="#wallet">Apri wallet ↗</a></div><div class="pl-wallet-total" data-ye-total>${eur(total())}</div><div class="pl-wallet-list">${['EUR','USDT','BTC','ETH'].map(c=>`<div><span>${c==='EUR'?'€':c==='USDT'?'₮':c==='BTC'?'₿':'Ξ'} &nbsp; ${c}</span><strong>${c==='EUR'?eur(balance(c)):fmt(balance(c),c==='BTC'||c==='ETH'?6:2)+' '+c}</strong></div>`).join('')}</div></section><section class="pl-panel pl-actions-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">OPERAZIONI</span><h2>Azioni rapide</h2></div><span class="pl-green">✦</span></div><div class="actions">${actions()}</div><div class="pl-security-line">♢ &nbsp; Le operazioni richiedono autorizzazioni e verifiche.</div></section></div></div>`;
+ return `<div class="pl-dashboard"><div class="pl-ticker"><span class="pl-ticker-label">PLATINUM <i>◆</i></span><div class="pl-ticker-scroll">${ticker}</div><span class="pl-live-indicator"><i></i> LIVE</span></div><div class="pl-intro"><div><span class="pl-eyebrow">YOUNGEXCHANGE / PLATINUM EXPERIENCE</span><h1>Panoramica<span class="pl-head-spark">✦</span></h1><p>Il tuo spazio finanziario, in una nuova dimensione.</p></div><span class="pl-intro-chip">✧ PLATINUM WORKSPACE</span></div><div class="pl-kpi-grid">${cards}</div><div class="pl-main-grid"><div class="ye-left-stack"><section class="pl-panel pl-chart-panel"><div class="pl-chart-heading"><div><span class="pl-eyebrow">ANALISI DEI MERCATI</span><h2 id="yeMainPairTitle">${coinIcon(mainA,24)} ${esc(mainA.name)} / EUR <small>${mainA.symbol}/EUR</small></h2><div class="pl-price-line"><span id="yeChartPriceMain" data-ye-price="${mainA.id}">${price(mainA)}</span><span data-ye-change="${mainA.id}">${change(mainA)}</span></div></div><span class="pl-live-indicator"><i></i> MERCATO</span></div><div class="pl-chart-subhead"><span>GRAFICO A CANDELE</span><span id="yeStatsMain">Dati OHLC disponibili</span></div>${yeChartControls('mainChart')}<div class="ye-chart-workspace"><div class="ye-chart-plot"><canvas class="chart chart-tall" id="mainChart"></canvas></div><aside class="ye-chart-side"><div class="ye-side-title">Panoramica <span>● LIVE</span></div><div id="yeChartSummaryMain" class="ye-summary-rows">Caricamento dati di mercato…</div><p>Dati di mercato, non un sistema di esecuzione.</p></aside></div></section>${yeToolsPanel()}</div><section class="pl-panel pl-markets-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">PANORAMICA ASSET</span><h2>Mercati <span class="pl-green">↗</span></h2></div><span class="ye-stale" data-ye-stale hidden>Dati non aggiornati</span><a href="#markets">Esplora tutti ↗</a></div><div class="pl-market-tabs" data-ye-mkt-tabs>${yeMktTabsHtml()}</div>${yeMktControls()}<div class="pl-market-list" id="yeMktPanelList">${yeMarketRows()}</div><div class="ye-badge" id="yeBadge" tabindex="0" hidden aria-roledescription="carosello" aria-label="Messaggi informativi YoungExchange"></div></section></div><div class="pl-bottom-grid"><section class="pl-panel pl-activity-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">WORKSPACE</span><h2>Attività recenti</h2></div><a href="#activity">Apri attività ↗</a></div><div class="pl-empty"><span>▤</span><div><strong>Le tue operazioni, in un unico posto</strong><p>Consulta lo storico delle richieste e dei movimenti nella sezione Attività.</p></div></div><a class="pl-inline-link" href="#activity">Visualizza attività →</a></section><section class="pl-panel pl-wallet-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">PORTAFOGLIO</span><h2>I tuoi saldi</h2></div><a href="#wallet">Apri wallet ↗</a></div><div class="pl-wallet-total" data-ye-total>${eur(total())}</div><div class="pl-wallet-list">${['EUR','USDT','BTC','ETH'].map(c=>`<div><span>${c==='EUR'?'€':c==='USDT'?'₮':c==='BTC'?'₿':'Ξ'} &nbsp; ${c}</span><strong>${c==='EUR'?eur(balance(c)):fmt(balance(c),c==='BTC'||c==='ETH'?6:2)+' '+c}</strong></div>`).join('')}</div></section><section class="pl-panel pl-actions-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">OPERAZIONI</span><h2>Azioni rapide</h2></div><span class="pl-green">✦</span></div><div class="actions">${actions()}</div><div class="pl-security-line">♢ &nbsp; Le operazioni richiedono autorizzazioni e verifiche.</div></section></div></div>`;
 }
 function actions(){return [['↓','Deposita','deposit'],['↑','Preleva','withdraw'],['↔','Trasferisci','transfer'],['⇄','Converti','swap']].map(([i,n,a])=>`<button class="action" data-action="${a}"><strong>${i}</strong><span>${n}</span></button>`).join('')}
 function markets(){return heading('Mercati crypto','Quotazioni live quando disponibili. Variazioni 24 ore e 7 giorni; aggiornamenti secondo la disponibilità del mercato.','<button class="secondary-btn" id="refreshMarkets">↻ Aggiorna</button>')+`<div class="grid cols-3">${assets.slice(0,3).map(a=>card(a.name,price(a),change(a))).join('')}</div><section class="card mt"><div class="section-head"><h3>Panoramica dei mercati</h3><span class="ye-stale" data-ye-stale hidden>Dati non aggiornati</span></div><div class="pl-market-tabs" data-ye-mkt-tabs>${yeMktTabsHtml()}</div>${yeMktControls()}<div class="table-wrap"><table class="ye-mkt-table"><thead><tr><th>#</th><th>Asset</th><th>Prezzo EUR</th><th>24 ore</th><th class="ye-col-7g">7 giorni</th><th class="ye-col-wide">Capitalizzazione</th><th class="ye-col-wide">Volume 24h</th><th class="ye-col-spark">Andamento 7g</th><th>Azioni</th></tr></thead><tbody id="yeMktTableBody">${yeMarketTableRows()}</tbody></table></div></section><section class="card mt ye-market-chart"><div class="section-head"><h3 id="yeMarketChartTitle">Grafico di mercato</h3><span class="small">Dati OHLC di mercato · non è un sistema di esecuzione</span></div>${yeChartControls('marketChart')}<div class="ye-chart-workspace"><div class="ye-chart-plot"><canvas id="marketChart" class="chart chart-tall"></canvas></div><aside class="ye-chart-side"><div class="ye-side-title">Panoramica <span>● LIVE</span></div><div id="yeChartSummaryMarket" class="ye-summary-rows">Caricamento dati di mercato…</div><p>Valori OHLC reali; nessun ordine eseguito da questo grafico.</p></aside></div></section>`}
@@ -615,7 +687,41 @@ if(section==='users'){
   return;
  }
  if(section==='settings'){
-  view('Impostazioni sito','<p class="small">Configurazione operativa in sola lettura. Le chiavi e le credenziali non devono essere esposte nel browser.</p><p>Dominio: '+esc(location.hostname)+'</p><p>Autenticazione: Supabase Auth</p><p>Invio email: verificare Resend nelle impostazioni SMTP di Supabase.</p><p>Le modifiche sensibili devono essere eseguite dal pannello del servizio, non dal codice pubblico.</p>');return;
+  const info='<p class="small">Configurazione operativa. Le chiavi e le credenziali non devono essere esposte nel browser.</p><p>Dominio: '+esc(location.hostname)+'</p><p>Autenticazione: Supabase Auth</p><p>Invio email: verificare Resend nelle impostazioni SMTP di Supabase.</p><p>Le modifiche sensibili devono essere eseguite dal pannello del servizio, non dal codice pubblico.</p>';
+  const bs=await sb.from('site_badge_settings').select('*').eq('id',1).maybeSingle();
+  if(bs.error){
+   const code=bs.error.code||'';
+   const msg=(code==='42P01'||code==='PGRST205'||/does not exist|schema cache/i.test(bs.error.message||''))
+    ?'<p class="small">⚠ Riquadro messaggi dei Mercati: per attivare testo personalizzato, dati societari e soglia utenti va eseguito, una sola volta, lo script <strong>supabase/badge_mercati.sql</strong> nel SQL Editor di Supabase. Nel frattempo il riquadro mostra solo i messaggi di base.</p>'
+    :'<p class="small">⚠ Impostazioni del riquadro non disponibili: '+esc(bs.error.message)+'</p>';
+   view('Impostazioni sito',info+'<div class="divider"></div>'+msg);return;
+  }
+  const r=bs.data||{};
+  const chk=(k,label)=>'<label class="ye-set-chk"><input type="checkbox" id="bs_'+k+'" '+(r[k]!==false?'checked':'')+'> '+label+'</label>';
+  const txt=(k,label,ph)=>'<label for="bs_'+k+'">'+label+'</label><input id="bs_'+k+'" value="'+esc(r[k]||'')+'" maxlength="140" placeholder="'+esc(ph)+'" autocomplete="off">';
+  view('Impostazioni sito',info+'<div class="divider"></div><h3>Riquadro messaggi del pannello Mercati</h3><p class="small">I messaggi con l\'interruttore spento o senza dati non compaiono. Nessun valore è inserito dal sistema.</p><form id="yeBadgeSettings">'
+   +'<label for="bs_fixed_text">Testo del messaggio fisso</label><input id="bs_fixed_text" value="'+esc(r.fixed_text||'')+'" maxlength="90" autocomplete="off">'
+   +'<div class="ye-set-grid">'+chk('fixed_enabled','Messaggio fisso')+chk('coins_enabled','Numero di monete')+chk('deposits_enabled','Depositi disponibili')+chk('phone_enabled','Verifica telefono')+chk('support_enabled','Assistenza via chat')+chk('users_enabled','Utenti attivi (soglia dal database)')+chk('company_enabled','Dati societari')+'</div>'
+   +'<div class="divider"></div><h3>Dati societari del riquadro</h3><p class="small">Il messaggio compare solo se ragione sociale, partita IVA e sede sono tutti compilati.</p>'
+   +txt('company_name','Ragione sociale','es. Società S.r.l.')+txt('company_vat','Partita IVA','solo cifre')+txt('company_seat','Sede','Città (Prov.)')+txt('company_reg','Numero di iscrizione o autorizzazione (facoltativo)','es. iscrizione OAM n. …')
+   +'<div class="mt"><button class="primary" type="submit">Salva impostazioni</button></div></form>');
+  const form=workspace.querySelector('#yeBadgeSettings');
+  form.onsubmit=async e=>{
+   e.preventDefault();const b=form.querySelector('[type=submit]');b.disabled=true;
+   const g=id=>workspace.querySelector('#bs_'+id);
+   try{
+    const upd=await sb.from('site_badge_settings').update({
+     fixed_text:g('fixed_text').value.trim()||'Servizio disponibile in tutta Italia',
+     fixed_enabled:g('fixed_enabled').checked,coins_enabled:g('coins_enabled').checked,deposits_enabled:g('deposits_enabled').checked,
+     phone_enabled:g('phone_enabled').checked,support_enabled:g('support_enabled').checked,users_enabled:g('users_enabled').checked,company_enabled:g('company_enabled').checked,
+     company_name:g('company_name').value.trim()||null,company_vat:g('company_vat').value.trim()||null,company_seat:g('company_seat').value.trim()||null,company_reg:g('company_reg').value.trim()||null
+    }).eq('id',1);
+    if(upd.error)throw upd.error;
+    toast('Impostazioni del riquadro salvate.');
+    yeLoadBadgeData();
+   }catch(err){adminErr(err)}finally{b.disabled=false}
+  };
+  return;
  }
  if(section==='crypto'){
   const rows=assets.map(a=>({name:a.name,symbol:a.symbol,price:q(a)?.current_price,change:q(a)?.price_change_percentage_24h}));
@@ -692,7 +798,7 @@ async function adminReview(id,decision){if(!isAdmin)return;const verb=decision==
 async function adminCreate(e){e.preventDefault();if(!isAdmin)return;const form=e.currentTarget,button=form.querySelector('button[type=submit]');const val=id=>form.querySelector('#'+id).value.trim();const amount=Number(val('adminAmount'));const currency=val('adminCurrency'),type=val('adminDestinationType');if(!Number.isFinite(amount)||amount<=0){toast('Importo non valido');return}if(type==='bank'&&currency!=='EUR'){toast('Per IBAN seleziona EUR');return}if(type==='crypto'&&currency==='EUR'){toast('Per indirizzi crypto seleziona BTC, ETH o USDT');return}if(!confirm('Creare una richiesta in attesa e prenotare il saldo dell’utente? Non sarà inviato alcun pagamento esterno.'))return;button.disabled=true;try{await adminRpc('admin_create_withdrawal',{p_user_id:val('adminCreateUser'),p_currency:currency,p_amount:amount,p_destination_type:type,p_destination_address:val('adminDestinationAddress'),p_destination_network:val('adminDestinationNetwork')||null,p_destination_name:val('adminDestinationName')||null,p_operation_date:new Date(val('adminOperationDate')).toISOString(),p_idempotency_key:crypto.randomUUID(),p_admin_notes:val('adminNotes')||null});toast('Richiesta creata e saldo prenotato. Nessun invio esterno effettuato.');await loadPrivate();await loadAdmin()}catch(err){adminErr(err)}finally{button.disabled=false}}
 const pages={dashboard:['Panoramica',dashboard],markets:['Mercati',markets],wallet:['Portafoglio',walletPage],activity:['Attività',()=>heading('Attività','Caricamento delle operazioni…')],security:['Sicurezza',security],support:['Assistenza',support],admin:['Amministrazione',adminPage]};
 function route(){if(!session)return;const page=location.hash.slice(1).split('?')[0];const key=pages[page]&&(page!=='admin'||isAdmin)?page:'dashboard';$('pageTitle').textContent=pages[key][0];$('breadcrumb').textContent=pages[key][0].toUpperCase();document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('active',a.dataset.page===key));$('pageContent').innerHTML=pages[key][1]();bindPage();if(key==='activity')activity();if(key==='admin')loadAdmin();if(key==='dashboard')draw('mainChart',mainAsset);if(key==='markets'){draw('marketChart',selected);yeMarketTitle();}}window.addEventListener('hashchange',route);
-function bindPage(){yeBindMarkets();document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.action)));document.querySelectorAll('[data-trade]').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.trade;if(location.hash!=='#markets')location.hash='markets';else route()}));$('refreshMarkets')?.addEventListener('click',()=>fetchQuotes(true));$('yeOpenSupport')?.addEventListener('click',()=>yeOpenSupport());$('yeOpenSupportSecondary')?.addEventListener('click',()=>yeOpenSupport());document.querySelectorAll('[data-support-topic]').forEach(b=>b.addEventListener('click',()=>yeOpenSupport(b.dataset.supportTopic)));$('tradeAsset')?.addEventListener('change',e=>{selected=e.target.value;route()})}
+function bindPage(){yeBindMarkets();yeBindBadge();document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.action)));document.querySelectorAll('[data-trade]').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.trade;if(location.hash!=='#markets')location.hash='markets';else route()}));$('refreshMarkets')?.addEventListener('click',()=>fetchQuotes(true));$('yeOpenSupport')?.addEventListener('click',()=>yeOpenSupport());$('yeOpenSupportSecondary')?.addEventListener('click',()=>yeOpenSupport());document.querySelectorAll('[data-support-topic]').forEach(b=>b.addEventListener('click',()=>yeOpenSupport(b.dataset.supportTopic)));$('tradeAsset')?.addEventListener('change',e=>{selected=e.target.value;route()})}
 function action(type){
  if(type==='password'){passwordReset();return}
  if(type==='phone'){phoneVerification();return}
