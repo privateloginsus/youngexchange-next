@@ -116,6 +116,38 @@ tr.ye-mkt-row:hover td{background:#0e2a1f44}
 .ye-tools-note{color:#82ae9c;font-size:10px;margin:12px 0 0}
 @media(max-width:540px){.ye-movers{grid-template-columns:1fr}.ye-tool-grid{grid-template-columns:1fr 1fr}.ye-swap{width:100%}}
 
+/* ===== Importi rapidi (Convertitore) e blocco "Andamento" ===== */
+.ye-quick{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.ye-quick-chip{font-size:11px;font-weight:700;color:#a5d1bb;padding:6px 11px;border:1px solid #1add9b2a;border-radius:999px;background:#0b1f1844;cursor:pointer}
+.ye-quick-chip:hover{border-color:#22ffaf;box-shadow:0 0 10px #00ffae40}
+.ye-quick-chip.is-on{color:#fff;background:#00744e;border-color:#22ffaf;box-shadow:0 0 12px #00f8a35c}
+.ye-trend{flex:1 1 auto;min-height:120px;display:flex;flex-direction:column;min-width:0;margin-top:14px;padding-top:12px;border-top:1px solid #2ddba51e}
+.ye-trend[hidden]{display:none}
+.ye-trend.is-compact{min-height:0}
+.ye-trend-head{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.ye-trend-title{font-size:10px;letter-spacing:1.2px;color:#82a998;font-weight:800;text-transform:uppercase}
+.ye-trend-stale{font-size:9px;color:#f0c36a;border:1px solid #f0c36a55;border-radius:999px;padding:2px 8px}
+.ye-trend-periods{margin-left:auto;display:flex;gap:5px}
+.ye-trend-periods button{font-size:10px;color:#a5d1bb;padding:4px 9px;border:1px solid #1add9b3d;border-radius:7px;background:transparent;cursor:pointer}
+.ye-trend-periods button:hover{border-color:#22ffaf}
+.ye-trend-periods button.is-on{color:#fff;background:#00744e;border-color:#22ffaf}
+.ye-trend-stats{display:flex;align-items:baseline;gap:13px;flex-wrap:wrap;font-size:11px;color:#9ebbaa;margin:8px 0 7px;min-width:0}
+.ye-trend-stats strong{font-size:14px;color:#eafff2}
+.ye-trend-plot{position:relative;flex:1;min-height:120px;touch-action:pan-y;cursor:crosshair;overflow:hidden}
+.ye-trend.is-compact .ye-trend-plot{display:none}
+.ye-trend-plot svg{display:block;width:100%;height:100%}
+.ye-trend-tip{position:absolute;z-index:4;pointer-events:none;padding:7px 10px;border:1px solid #326d50;border-radius:9px;background:#102b20;color:#eafff2;box-shadow:0 10px 26px #0008;font-size:11px;font-weight:600;white-space:nowrap}
+.ye-trend-tip[hidden]{display:none}
+.ye-trend-skel{flex:1;min-height:120px;display:flex;flex-direction:column;gap:9px;justify-content:center}
+.ye-trend-skel i{display:block;height:14px;border-radius:7px;background:linear-gradient(90deg,#10291f 25%,#1b4432 50%,#10291f 75%);background-size:200% 100%;animation:yeTrendShimmer 1.3s linear infinite}
+.ye-trend-skel i:nth-child(2){height:52px}
+.ye-trend-skel i:nth-child(3){width:60%}
+@keyframes yeTrendShimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+@media(prefers-reduced-motion:reduce){.ye-trend-skel i{animation:none}}
+.ye-trend-msg{font-size:11px;color:#9ebbaa;margin:10px 0}
+.ye-trend-attrib{font-size:9.5px;color:#82ae9c;margin:6px 0 0}
+.ye-trend-attrib a{color:#82ae9c;text-decoration:underline}
+
 /* ===== Mercati con 23 monete: lista scorrevole e selettore moneta con ricerca ===== */
 .pl-market-list{max-height:646px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#1f6b4d transparent;padding-right:3px}
 .pl-market-list::-webkit-scrollbar{width:7px}
