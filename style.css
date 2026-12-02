@@ -148,6 +148,24 @@ tr.ye-mkt-row:hover td{background:#0e2a1f44}
 .ye-trend-attrib{font-size:9.5px;color:#82ae9c;margin:6px 0 0}
 .ye-trend-attrib a{color:#82ae9c;text-decoration:underline}
 
+/* ===== Nastro quotazioni: loop continuo con tutte le monete del catalogo ===== */
+.ye-ticker{flex:1;min-width:0;overflow:hidden;-webkit-mask-image:linear-gradient(90deg,transparent,#000 26px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,transparent,#000 26px,#000 calc(100% - 26px),transparent)}
+/* Solo transform: nessun lavoro di layout per frame. */
+.ye-ticker-track{display:flex;width:max-content;will-change:transform;animation:yeTickerScroll var(--ye-ticker-dur,45s) linear infinite}
+.ye-ticker:hover .ye-ticker-track,.ye-ticker:focus-within .ye-ticker-track,.ye-ticker-track.is-paused{animation-play-state:paused}
+.ye-ticker-seq,.ye-ticker-set{display:flex;flex-shrink:0}
+.ye-tick{appearance:none;background:transparent;border:0;border-right:1px solid #2ce8a31d;color:inherit;font:inherit;cursor:pointer;border-radius:9px;flex-shrink:0}
+.ye-tick:hover{background:#0e2a1f88}
+.ye-tick .ye-cicon{flex-shrink:0}
+.ye-ticker-empty{font-size:12px;color:#9ebbaa;white-space:nowrap;padding:0 14px}
+@keyframes yeTickerScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(prefers-reduced-motion:reduce){
+ .ye-ticker-track{animation:none;width:auto}
+ .ye-ticker{overflow-x:auto;scrollbar-width:none;-webkit-mask-image:none;mask-image:none}
+ .ye-ticker::-webkit-scrollbar{display:none}
+ .ye-ticker [aria-hidden]{display:none}
+}
+
 /* ===== Mercati con 23 monete: lista scorrevole e selettore moneta con ricerca ===== */
 .pl-market-list{max-height:646px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#1f6b4d transparent;padding-right:3px}
 .pl-market-list::-webkit-scrollbar{width:7px}
