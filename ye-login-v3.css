@@ -108,5 +108,7 @@
 @media (max-width:420px){.lg-page{padding:0 12px}}
 @media (prefers-reduced-motion:reduce){
  .lg-card,.lg-foot,.lg-step,.lg-fld input,.lg-fld label,.lg-btn,.lg-btn2{transition:none;animation:none}
+ #authScreen.lg-pre .lg-card{opacity:1;transform:none;visibility:visible;pointer-events:auto}
+ #authScreen.lg-pre .lg-foot{opacity:1}
  .lg-btn.load::after,.lg-btn2.load::after{animation-duration:1.6s}
 }
