@@ -1,0 +1,13 @@
+/* Schermata di accesso: dissolvenza dopo l'atterraggio del cristallo e copyright
+   in basso a destra (solo qui). Valori da youngexchange-login-v3.html. */
+#authScreen.ye-cinematic .auth-panel .auth-box{transition:opacity 1s ease .15s,transform 1.1s cubic-bezier(.2,.8,.2,1) .15s,visibility 0s linear .15s,border-color .25s,box-shadow .25s!important}
+#authScreen.ye-cinematic.ye-pre .auth-panel .auth-box{opacity:0!important;transform:translateY(22px) scale(.985)!important;visibility:hidden!important;pointer-events:none!important}
+
+#authScreen .ye-login-copy{position:fixed;right:clamp(16px,4vw,64px);bottom:calc(clamp(28px,4.6vh,42px)/2 - 7px + env(safe-area-inset-bottom,0px));z-index:6;margin:0;font:400 11px/14px Inter,system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.02em;color:rgba(215,240,228,.58);pointer-events:none;transition:opacity 1s ease .5s}
+#authScreen.ye-pre .ye-login-copy{opacity:0}
+
+@media (prefers-reduced-motion:reduce){
+  #authScreen.ye-cinematic .auth-panel .auth-box,#authScreen .ye-login-copy{transition:none!important}
+  #authScreen.ye-cinematic.ye-pre .auth-panel .auth-box{opacity:1!important;transform:none!important;visibility:visible!important;pointer-events:auto!important}
+  #authScreen.ye-pre .ye-login-copy{opacity:1}
+}
