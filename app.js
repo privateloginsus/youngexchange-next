@@ -209,7 +209,7 @@ function yeBindMarkets(){
   const pickOpt=target.closest('[data-ye-pick]');
   if(pickOpt){
    const picker=pickOpt.closest('[data-ye-picker]');
-   if(picker){const field=picker.dataset.yePicker,s=yeToolState[yeTool];s[field]=pickOpt.dataset.yePick;if(yeTool==='pnl'&&field==='coin')s.sellTouched=false;const body=$('yeToolBody');if(body)body.innerHTML=yeToolForm();if(yeTool==='pnl')yeToolPrefillSell();yeToolsRecalc()}
+   if(picker){const field=picker.dataset.yePicker,s=yeToolState[yeTool];s[field]=pickOpt.dataset.yePick;if(yeTool==='pnl'&&field==='coin')s.sellTouched=false;const body=$('yeToolBody');if(body)body.innerHTML=yeToolForm();if(yeTool==='pnl')yeToolPrefillSell();yeToolsRecalc();yeTrendLoad()}
    return}
   const pickBtn=target.closest('.ye-picker-btn');
   if(pickBtn){
@@ -220,9 +220,13 @@ function yeBindMarkets(){
   const badgeDot=target.closest('[data-ye-badge-dot]');
   if(badgeDot){yeBadgeIdx=Number(badgeDot.dataset.yeBadgeDot)||0;yeRenderBadge();return}
   const tool=target.closest('[data-ye-tool]');
-  if(tool){yeTool=tool.dataset.yeTool;const body=$('yeToolBody');if(body)body.innerHTML=yeToolForm();document.querySelectorAll('[data-ye-tools-tabs]').forEach(t=>t.innerHTML=yeToolsTabsHtml());yeToolsRecalc();return}
+  if(tool){yeTool=tool.dataset.yeTool;const body=$('yeToolBody');if(body)body.innerHTML=yeToolForm();document.querySelectorAll('[data-ye-tools-tabs]').forEach(t=>t.innerHTML=yeToolsTabsHtml());yeToolsRecalc();yeTrendLoad();return}
   const swap=target.closest('[data-ye-swap]');
-  if(swap){const s=yeToolState.conv;const f=s.from;s.from=s.to;s.to=f;const body=$('yeToolBody');if(body)body.innerHTML=yeToolForm();yeToolsRecalc();return}
+  if(swap){const s=yeToolState.conv;const f=s.from;s.from=s.to;s.to=f;const body=$('yeToolBody');if(body)body.innerHTML=yeToolForm();yeToolsRecalc();yeTrendLoad();return}
+  const quick=target.closest('[data-ye-quick]');
+  if(quick){const s=yeToolState.conv;s.amount=quick.dataset.yeQuick;const inp=document.querySelector('#yeToolBody [data-ye-tf="amount"]');if(inp)inp.value=s.amount;yeQuickSync();yeToolsRecalc();return}
+  const trendP=target.closest('[data-ye-trend-p]');
+  if(trendP){if(YE_TREND_P[trendP.dataset.yeTrendP]&&yeTrendPeriod!==trendP.dataset.yeTrendP){yeTrendPeriod=trendP.dataset.yeTrendP;yeTrendLoad()}return}
   const fav=target.closest('[data-ye-fav]');
   if(fav){const id=fav.dataset.yeFav;if(yeFavs.has(id))yeFavs.delete(id);else yeFavs.add(id);yeSaveFavs();yeMktRerender();return}
   const tab=target.closest('[data-ye-tab]');
@@ -251,6 +255,7 @@ function yeBindMarkets(){
 // Calcoli in ye-tools-calc.js (precisione decimale, testati). Prezzi: gli stessi
 // del pannello Mercati; con feed fermo da oltre 30 s i calcoli sono sospesi.
 const YC=window.YE_CALC;
+const TM=window.YE_TREND_MATH;
 let yeTool='conv',yeLastStale=false;
 const yeToolState={conv:{amount:'',from:'EUR',to:'BTC'},pnl:{coin:'BTC',qty:'',buy:'',sell:'',fee:'0,1',sellTouched:false},target:{coin:'BTC',pct:'',price:'',spend:''}};
 const yeStaleNow=()=>!yeAnyUpdateAt||Date.now()-yeAnyUpdateAt>30000;
@@ -289,10 +294,29 @@ function yeCoinPicker(field,sym,withEur){
 }
 function yeClosePickers(except){document.querySelectorAll('.ye-picker-pop').forEach(p=>{if(p.parentElement!==except){p.hidden=true;p.parentElement.querySelector('.ye-picker-btn')?.setAttribute('aria-expanded','false')}})}
 const yeToolsTabsHtml=()=>[['conv','Convertitore'],['pnl','Profitto / Perdita'],['target','Obiettivo di prezzo']].map(([k,l])=>`<button type="button" data-ye-tool="${k}" class="${yeTool===k?'is-on':''}">${l}</button>`).join('');
+// Importi rapidi del Convertitore: un clic compila il campo e ricalcola subito.
+// Solo aritmetica locale (il confronto usa YE_CALC.parse, stessa precisione dei calcoli).
+// Valore sempre non ambiguo ('1000'); l'etichetta è nel formato italiano ('1.000').
+const YE_QUICK_AMOUNTS=[['50','50'],['100','100'],['500','500'],['1000','1.000'],['5000','5.000']];
+function yeQuickChips(){
+ const s=yeToolState.conv,cur=YC?YC.parse(s.amount):null,suffix=s.from==='EUR'?' €':'';
+ return '<div class="ye-quick" role="group" aria-label="Importi rapidi">'+YE_QUICK_AMOUNTS.map(([v,l])=>{
+  const on=YC!=null&&cur!=null&&YC.parse(v)===cur;
+  return '<button type="button" class="ye-quick-chip'+(on?' is-on':'')+'" data-ye-quick="'+v+'" aria-pressed="'+(on?'true':'false')+'">'+l+suffix+'</button>';
+ }).join('')+'</div>';
+}
+function yeQuickSync(){
+ const wrap=document.querySelector('#yeToolBody .ye-quick');if(!wrap||!YC)return;
+ const cur=YC.parse(yeToolState.conv.amount);
+ wrap.querySelectorAll('[data-ye-quick]').forEach(b=>{
+  const on=cur!=null&&YC.parse(b.dataset.yeQuick)===cur;
+  b.classList.toggle('is-on',on);b.setAttribute('aria-pressed',on?'true':'false');
+ });
+}
 function yeToolForm(){
  const s=yeToolState[yeTool];
  const pick=(label,field,sym,withEur)=>`<div class="ye-tool-field"><span class="ye-tool-lbl">${label}</span>${yeCoinPicker(field,sym,withEur)}</div>`;
- if(yeTool==='conv')return `<div class="ye-tool-grid"><label>Importo<input data-ye-tf="amount" value="${esc(s.amount)}" inputmode="decimal" placeholder="es. 100" autocomplete="off"></label>${pick('Da','from',s.from,true)}<button type="button" class="ye-swap" data-ye-swap title="Inverti le valute" aria-label="Inverti le valute">⇅</button>${pick('A','to',s.to,true)}</div><div class="ye-tool-out" id="yeToolOut" role="status" aria-live="polite"></div>`;
+ if(yeTool==='conv')return `<div class="ye-tool-grid"><label>Importo<input data-ye-tf="amount" value="${esc(s.amount)}" inputmode="decimal" placeholder="es. 100" autocomplete="off"></label>${pick('Da','from',s.from,true)}<button type="button" class="ye-swap" data-ye-swap title="Inverti le valute" aria-label="Inverti le valute">⇅</button>${pick('A','to',s.to,true)}</div>${yeQuickChips()}<div class="ye-tool-out" id="yeToolOut" role="status" aria-live="polite"></div>`;
  if(yeTool==='pnl')return `<div class="ye-tool-grid">${pick('Moneta','coin',s.coin,false)}<label>Quantità<input data-ye-tf="qty" value="${esc(s.qty)}" inputmode="decimal" placeholder="es. 0,1" autocomplete="off"></label><label>Prezzo d'acquisto (€)<input data-ye-tf="buy" value="${esc(s.buy)}" inputmode="decimal" placeholder="es. 50.000" autocomplete="off"></label><label>Prezzo di vendita (€)<input data-ye-tf="sell" value="${esc(s.sell)}" inputmode="decimal" placeholder="prezzo attuale" autocomplete="off"></label><label>Commissione % per operazione<input data-ye-tf="fee" value="${esc(s.fee)}" inputmode="decimal" placeholder="es. 0,1" autocomplete="off"></label></div><div class="ye-tool-out" id="yeToolOut" role="status" aria-live="polite"></div>`;
  return `<div class="ye-tool-grid">${pick('Moneta','coin',s.coin,false)}<label>Variazione % (anche negativa)<input data-ye-tf="pct" value="${esc(s.pct)}" inputmode="decimal" placeholder="es. +10 o -5" autocomplete="off"></label><label>Oppure prezzo obiettivo (€)<input data-ye-tf="price" value="${esc(s.price)}" inputmode="decimal" placeholder="es. 61.252,40" autocomplete="off"></label><label>Quante unità compro con (€)<input data-ye-tf="spend" value="${esc(s.spend)}" inputmode="decimal" placeholder="es. 100" autocomplete="off"></label></div><div class="ye-tool-out" id="yeToolOut" role="status" aria-live="polite"></div>`;
 }
@@ -350,6 +374,9 @@ function yeToolsInput(e){
  s[tf]=e.target.value;
  if(yeTool==='pnl'&&tf==='sell')s.sellTouched=true;
  if(yeTool==='pnl'&&tf==='coin'){s.sellTouched=false;yeToolPrefillSell()}
+ if(yeTool==='conv'&&tf==='amount')yeQuickSync();
+ // La linea di riferimento del grafico segue il prezzo d'acquisto o l'obiettivo.
+ if((yeTool==='pnl'&&tf==='buy')||(yeTool==='target'&&tf==='price'))yeTrendRefSync();
  yeToolsRecalc();
 }
 // Striscia: le 3 monete migliori e le 3 peggiori delle ultime 24 ore.
@@ -364,8 +391,225 @@ function yeMoversHtml(){
  return '<div class="ye-mover-col"><span class="ye-mover-label">MIGLIORI 24 ORE</span>'+sorted.slice(0,3).map(chip).join('')+'</div><div class="ye-mover-col"><span class="ye-mover-label">'+worstLabel+'</span>'+worst.map(chip).join('')+'</div>';
 }
 function yeToolsPanel(){
- return `<section class="pl-panel ye-tools-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">STRUMENTI DI MERCATO</span><h2>Calcolatori</h2></div><span class="ye-stale" data-ye-stale hidden>Dati non aggiornati</span></div><div class="ye-tools-tabs" data-ye-tools-tabs>${yeToolsTabsHtml()}</div><div id="yeToolBody">${yeToolForm()}</div><div class="ye-movers" id="yeMovers">${yeMoversHtml()}</div><p class="ye-tools-note">Strumenti informativi, non consulenza finanziaria.</p></section>`;
+ return `<section class="pl-panel ye-tools-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">STRUMENTI DI MERCATO</span><h2>Calcolatori</h2></div><span class="ye-stale" data-ye-stale hidden>Dati non aggiornati</span></div><div class="ye-tools-tabs" data-ye-tools-tabs>${yeToolsTabsHtml()}</div><div id="yeToolBody">${yeToolForm()}</div><div class="ye-trend" id="yeTrend" hidden></div><div class="ye-movers" id="yeMovers">${yeMoversHtml()}</div><p class="ye-tools-note">Strumenti informativi, non consulenza finanziaria.</p></section>`;
 }
+// ===== Blocco "Andamento": storico reale dei prezzi nel pannello Calcolatori =====
+// Solo serie storiche reali: Kraken OHLC (coppie in EUR) con CoinGecko come
+// riserva — gli stessi provider già usati dal resto del sito, senza chiavi API.
+// Cache in memoria per coppia e intervallo (24h ≈ 5 min, 7g/30g ≈ 15 min) e
+// richieste deduplicate: nessuna chiamata ripetuta, rate limit rispettati.
+let yeTrendPeriod='7g',yeTrendSerial=0,yeTrendLast=null,yeTrendRO=null,yeTrendRAF=0;
+const YE_TREND_P={
+ '24h':{label:'24h',ms:86400000,kr:15,cg:1,ttl:300000},
+ '7g':{label:'7g',ms:7*86400000,kr:60,cg:7,ttl:900000},
+ '30g':{label:'30g',ms:30*86400000,kr:240,cg:30,ttl:900000}
+};
+const yeTrendCache=new Map(),yeTrendJobs=new Map();
+async function yeTrendKrakenSeries(pair,interval){
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),9000);
+ try{
+  const r=await fetch('https://api.kraken.com/0/public/OHLC?pair='+encodeURIComponent(pair)+'&interval='+interval,{signal:ctrl.signal,cache:'no-store'});
+  if(!r.ok)throw Error('HTTP '+r.status);
+  const j=await r.json();if(j.error?.length)throw Error(j.error.join('; '));
+  const k=Object.keys(j.result||{}).find(x=>x!=='last');if(!k)throw Error('Serie OHLC assente');
+  // Chiusura di ogni candela reale: nessun punto interpolato o inventato.
+  return j.result[k].map(x=>({t:Number(x[0])*1000,v:Number(x[4])}));
+ }finally{clearTimeout(timer)}
+}
+async function yeTrendCoinGeckoSeries(id,days){
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),9000);
+ try{
+  const r=await fetch('https://api.coingecko.com/api/v3/coins/'+encodeURIComponent(id)+'/market_chart?vs_currency=eur&days='+days,{signal:ctrl.signal,headers:{accept:'application/json'}});
+  if(!r.ok)throw Error('HTTP '+r.status);
+  const j=await r.json();
+  return (j.prices||[]).map(x=>({t:Number(x[0]),v:Number(x[1])}));
+ }finally{clearTimeout(timer)}
+}
+// Serie "prezzo in EUR" di una moneta, con cache e deduplicazione per coppia+intervallo.
+async function yeTrendSeries(sym,period){
+ const key=sym+':'+period,p=YE_TREND_P[period];
+ const saved=yeTrendCache.get(key);
+ if(saved&&Date.now()-saved.at<p.ttl)return saved;
+ if(yeTrendJobs.has(key))return yeTrendJobs.get(key);
+ const job=(async()=>{
+  const a=sym==='EUR'?null:assets.find(x=>x.symbol===sym);
+  if(!a)throw Error('Storico non disponibile per '+sym);
+  let pts=null,src='kraken';
+  if(a.ohlc){try{pts=await yeTrendKrakenSeries(a.ohlc,p.kr)}catch(e){pts=null}}
+  if(!pts||pts.length<2){src='coingecko';pts=await yeTrendCoinGeckoSeries(a.id,p.cg)}
+  pts=TM.cleanSeries(pts,Date.now()-p.ms);
+  if(pts.length<2)throw Error('Storico insufficiente per '+sym);
+  const entry={at:Date.now(),pts,src};
+  yeTrendCache.set(key,entry);
+  return entry;
+ })();
+ yeTrendJobs.set(key,job);
+ try{return await job}finally{yeTrendJobs.delete(key)}
+}
+// Cosa disegnare in base alla scheda e alla coppia selezionata.
+function yeTrendSpec(){
+ if(!TM)return null;
+ if(yeTool==='conv'){
+  const s=yeToolState.conv;
+  if(s.from===s.to)return null; // stesso asset su entrambi i lati: blocco nascosto
+  if(s.from==='EUR'||s.to==='EUR'){const c=s.from==='EUR'?s.to:s.from;return {kind:'eur',coin:c,title:c,unit:'€',ref:null}}
+  return {kind:'ratio',base:s.from,quote:s.to,title:s.from+'/'+s.to,unit:s.to,ref:null};
+ }
+ const s=yeToolState[yeTool];
+ let ref=null;
+ if(YC){
+  const raw=yeTool==='pnl'?s.buy:s.price;
+  const v=String(raw||'').trim()?YC.parse(raw):null;
+  if(v!=null&&v>0n)ref={value:YC.toNumber(v),label:yeTool==='pnl'?"Prezzo d'acquisto":'Obiettivo'};
+ }
+ return {kind:'eur',coin:s.coin,title:s.coin,unit:'€',ref};
+}
+const yeTrendKey=spec=>spec.kind==='eur'?spec.coin:spec.base+'>'+spec.quote;
+const yeTrendFmt=(v,unit)=>unit==='€'?eurPrice(v):Number(v).toLocaleString('it-IT',{maximumSignificantDigits:6})+' '+unit;
+function yeTrendHeadHtml(title,stale){
+ return '<div class="ye-trend-head"><span class="ye-trend-title">Andamento · '+esc(title)+'</span>'
+  +(stale?'<span class="ye-trend-stale">Dati non aggiornati</span>':'')
+  +'<div class="ye-trend-periods" role="group" aria-label="Intervallo del grafico andamento">'
+  +Object.entries(YE_TREND_P).map(([k,p])=>'<button type="button" data-ye-trend-p="'+k+'" aria-pressed="'+(k===yeTrendPeriod?'true':'false')+'" class="'+(k===yeTrendPeriod?'is-on':'')+'">'+p.label+'</button>').join('')
+  +'</div></div>';
+}
+const yeTrendRefocus=(box,key)=>{if(key)box.querySelector('[data-ye-trend-p="'+key+'"]')?.focus()};
+function yeTrendSkeleton(title){
+ const box=$('yeTrend');if(!box)return;
+ const focus=document.activeElement?.dataset?.yeTrendP;
+ box.hidden=false;
+ box.innerHTML=yeTrendHeadHtml(title,false)+'<div class="ye-trend-skel" aria-hidden="true"><i></i><i></i><i></i></div>';
+ yeTrendRefocus(box,focus);yeTrendObserve(box);
+}
+function yeTrendErrorUI(title){
+ const box=$('yeTrend');if(!box)return;
+ const focus=document.activeElement?.dataset?.yeTrendP;
+ box.hidden=false;
+ box.innerHTML=yeTrendHeadHtml(title,false)+'<p class="ye-trend-msg">Andamento non disponibile al momento.</p>';
+ yeTrendRefocus(box,focus);
+}
+function yeTrendRender(){
+ const box=$('yeTrend'),d=yeTrendLast;if(!box||!d)return;
+ const st=d.stats,up=st.changePct>=0,stale=Date.now()-d.at>1800000;
+ const focus=document.activeElement?.dataset?.yeTrendP;
+ box.hidden=false;
+ box.innerHTML=yeTrendHeadHtml(d.spec.title,stale)
+  +'<div class="ye-trend-stats"><strong>'+yeTrendFmt(st.last,d.spec.unit)+'</strong><span class="'+(up?'positive':'negative')+'">'+(up?'▲ +':'▼ ')+fmt(st.changePct)+'%</span><span>Min '+yeTrendFmt(st.min,d.spec.unit)+'</span><span>Max '+yeTrendFmt(st.max,d.spec.unit)+'</span></div>'
+  +'<div class="ye-trend-plot" id="yeTrendPlot"></div>'
+  // Attribuzione: prevista dai termini CoinGecko per i dati esposti al pubblico;
+  // i dati pubblici Kraken non richiedono attribuzione.
+  +(d.src==='coingecko'?'<p class="ye-trend-attrib"><a href="https://www.coingecko.com" target="_blank" rel="noopener">Dati forniti da CoinGecko</a></p>':'');
+ yeTrendRefocus(box,focus);yeTrendObserve(box);yeTrendPaint();
+}
+// Grafico ad area in SVG, nei colori del sito; linea guida e tooltip al passaggio.
+function yeTrendPaint(){
+ const box=$('yeTrend'),d=yeTrendLast;if(!box||box.hidden||!d)return;
+ const plot=$('yeTrendPlot');if(!plot)return;
+ const headH=box.querySelector('.ye-trend-head')?.offsetHeight||0;
+ const statsH=box.querySelector('.ye-trend-stats')?.offsetHeight||0;
+ const attrH=box.querySelector('.ye-trend-attrib')?.offsetHeight||0;
+ // Poco spazio verticale: restano valore, variazione e minimo/massimo, senza grafico.
+ const avail=box.clientHeight-headH-statsH-attrH-14;
+ const compact=box.classList.contains('is-compact')?avail<132:avail<118;
+ box.classList.toggle('is-compact',compact);
+ if(compact){plot.innerHTML='';return}
+ const W=plot.clientWidth,H=plot.clientHeight;
+ if(W<80||H<80)return;
+ const pts=d.pts,st=d.stats,n=pts.length,up=st.changePct>=0,col=up?'#31e5a4':'#ff7185';
+ let lo=st.min,hi=st.max,refOk=false;
+ const ref=d.spec.ref;
+ if(ref&&ref.value>0&&ref.value>=st.min*0.8&&ref.value<=st.max*1.25){lo=Math.min(lo,ref.value);hi=Math.max(hi,ref.value);refOk=true}
+ const span=(hi-lo)||hi*0.005||1;lo-=span*0.07;hi+=span*0.07;
+ const t0=pts[0].t,t1=pts[n-1].t;
+ const X=t=>(t-t0)/Math.max(1,t1-t0)*W;
+ const Y=v=>(hi-v)/(hi-lo)*H;
+ let path='';for(let i=0;i<n;i++)path+=(i?'L':'M')+X(pts[i].t).toFixed(1)+' '+Y(pts[i].v).toFixed(1);
+ const area=path+'L'+W.toFixed(1)+' '+H+'L0 '+H+'Z';
+ const label='Grafico andamento '+d.spec.title+', intervallo '+YE_TREND_P[d.period].label+': variazione '+(up?'+':'')+fmt(st.changePct)+'%, minimo '+yeTrendFmt(st.min,d.spec.unit)+', massimo '+yeTrendFmt(st.max,d.spec.unit);
+ plot.innerHTML='<svg role="img" aria-label="'+esc(label)+'" width="'+W+'" height="'+H+'" viewBox="0 0 '+W+' '+H+'">'
+  +'<defs><linearGradient id="yeTrendGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+col+'" stop-opacity=".3"/><stop offset="1" stop-color="'+col+'" stop-opacity="0"/></linearGradient></defs>'
+  +'<path d="'+area+'" fill="url(#yeTrendGrad)"/>'
+  +'<path d="'+path+'" fill="none" stroke="'+col+'" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'
+  +(refOk?'<line x1="0" y1="'+Y(ref.value).toFixed(1)+'" x2="'+W+'" y2="'+Y(ref.value).toFixed(1)+'" stroke="#f5c95f" stroke-width="1.2" stroke-dasharray="5 5" opacity=".85"><title>'+esc(ref.label)+'</title></line>':'')
+  +'<line data-ye-cross x1="0" x2="0" y1="0" y2="'+H+'" stroke="#d7f9e6" stroke-opacity=".5" stroke-dasharray="3 4" visibility="hidden"/>'
+  +'<circle data-ye-dot r="3.5" fill="'+col+'" stroke="#0c2118" stroke-width="1.5" visibility="hidden"/>'
+  +'</svg>';
+ const tip=document.createElement('div');tip.className='ye-trend-tip';tip.hidden=true;plot.appendChild(tip);
+ const cross=plot.querySelector('[data-ye-cross]'),dot=plot.querySelector('[data-ye-dot]');
+ const show=e=>{
+  const r=plot.getBoundingClientRect(),x=Math.max(0,Math.min(r.width,e.clientX-r.left));
+  const tt=t0+(x/Math.max(1,r.width))*(t1-t0);
+  let best=0,bd=Infinity;
+  for(let i=0;i<n;i++){const dd=Math.abs(pts[i].t-tt);if(dd<bd){bd=dd;best=i}}
+  const px=X(pts[best].t).toFixed(1),py=Y(pts[best].v).toFixed(1);
+  cross.setAttribute('x1',px);cross.setAttribute('x2',px);cross.setAttribute('visibility','visible');
+  dot.setAttribute('cx',px);dot.setAttribute('cy',py);dot.setAttribute('visibility','visible');
+  tip.textContent=new Date(pts[best].t).toLocaleString('it-IT',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+' · '+yeTrendFmt(pts[best].v,d.spec.unit);
+  tip.hidden=false;
+  tip.style.left=Math.max(4,Math.min(r.width-160,Number(px)+10))+'px';
+  tip.style.top='6px';
+ };
+ const hide=()=>{cross.setAttribute('visibility','hidden');dot.setAttribute('visibility','hidden');tip.hidden=true};
+ plot.onpointermove=show;plot.onpointerdown=show;plot.onpointerleave=hide;plot.onpointercancel=hide;
+}
+function yeTrendObserve(box){
+ if(!('ResizeObserver' in window))return;
+ if(!yeTrendRO)yeTrendRO=new ResizeObserver(()=>{if(yeTrendRAF)return;yeTrendRAF=requestAnimationFrame(()=>{yeTrendRAF=0;yeTrendPaint()})});
+ if(yeTrendRO._el!==box){if(yeTrendRO._el)yeTrendRO.unobserve(yeTrendRO._el);yeTrendRO.observe(box);yeTrendRO._el=box}
+}
+window.addEventListener('resize',()=>{if($('yeTrend'))yeTrendPaint()});
+async function yeTrendLoad(){
+ const box=$('yeTrend');if(!box)return;
+ const spec=yeTrendSpec();
+ if(!spec){box.hidden=true;box.innerHTML='';yeTrendLast=null;return}
+ const period=yeTrendPeriod,p=YE_TREND_P[period],serial=++yeTrendSerial;
+ const same=yeTrendLast&&yeTrendLast.period===period&&yeTrendKey(yeTrendLast.spec)===yeTrendKey(spec);
+ // Scheletro animato solo quando non c'è già un grafico per la stessa coppia+intervallo.
+ if(same){yeTrendLast.spec=spec;yeTrendRender()}else yeTrendSkeleton(spec.title);
+ try{
+  let pts,src,at;
+  if(spec.kind==='eur'){const e=await yeTrendSeries(spec.coin,period);pts=e.pts;src=e.src;at=e.at}
+  else{
+   // Entrambe criptovalute: rapporto fra i due prezzi, serie allineate sugli stessi timestamp.
+   const [ea,eb]=await Promise.all([yeTrendSeries(spec.base,period),yeTrendSeries(spec.quote,period)]);
+   pts=TM.ratioSeries(ea.pts,eb.pts,p.kr*60000);
+   src=(ea.src==='coingecko'||eb.src==='coingecko')?'coingecko':'kraken';
+   at=Math.min(ea.at,eb.at);
+  }
+  const stats=TM.seriesStats(pts);
+  if(!stats)throw Error('Storico insufficiente');
+  // Una risposta superata (cambio rapido di coppia o intervallo) non sovrascrive mai la corrente.
+  if(serial!==yeTrendSerial||!$('yeTrend'))return;
+  yeTrendLast={spec,period,pts,src,at,stats};
+  yeTrendRender();
+ }catch(err){
+  if(serial!==yeTrendSerial||!$('yeTrend'))return;
+  // Provider non raggiungibile: se esiste una serie già scaricata (anche scaduta)
+  // la mostriamo con l'avviso "Dati non aggiornati"; altrimenti il blocco degrada
+  // a un messaggio e il resto del pannello resta utilizzabile.
+  const old=sym=>{const c=yeTrendCache.get(sym+':'+period);return c||null};
+  let pts=null,src='kraken',at=0;
+  if(spec.kind==='eur'){const c=old(spec.coin);if(c){pts=c.pts;src=c.src;at=c.at}}
+  else{const a=old(spec.base),b=old(spec.quote);if(a&&b){pts=TM.ratioSeries(a.pts,b.pts,p.kr*60000);src=(a.src==='coingecko'||b.src==='coingecko')?'coingecko':'kraken';at=Math.min(a.at,b.at)}}
+  const stats=pts?TM.seriesStats(pts):null;
+  if(stats){yeTrendLast={spec,period,pts,src,at,stats};yeTrendRender()}
+  else{yeTrendLast=null;yeTrendErrorUI(spec.title)}
+ }
+}
+// Aggiorna la linea di riferimento (prezzo d'acquisto/obiettivo) senza nuove richieste.
+function yeTrendRefSync(){
+ if(!yeTrendLast)return;
+ const spec=yeTrendSpec();
+ if(!spec||yeTrendKey(spec)!==yeTrendKey(yeTrendLast.spec))return;
+ yeTrendLast.spec=spec;yeTrendPaint();
+}
+// Ricarica quando la cache scade (rispettando i TTL) e aggiorna l'avviso di dati vecchi.
+setInterval(()=>{
+ const box=$('yeTrend');if(!box||box.hidden||document.hidden)return;
+ if(!yeTrendLast){if(yeTrendSpec())yeTrendLoad();return}
+ if(Date.now()-yeTrendLast.at>YE_TREND_P[yeTrendLast.period].ttl)yeTrendLoad();
+ else if(Date.now()-yeTrendLast.at>1800000)yeTrendRender();
+},60000);
 // ===== Riquadro messaggi a rotazione sotto la lista dei Mercati =====
 // I contenuti arrivano dal catalogo, dalle funzioni reali del sito e dalla
 // tabella site_badge_settings (script supabase/badge_mercati.sql). Se tabella
@@ -858,7 +1102,7 @@ async function adminInviteUser(event){
 async function adminReview(id,decision){if(!isAdmin)return;const verb=decision==='approve'?'approvare':'rifiutare';if(!confirm(`Vuoi ${verb} questa richiesta? L'approvazione non invia fondi all'esterno.`))return;try{const result=await adminRpc('review_youngexchange_withdrawal',{p_request_id:id,p_decision:decision});toast('Richiesta aggiornata: '+result);await loadAdmin()}catch(e){adminErr(e)}}
 async function adminCreate(e){e.preventDefault();if(!isAdmin)return;const form=e.currentTarget,button=form.querySelector('button[type=submit]');const val=id=>form.querySelector('#'+id).value.trim();const amount=Number(val('adminAmount'));const currency=val('adminCurrency'),type=val('adminDestinationType');if(!Number.isFinite(amount)||amount<=0){toast('Importo non valido');return}if(type==='bank'&&currency!=='EUR'){toast('Per IBAN seleziona EUR');return}if(type==='crypto'&&currency==='EUR'){toast('Per indirizzi crypto seleziona BTC, ETH o USDT');return}if(!confirm('Creare una richiesta in attesa e prenotare il saldo dell’utente? Non sarà inviato alcun pagamento esterno.'))return;button.disabled=true;try{await adminRpc('admin_create_withdrawal',{p_user_id:val('adminCreateUser'),p_currency:currency,p_amount:amount,p_destination_type:type,p_destination_address:val('adminDestinationAddress'),p_destination_network:val('adminDestinationNetwork')||null,p_destination_name:val('adminDestinationName')||null,p_operation_date:new Date(val('adminOperationDate')).toISOString(),p_idempotency_key:crypto.randomUUID(),p_admin_notes:val('adminNotes')||null});toast('Richiesta creata e saldo prenotato. Nessun invio esterno effettuato.');await loadPrivate();await loadAdmin()}catch(err){adminErr(err)}finally{button.disabled=false}}
 const pages={dashboard:['Panoramica',dashboard],markets:['Mercati',markets],wallet:['Portafoglio',walletPage],activity:['Attività',()=>heading('Attività','Caricamento delle operazioni…')],security:['Sicurezza',security],support:['Assistenza',support],admin:['Amministrazione',adminPage]};
-function route(){if(!session)return;const page=location.hash.slice(1).split('?')[0];const key=pages[page]&&(page!=='admin'||isAdmin)?page:'dashboard';$('pageTitle').textContent=pages[key][0];$('breadcrumb').textContent=pages[key][0].toUpperCase();document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('active',a.dataset.page===key));$('pageContent').innerHTML=pages[key][1]();bindPage();if(key==='activity')activity();if(key==='admin')loadAdmin();if(key==='dashboard')draw('mainChart',mainAsset);if(key==='markets'){draw('marketChart',selected);yeMarketTitle();}}window.addEventListener('hashchange',route);
+function route(){if(!session)return;const page=location.hash.slice(1).split('?')[0];const key=pages[page]&&(page!=='admin'||isAdmin)?page:'dashboard';$('pageTitle').textContent=pages[key][0];$('breadcrumb').textContent=pages[key][0].toUpperCase();document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('active',a.dataset.page===key));$('pageContent').innerHTML=pages[key][1]();bindPage();if(key==='activity')activity();if(key==='admin')loadAdmin();if(key==='dashboard'){draw('mainChart',mainAsset);yeTrendLoad()}if(key==='markets'){draw('marketChart',selected);yeMarketTitle();}}window.addEventListener('hashchange',route);
 function bindPage(){yeBindMarkets();yeBindBadge();yeRenderHeat();document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.action)));document.querySelectorAll('[data-trade]').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.trade;if(location.hash!=='#markets')location.hash='markets';else route()}));$('refreshMarkets')?.addEventListener('click',()=>fetchQuotes(true));$('yeOpenSupport')?.addEventListener('click',()=>yeOpenSupport());$('yeOpenSupportSecondary')?.addEventListener('click',()=>yeOpenSupport());document.querySelectorAll('[data-support-topic]').forEach(b=>b.addEventListener('click',()=>yeOpenSupport(b.dataset.supportTopic)));$('tradeAsset')?.addEventListener('change',e=>{selected=e.target.value;route()})}
 function action(type){
  if(type==='password'){passwordReset();return}
