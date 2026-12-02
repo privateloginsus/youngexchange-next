@@ -1,0 +1,46 @@
+/* Grafico "Analisi dei mercati" — YoungExchange (TradingView Lightweight Charts) */
+.ye-tv-workspace{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:14px;align-items:stretch;margin-top:8px;min-width:0}
+.ye-tv-main{min-width:0;display:flex;flex-direction:column;background:transparent}
+.ye-tv-side{min-width:0;margin:0!important}
+.ye-tv-note{margin:12px 0 0!important;font-size:10px;color:#7f9f8f;opacity:.85}
+
+/* Barra strumenti: una riga scorrevole, stessi pulsanti glass del sito */
+.ye-tv .ye-tv-bar,.ye-tv-main .ye-tv-bar{display:flex;flex-wrap:nowrap;justify-content:flex-start;align-items:center;gap:10px;margin:0 0 8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 1px 4px}
+.ye-tv-bar::-webkit-scrollbar{display:none}
+.ye-tv-group{display:flex;flex:none;align-items:center;gap:4px}
+.ye-tv-group+.ye-tv-group{padding-left:10px;border-left:1px solid rgba(120,170,148,.16)}
+.ye-tv-bar button{flex:none;white-space:nowrap;min-width:34px;padding:6px 9px!important;font-size:11px!important}
+.ye-tv-bar button.is-on{background:linear-gradient(135deg,#0c8a5f,#07533b)!important;color:#fff!important;border-color:#2fffb3!important;box-shadow:0 0 0 1px rgba(25,250,166,.35),0 0 16px rgba(16,250,157,.18)!important}
+.ye-tv-bar button:focus-visible{outline:2px solid #81ffcf;outline-offset:2px}
+
+/* Area del grafico: nessun riquadro, si fonde con il pannello */
+.ye-tv-stage{position:relative;flex:1 1 auto;height:clamp(340px,52vh,520px);min-height:0;border:0;background:transparent;overflow:hidden}
+.ye-tv-chart{position:absolute;inset:0;touch-action:pan-y}
+.ye-tv-legend{position:absolute;z-index:3;left:6px;top:4px;right:80px;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;pointer-events:none;font:600 12px 'DM Sans',system-ui,sans-serif;color:#cfe7da;text-shadow:0 1px 6px #000a}
+.ye-tv-sym{font-weight:800;color:#f1fff8}
+.ye-tv-int{color:#8fb0a0}
+.ye-tv-ohlc{font-variant-numeric:tabular-nums;white-space:nowrap}
+.ye-tv-ohlc b{margin:0 3px 0 8px;font-weight:600;color:#7f9f8f}
+.ye-tv-ohlc b:first-child{margin-left:0}
+.ye-tv-ohlc i{font-style:normal;margin-left:8px}
+.ye-tv-ohlc.up{color:#19e68c}.ye-tv-ohlc.down{color:#ff6f6f}
+.ye-tv-when{color:#7f9f8f;font-weight:500;font-size:11px}
+.ye-tv-msg{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:#8fb0a0;font-size:13px;pointer-events:none}
+.ye-tv-msg:empty,.ye-tv-msg[hidden]{display:none}
+.ye-tv-side .is-off,.pl-live-indicator.is-off{color:#8a9a92}
+.pl-live-indicator.is-off i{background:#6d7f77;box-shadow:none;animation:none}
+
+/* Schermo intero */
+.ye-tv-main:fullscreen,.ye-tv-main.is-pseudo-fs{background:#06100d;padding:14px}
+.ye-tv-main:fullscreen .ye-tv-stage,.ye-tv-main.is-pseudo-fs .ye-tv-stage{height:auto;flex:1 1 0}
+.ye-tv-main.is-pseudo-fs{position:fixed;inset:0;z-index:2147483000;width:100vw;height:100dvh}
+html.ye-tv-lock,html.ye-tv-lock body{overflow:hidden}
+
+.px-foot-credits{font-size:10px;color:#6f8a7c;max-width:100%}
+.px-foot-credits a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+
+@media(max-width:1000px){.ye-tv-workspace{grid-template-columns:minmax(0,1fr)}.ye-tv-side .ye-summary-rows{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.ye-tv-stage{height:clamp(300px,50vh,380px)}.ye-tv-legend{font-size:11px;right:60px}.ye-tv-legend .ye-tv-ohlc b{margin-left:5px}}
+@media(prefers-reduced-motion:reduce){.ye-tv-bar button{transition:none!important}}
+@media(min-width:701px){.ye-tv .ye-tv-bar,.ye-tv-main .ye-tv-bar{flex-wrap:wrap;overflow:visible;row-gap:6px}}
+@media(max-width:600px){.ye-tv-legend{right:72px;font-size:10px}.ye-tv-ohlc i{margin-left:5px}}
