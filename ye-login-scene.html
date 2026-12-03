@@ -7,7 +7,7 @@
 <title>YoungExchange — scena di accesso</title>
 <!-- Scena grafica della schermata di accesso (da youngexchange-login-v3.html).
      Solo grafica: logo e riquadro di login vivono in index.html. Comunica con la pagina
-     via postMessage: riceve 'ye-login-stage' e 'ye-gem-pointer', invia 'ye-login-landed' / 'ye-login-fail'. -->
+     via postMessage: riceve 'ye-login-stage' e 'ye-gem-pointer', invia 'ye-login-landed' (con x, y, r: centro e raggio del cristallo in pixel) / 'ye-login-fail'. -->
 <style>
 html,body{height:100%;margin:0;background:#010604;overflow:hidden}
 body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;pointer-events:none}
@@ -19,7 +19,7 @@ body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-fon
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 (function(){
-function post(t){try{if(parent!==window)parent.postMessage({type:'ye-login-'+t},location.origin)}catch(e){}}
+function post(t,d){try{if(parent!==window){var m=d||{};m.type='ye-login-'+t;parent.postMessage(m,location.origin)}}catch(e){}}
 /* Area del cristallo: tra l'intestazione e il bordo superiore del riquadro di login (inviato dalla pagina). */
 var SB=0;
 function pad(){return Math.min(64,Math.max(16,innerWidth*.04))}
@@ -168,11 +168,16 @@ ringM.rotation.x=-Math.PI/2;ringM.position.y=-1.48;ringM.renderOrder=6;root.add(
 function burstInit(){for(var i=0;i<BN;i++){var an=rnd()*6.283,sp=1.3+rnd()*3.8,up=.5+rnd()*2.4*(rnd()<.2?1.8:1);
  bv[i*3]=Math.cos(an)*sp;bv[i*3+1]=up;bv[i*3+2]=Math.sin(an)*sp*.8;bl[i]=.9+rnd()*1.2;bz[i]=.05+rnd()*.11;}}
 if(reduce){et=99;landed=true;PU.uO.value=1;post('landed');}
+/* Centro del cristallo in pixel (coordinate della finestra, l'iframe la copre tutta): origine dei fili luminosi della pagina. */
+function gemScreen(){root.updateMatrixWorld(true);cam.updateMatrixWorld();
+ var c=gem.localToWorld(new THREE.Vector3(0,.375,0)).project(cam),t=gem.localToWorld(new THREE.Vector3(0,2.25,0)).project(cam);
+ var x=(c.x+1)/2*innerWidth,y=(1-c.y)/2*innerHeight,r=Math.abs(c.y-t.y)/2*innerHeight;
+ return isFinite(x)&&isFinite(y)&&isFinite(r)?{x:x,y:y,r:r}:{};}
 function ent(dt){
  if(!reduce)et+=dt;
  var p=Math.min(et/FD,1),e=1-Math.pow(1-p,2.6),r=1-e,ox=S[0]*r,oy=S[1]*r,oz=S[2]*r,ex=r*r;
  gem.position.set(ox,oy,oz);gem.rotation.y+=ex*16;gem.rotation.x+=ex*7;gem.rotation.z+=ex*3;
- if(!landed&&et>=FD){landed=true;burstInit();shake=1;post('landed');}
+ if(!landed&&et>=FD){landed=true;burstInit();shake=1;post('landed',gemScreen());}
  var age=landed&&!reduce?et-FD:99;
  /* squash all'impatto */
  var sq=reduce?0:(landed?Math.sin(age*22)*Math.exp(-age*6)*.05:0);gem.scale.set(1-sq*.5,1+sq,1-sq*.5);
