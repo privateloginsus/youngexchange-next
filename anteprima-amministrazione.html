@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anteprima Amministrazione</title>
+<style>
+:root{color-scheme:dark;--em:#19e68c;--em2:#0fa968;--ink:#eafff4;--mut:rgba(210,238,225,.62);--line:rgba(70,255,170,.2);--bg:#020b08;--card:rgba(3,20,14,.72);--red:#ff6b6f;--amb:#f3c25b}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:radial-gradient(1100px 600px at 70% -10%,#06301f,transparent 60%),radial-gradient(800px 500px at 0 100%,#04261a,transparent 60%),var(--bg);color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:240px 1fr;min-height:100%}
+/* sidebar */
+.side{position:sticky;top:0;height:100vh;padding:18px 14px;border-right:1px solid var(--line);background:rgba(1,10,7,.6);backdrop-filter:blur(10px);display:flex;flex-direction:column;gap:14px}
+.logo{font-size:20px;font-weight:600;letter-spacing:-.02em;padding:4px 8px}.logo b{color:var(--em);font-weight:600}
+.lab{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);padding:6px 10px 2px}
+nav{display:flex;flex-direction:column;gap:2px;overflow:auto}
+nav button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;background:none;border:1px solid transparent;border-radius:11px;padding:9px 10px;cursor:pointer;color:var(--mut);transition:.15s}
+nav button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+nav button:hover{background:rgba(25,230,140,.07);color:var(--ink)}
+nav button.on{background:linear-gradient(90deg,rgba(25,230,140,.18),rgba(25,230,140,.04));border-color:var(--line);color:#fff}
+nav button.on svg{stroke:var(--em)}
+nav .bd{margin-left:auto;min-width:20px;height:20px;border-radius:10px;background:var(--red);color:#18090a;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 6px}
+.me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:rgba(25,230,140,.05)}
+.av{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--em);display:grid;place-items:center;font-weight:600;color:#fff;flex:none}
+.me small{display:block;color:var(--mut);font-size:11px}
+/* main */
+main{padding:22px clamp(16px,3vw,36px) 60px;min-width:0}
+.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:20px}
+.top h1{margin:0;font-size:24px;letter-spacing:-.025em;font-weight:600}
+.crumb{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--em)}
+.sp{flex:1}
+.live{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mut)}.live i{width:7px;height:7px;border-radius:50%;background:var(--em);box-shadow:0 0 8px var(--em)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;backdrop-filter:blur(8px)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
+.kpi{padding:16px 18px}
+.kpi small{color:var(--mut);font-size:12px}.kpi b{display:block;font-size:28px;font-weight:600;letter-spacing:-.02em;margin-top:4px}
+.kpi span{font-size:11.5px;color:var(--mut)}
+.kpi.warn b{color:var(--amb)}
+.cols{display:grid;grid-template-columns:1.5fr 1fr;gap:16px}
+h2{margin:0 0 12px;font-size:16px;font-weight:600}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.btn{border:1px solid var(--line);background:rgba(25,230,140,.07);border-radius:11px;padding:9px 14px;cursor:pointer;transition:.15s;white-space:nowrap}
+.btn:hover{background:rgba(25,230,140,.16);border-color:rgba(70,255,170,.5)}
+.btn.pri{background:linear-gradient(180deg,#46f0aa,#14c97c 55%,#0c9a5c);color:#021a10;font-weight:600;border:0;box-shadow:0 0 18px rgba(25,230,140,.3)}
+.btn.pri:hover{filter:brightness(1.07)}
+.btn.sm{padding:6px 11px;font-size:12.5px}
+.btn.no{border-color:rgba(255,107,111,.4);color:#ffb3b5;background:rgba(255,107,111,.07)}
+.btn.no:hover{background:rgba(255,107,111,.18)}
+.in{background:rgba(0,10,7,.55);border:1px solid rgba(90,255,180,.22);border-radius:11px;padding:9px 12px;min-width:0;outline:none}
+.in:focus{border-color:var(--em);box-shadow:0 0 0 3px rgba(25,230,140,.16)}
+select.in{padding-right:28px}
+.grow{flex:1;min-width:180px}
+/* table */
+.tw{overflow:auto;border-radius:12px}
+table{width:100%;border-collapse:collapse;min-width:640px}
+th{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--mut);text-align:left;font-weight:600;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:12px;border-bottom:1px solid rgba(70,255,170,.09);white-space:nowrap}
+tbody tr{cursor:pointer;transition:.12s}tbody tr:hover{background:rgba(25,230,140,.06)}
+tr.nc{cursor:default}tr.nc:hover{background:none}
+.u{display:flex;align-items:center;gap:10px}.u .av{width:30px;height:30px;font-size:12px}.u small{display:block;color:var(--mut);font-size:11.5px}
+.b{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;border:1px solid}
+.b.ok{color:var(--em);border-color:rgba(25,230,140,.4);background:rgba(25,230,140,.1)}
+.b.wr{color:var(--amb);border-color:rgba(243,194,91,.4);background:rgba(243,194,91,.1)}
+.b.er{color:var(--red);border-color:rgba(255,107,111,.4);background:rgba(255,107,111,.1)}
+.b.mu{color:var(--mut);border-color:var(--line)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.pg{display:flex;justify-content:space-between;align-items:center;margin-top:12px;color:var(--mut);font-size:12.5px;gap:10px;flex-wrap:wrap}
+/* scheda */
+.back{background:none;border:0;color:var(--em);cursor:pointer;padding:0;margin-bottom:12px}
+.head{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+.head .av{width:54px;height:54px;font-size:18px}
+.head h2{margin:0;font-size:20px}.head small{color:var(--mut)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:14px 0;overflow:auto}
+.tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:10px 14px;color:var(--mut);cursor:pointer;white-space:nowrap}
+.tabs button.on{color:#fff;border-color:var(--em)}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.mini{border:1px solid var(--line);border-radius:12px;padding:14px;background:rgba(0,10,7,.4)}.mini small{color:var(--mut)}.mini b{display:block;font-size:20px;margin-top:2px}
+.kv{display:grid;grid-template-columns:160px 1fr;gap:8px 14px;margin-top:6px}.kv span{color:var(--mut)}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;word-break:break-all}
+/* drawer & modal */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);opacity:0;pointer-events:none;transition:.2s;z-index:40}.ov.on{opacity:1;pointer-events:auto}
+.drawer{position:fixed;top:0;right:0;height:100%;width:min(420px,100%);background:#04150f;border-left:1px solid var(--line);padding:22px;transform:translateX(100%);transition:.28s cubic-bezier(.2,.8,.2,1);z-index:41;overflow:auto}.drawer.on{transform:none}
+.modal{position:fixed;left:50%;top:50%;width:min(440px,92vw);background:#04150f;border:1px solid var(--line);border-radius:18px;padding:22px;transform:translate(-50%,-46%);opacity:0;pointer-events:none;transition:.2s;z-index:42}.modal.on{opacity:1;pointer-events:auto;transform:translate(-50%,-50%)}
+.f{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}.f label{font-size:12px;color:var(--mut)}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:#06281c;border:1px solid var(--em);border-radius:12px;padding:11px 16px;opacity:0;transition:.25s;z-index:50;pointer-events:none}.toast.on{opacity:1;transform:translate(-50%,0)}
+.note{font-size:11.5px;color:var(--mut)}
+.tl{list-style:none;margin:0;padding:0}.tl li{display:flex;gap:12px;padding:10px 0;border-bottom:1px solid rgba(70,255,170,.09)}.tl time{color:var(--mut);min-width:96px;font-size:12.5px}.stk li{flex-direction:column;gap:2px}.stk time{min-width:0;font-size:11.5px}
+.empty{padding:34px;text-align:center;color:var(--mut)}
+.prev{position:fixed;right:14px;bottom:14px;font-size:11px;color:var(--mut);background:rgba(0,0,0,.5);border:1px solid var(--line);border-radius:8px;padding:5px 9px;z-index:30}
+.cols>*,.kpis>*{min-width:0}@media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.cols{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.side{min-width:0}.side{position:static;height:auto;flex-direction:column;padding:12px}nav{flex-direction:row;overflow-x:auto;padding-bottom:4px}nav button{width:auto;white-space:nowrap}.lab,.me{display:none}.grid3{grid-template-columns:1fr}.kv{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="logo">Young<b>Exchange</b></div>
+    <div class="lab">Amministrazione</div>
+    <nav id="nav" aria-label="Sezioni amministrazione"></nav>
+    <div class="me"><div class="av">D</div><div>Amministratore<small>Platinum Control Center</small></div></div>
+  </aside>
+  <main>
+    <div class="top"><div><div class="crumb" id="crumb">YoungExchange / Amministrazione</div><h1 id="ttl">Panoramica</h1></div><div class="sp"></div><div class="live"><i></i>Aggiornamento live</div></div>
+    <div id="view"></div>
+  </main>
+</div>
+<div class="ov" id="ov"></div>
+<aside class="drawer" id="dr" aria-label="Nuovo cliente"></aside>
+<div class="modal" id="md" role="dialog" aria-modal="true"></div>
+<div class="toast" id="ts" role="status"></div>
+<div class="prev">Anteprima con dati di esempio</div>
+
+<script>
+/* ===== DATI DI ESEMPIO (solo anteprima) ===== */
+var U=[
+["Marco Bianchi","marco.bianchi@esempio.it","Attivo","12/11/2026","oggi 09:41",1,1,1250.40],
+["Giulia Ferri","giulia.ferri@esempio.it","Attivo","03/11/2026","ieri 18:20",1,0,4820.00],
+["Paolo Rossi","paolo.rossi@esempio.it","Non verificato","27/11/2026","mai",0,0,0],
+["Chiara Conti","chiara.conti@esempio.it","Attivo","19/10/2026","oggi 08:05",1,1,310.75],
+["Luca Greco","luca.greco@esempio.it","Sospeso","02/10/2026","15/11/2026",1,0,980.00],
+["Sara Moretti","sara.moretti@esempio.it","Attivo","28/09/2026","02/12/2026",0,1,52.10],
+["Andrea Vitale","andrea.vitale@esempio.it","Non verificato","01/12/2026","mai",0,0,0],
+["Elena Serra","elena.serra@esempio.it","Attivo","14/09/2026","01/12/2026",1,1,7340.55],
+["Davide Neri","davide.neri@esempio.it","Attivo","05/09/2026","30/11/2026",1,0,615.00],
+["Martina Fabbri","martina.fabbri@esempio.it","Non verificato","30/11/2026","mai",0,0,0]
+].map(function(a,i){return{i:i,id:("7c0a"+(1000+i*37)+"-4e2b-4a1f-9d3c-"+(880000+i*911)+"ab"),n:a[0],e:a[1],s:a[2],r:a[3],l:a[4],iban:a[5],w:a[6],bal:a[7]}});
+var R=[
+{c:0,t:"Deposito",imp:500,d:"03/12 11:20",s:"In attesa"},{c:1,t:"Prelievo",imp:1200,d:"03/12 10:48",s:"In attesa"},
+{c:3,t:"Deposito",imp:250,d:"03/12 09:12",s:"In attesa"},{c:7,t:"Prelievo",imp:3000,d:"02/12 17:30",s:"In attesa"},
+{c:5,t:"Deposito",imp:100,d:"02/12 12:03",s:"Approvato"},{c:8,t:"Prelievo",imp:400,d:"01/12 16:44",s:"Rifiutato"},
+{c:7,t:"Deposito",imp:2000,d:"30/11 14:10",s:"Approvato"}];
+var LOG=[["03/12 11:22","Richiesta di deposito ricevuta da Marco Bianchi (500,00 €)"],["03/12 10:49","Richiesta di prelievo ricevuta da Giulia Ferri (1.200,00 €)"],["03/12 09:30","Amministratore ha assegnato un IBAN a Sara Moretti"],["02/12 17:31","Richiesta di prelievo ricevuta da Elena Serra (3.000,00 €)"],["02/12 12:10","Amministratore ha approvato un deposito di 100,00 € per Sara Moretti"],["01/12 16:50","Amministratore ha rifiutato un prelievo di Davide Neri · motivo: dati bancari non coincidenti"],["01/12 09:02","Nuovo account creato: Andrea Vitale"],["30/11 14:12","Amministratore ha approvato un deposito di 2.000,00 € per Elena Serra"]];
+var NAV=[["ov","Panoramica","M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"],["ut","Utenti e conti","M16 20v-1.5a3.5 3.5 0 00-3.5-3.5h-5A3.5 3.5 0 004 18.5V20M10 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7M20 20v-1.5a3.5 3.5 0 00-2.5-3.3M15.5 4.2a3.5 3.5 0 010 6.6"],["de","Depositi","M12 4v14M6 12l6 6 6-6"],["pr","Prelievi","M12 20V6M6 12l6-6 6 6"],["tr","Transazioni","M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"],["sa","Saldi","M12 3l9 9-9 9-9-9z"],["cr","Crypto e cambi","M7 7h11l-3-3M17 17H6l3 3"],["ib","IBAN Clienti","M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18"],["st","Storico e controlli","M5 4h14v16H5zM9 9h6M9 13h6M9 17h4"],["im","Impostazioni sito","M12 15a3 3 0 100-6 3 3 0 000 6M19 12a7 7 0 00-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 00-2-1.2L14 3h-4l-.6 2.7a7 7 0 00-2 1.2l-2.3-1-2 3.4 2 1.5a7 7 0 000 2.4l-2 1.5 2 3.4 2.3-1a7 7 0 002 1.2L10 21h4l.6-2.7a7 7 0 002-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2"]];
+var $=function(i){return document.getElementById(i)},cur="ov",curUser=null,tab="Panoramica",q="",fs="",page=0,PS=6;
+var eur=function(v){return v.toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"};
+var ini=function(n){return n.split(" ").map(function(x){return x[0]}).join("")};
+var bs=function(s){return'<span class="b '+({"Attivo":"ok","Approvato":"ok","In attesa":"wr","Non verificato":"wr","Sospeso":"er","Rifiutato":"er"}[s]||"mu")+'">'+s+'</span>'};
+function pend(t){return R.filter(function(r){return r.s==="In attesa"&&(!t||r.t===t)}).length}
+function nav(){$("nav").innerHTML=NAV.map(function(n){var c=n[0]==="de"?pend("Deposito"):n[0]==="pr"?pend("Prelievo"):0;
+ return'<button data-v="'+n[0]+'" class="'+(cur===n[0]?"on":"")+'"><svg viewBox="0 0 24 24"><path d="'+n[2]+'"/></svg>'+n[1]+(c?'<span class="bd">'+c+'</span>':'')+'</button>'}).join("");
+ [].forEach.call($("nav").children,function(b){b.onclick=function(){go(b.dataset.v)}})}
+function go(v){cur=v;curUser=null;q="";fs="";page=0;nav();draw();window.scrollTo(0,0)}
+function toast(t){var e=$("ts");e.textContent=t;e.classList.add("on");clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove("on")},2600)}
+function close(){["ov","dr","md"].forEach(function(i){$(i).classList.remove("on")})}
+$("ov").onclick=close;document.addEventListener("keydown",function(e){if(e.key==="Escape")close()});
+function modal(title,body,ok,fn){var m=$("md");m.innerHTML='<h2>'+title+'</h2>'+body+'<div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn" id="mc">Annulla</button><button class="btn pri" id="mo">'+ok+'</button></div>';
+ $("ov").classList.add("on");m.classList.add("on");$("mc").onclick=close;$("mo").onclick=function(){if(fn&&fn()===false)return;close()};var f=m.querySelector("input,textarea,select");if(f)f.focus()}
+function drawerNew(){var d=$("dr");d.innerHTML='<h2>Nuovo cliente</h2><p class="note">Crea un account cliente non verificato, senza invito.</p><div class="f"><label>Nome e cognome</label><input class="in" id="dn"></div><div class="f"><label>Email</label><input class="in" id="de" type="email"></div><div class="f"><label>Telefono (facoltativo, formato +39…)</label><input class="in" placeholder="+39…"></div><div class="row" style="margin-top:14px"><button class="btn" id="dx">Annulla</button><button class="btn pri" id="dk">Crea account non verificato</button></div>';
+ $("ov").classList.add("on");d.classList.add("on");$("dx").onclick=close;$("dk").onclick=function(){if(!$("dn").value.trim()||!/^\S+@\S+\.\S+$/.test($("de").value)){toast("Inserisci nome ed email validi");return}close();toast("Anteprima: account non creato davvero")};$("dn").focus()}
+
+function draw(){var v=$("view"),T=NAV.filter(function(n){return n[0]===cur})[0][1];$("ttl").textContent=curUser!==null?U[curUser].n:T;$("crumb").textContent="YoungExchange / Amministrazione"+(cur==="ut"&&curUser!==null?" / Utenti e conti":"");
+ if(cur==="ov")v.innerHTML=ov();else if(cur==="ut")curUser!==null?scheda(v):utenti(v);else if(cur==="de"||cur==="pr")req(v,cur==="de"?"Deposito":"Prelievo");else if(cur==="st")storico(v);
+ else v.innerHTML='<div class="card empty"><h2>'+T+'</h2>La funzione resta quella attuale: in questa sezione cambia solo lo stile, con lo stesso menu laterale e le stesse tabelle.</div>'}
+function ov(){var h='<div class="kpis"><div class="card kpi warn"><small>Richieste in attesa</small><b>'+pend()+'</b><span>da gestire</span></div><div class="card kpi"><small>Nuovi utenti (7 giorni)</small><b>3</b><span>account creati</span></div><div class="card kpi"><small>Operazioni di oggi</small><b>6</b><span>depositi e prelievi</span></div><div class="card kpi"><small>Utenti registrati</small><b>'+U.length+'</b><span>totale</span></div></div>';
+ h+='<div class="cols"><div class="card"><h2>Richieste da gestire</h2>'+reqTable(R.filter(function(r){return r.s==="In attesa"}),true)+'</div><div class="card"><h2>Attività recente</h2><ul class="tl stk">'+LOG.slice(0,5).map(function(l){return'<li><time>'+l[0]+'</time><span>'+l[1]+'</span></li>'}).join("")+'</ul></div></div>';return h}
+function reqTable(rows,cmp){if(!rows.length)return'<div class="empty">Nessuna richiesta.</div>';
+ return'<div class="tw"><table><thead><tr><th>Cliente</th><th>Tipo</th><th class="num">Importo</th><th>Data</th><th>Stato</th><th></th></tr></thead><tbody>'+rows.map(function(r){var u=U[r.c],k=R.indexOf(r);
+  return'<tr class="nc"><td><div class="u"><div class="av">'+ini(u.n)+'</div><div>'+u.n+'<small>'+u.e+'</small></div></div></td><td>'+r.t+'</td><td class="num">'+eur(r.imp)+'</td><td>'+r.d+'</td><td>'+bs(r.s)+'</td><td style="text-align:right">'+(r.s==="In attesa"?'<button class="btn sm pri" data-a="ok" data-k="'+k+'">Approva</button> <button class="btn sm no" data-a="no" data-k="'+k+'">Rifiuta</button>':'')+'</td></tr>'}).join("")+'</tbody></table></div>'}
+function bindReq(){[].forEach.call(document.querySelectorAll("[data-a]"),function(b){b.onclick=function(){var r=R[+b.dataset.k],ok=b.dataset.a==="ok",u=U[r.c];
+ modal((ok?"Approva ":"Rifiuta ")+r.t.toLowerCase(),'<p class="note">'+u.n+' · '+eur(r.imp)+'</p><div class="f"><label>Motivo'+(ok?' (facoltativo)':' (obbligatorio)')+'</label><textarea class="in" id="mt" rows="3" placeholder="Visibile al cliente"></textarea></div>',ok?"Approva":"Rifiuta",function(){if(!ok&&!$("mt").value.trim()){toast("Inserisci un motivo");return false}r.s=ok?"Approvato":"Rifiutato";LOG.unshift(["ora","Amministratore ha "+(ok?"approvato":"rifiutato")+" "+(r.t==="Deposito"?"un deposito":"un prelievo")+" di "+eur(r.imp)+" per "+u.n]);nav();draw();toast("Anteprima: "+(ok?"approvato":"rifiutato")+" (esito mostrato al cliente)")})}})}
+function req(v,t){var rows=R.filter(function(r){return r.t===t});v.innerHTML='<div class="card"><div class="row" style="margin-bottom:12px"><h2 style="margin:0">'+t+'</h2><div class="sp"></div><span class="note">'+pend(t)+' in attesa</span></div>'+reqTable(rows)+'</div>';bindReq()}
+function utenti(v){var f=U.filter(function(u){return(!q||(u.n+u.e+u.id).toLowerCase().indexOf(q)>-1)&&(!fs||u.s===fs)}),pc=Math.max(1,Math.ceil(f.length/PS));if(page>=pc)page=pc-1;var rows=f.slice(page*PS,page*PS+PS);
+ v.innerHTML='<div class="card"><div class="row" style="margin-bottom:14px"><input class="in grow" id="qs" placeholder="Cerca per nome, email o identificativo" value="'+q+'"><select class="in" id="fs"><option value="">Tutti gli stati</option>'+["Attivo","Non verificato","Sospeso"].map(function(s){return'<option'+(fs===s?" selected":"")+'>'+s+'</option>'}).join("")+'</select><button class="btn" id="csv">Esporta CSV</button><button class="btn pri" id="nw">+ Nuovo cliente</button></div>'+
+ '<div class="tw"><table><thead><tr><th>Cliente</th><th>Stato</th><th>Registrazione</th><th>Ultimo accesso</th><th>IBAN</th><th>Wallet</th><th class="num">Saldo EUR</th></tr></thead><tbody>'+(rows.length?rows.map(function(u){return'<tr data-i="'+u.i+'"><td><div class="u"><div class="av">'+ini(u.n)+'</div><div>'+u.n+'<small>'+u.e+'</small></div></div></td><td>'+bs(u.s)+'</td><td>'+u.r+'</td><td>'+u.l+'</td><td>'+(u.iban?'<span class="b ok">Assegnato</span>':'<span class="b mu">—</span>')+'</td><td>'+(u.w?'<span class="b ok">Assegnato</span>':'<span class="b mu">—</span>')+'</td><td class="num">'+eur(u.bal)+'</td></tr>'}).join(""):'<tr class="nc"><td colspan="7" class="empty">Nessun utente trovato.</td></tr>')+'</tbody></table></div><div class="pg"><span>'+f.length+(f.length===1?' utente':' utenti')+'</span><span class="row"><button class="btn sm" id="pp"'+(page?"":" disabled")+'>‹</button>Pagina '+(page+1)+' di '+pc+'<button class="btn sm" id="pn"'+(page<pc-1?"":" disabled")+'>›</button></span></div></div>';
+ $("qs").oninput=function(){q=this.value.toLowerCase();page=0;var p=this.selectionStart;utenti(v);$("qs").focus();$("qs").setSelectionRange(p,p)};$("fs").onchange=function(){fs=this.value;page=0;utenti(v)};
+ $("pp").onclick=function(){page--;utenti(v)};$("pn").onclick=function(){page++;utenti(v)};$("nw").onclick=drawerNew;
+ $("csv").onclick=function(){modal("Esporta CSV",'<p class="note">Verrà scaricato un file con i dati dei clienti filtrati. Contiene dati personali.</p>',"Scarica",function(){toast("Anteprima: nessun file scaricato")})};
+ [].forEach.call(v.querySelectorAll("tbody tr[data-i]"),function(r){r.onclick=function(){curUser=+r.dataset.i;tab="Panoramica";draw()}})}
+function scheda(v){var u=U[curUser],T=["Panoramica","Saldi","IBAN","Wallet","Operazioni","Note"];
+ var h='<button class="back" id="bk">‹ Torna a Utenti e conti</button><div class="card"><div class="head"><div class="av">'+ini(u.n)+'</div><div><h2>'+u.n+'</h2><small>'+u.e+'</small><br><small class="mono">'+u.id+'</small></div><div class="sp"></div>'+bs(u.s)+'</div><div class="row"><button class="btn pri" data-m="saldo">+ Aggiungi saldo</button><button class="btn" data-m="dep">Registra deposito</button><button class="btn" data-m="iban">Assegna IBAN</button><button class="btn" data-m="wal">Assegna wallet</button></div>'+
+ '<div class="tabs">'+T.map(function(t){return'<button class="'+(tab===t?"on":"")+'" data-t="'+t+'">'+t+'</button>'}).join("")+'</div><div id="tb"></div></div>';v.innerHTML=h;
+ var B={"Panoramica":function(){return'<div class="grid3"><div class="mini"><small>Saldo EUR</small><b>'+eur(u.bal)+'</b></div><div class="mini"><small>Portafogli attivi</small><b>'+(u.w?3:1)+'</b></div><div class="mini"><small>Operazioni (30 giorni)</small><b>'+(u.bal?4:0)+'</b></div></div><div class="kv" style="margin-top:16px"><span>Registrazione</span><div>'+u.r+'</div><span>Ultimo accesso</span><div>'+u.l+'</div><span>IBAN</span><div>'+(u.iban?"Assegnato":"Non assegnato")+'</div><span>Wallet crypto</span><div>'+(u.w?"Assegnato":"Non assegnato")+'</div></div>'},
+ "Saldi":function(){return'<div class="tw"><table><thead><tr><th>Valuta</th><th class="num">Disponibile</th></tr></thead><tbody><tr class="nc"><td>EUR</td><td class="num">'+eur(u.bal)+'</td></tr><tr class="nc"><td>BTC</td><td class="num">0,00000000</td></tr><tr class="nc"><td>ETH</td><td class="num">0,000000</td></tr><tr class="nc"><td>USDT</td><td class="num">0,00</td></tr></tbody></table></div>'},
+ "IBAN":function(){return u.iban?'<div class="mini"><small>IBAN assegnato</small><b class="mono" style="font-size:16px">IT00 X000 0000 0000 0000 0000 000</b><div class="note" style="margin-top:6px">Intestatario e causale come da assegnazione. Dato di esempio.</div></div>':'<div class="empty">Nessun IBAN assegnato.<br><br><button class="btn pri" data-m="iban">Assegna IBAN</button></div>'},
+ "Wallet":function(){return u.w?'<div class="tw"><table><thead><tr><th>Valuta</th><th>Indirizzo</th></tr></thead><tbody><tr class="nc"><td>BTC</td><td class="mono">bc1q-esempio-0000000000000000000000</td></tr><tr class="nc"><td>ETH</td><td class="mono">0x0000000000000000000000000000000000000000</td></tr><tr class="nc"><td>USDT</td><td class="mono">T-esempio-00000000000000000000000</td></tr></tbody></table></div>':'<div class="empty">Nessun wallet assegnato.<br><br><button class="btn pri" data-m="wal">Assegna wallet</button></div>'},
+ "Operazioni":function(){var rr=R.filter(function(r){return r.c===u.i});return rr.length?reqTable(rr):'<div class="empty">Nessuna operazione.</div>'},
+ "Note":function(){return'<div class="f"><label>Note interne (non visibili al cliente)</label><textarea class="in" rows="5" placeholder="Scrivi una nota…"></textarea></div><button class="btn" id="sn">Salva nota</button>'}};
+ $("tb").innerHTML=B[tab]();$("bk").onclick=function(){curUser=null;draw()};
+ [].forEach.call(v.querySelectorAll("[data-t]"),function(b){b.onclick=function(){tab=b.dataset.t;scheda(v)}});
+ var M={saldo:["Aggiungi saldo",'<div class="f"><label>Valuta</label><select class="in"><option>EUR</option><option>BTC</option><option>ETH</option><option>USDT</option></select></div><div class="f"><label>Importo</label><input class="in" inputmode="decimal" placeholder="0,00"></div><div class="f"><label>Motivo (facoltativo)</label><input class="in"></div>',"Aggiungi"],dep:["Registra deposito",'<div class="f"><label>Importo (EUR)</label><input class="in" inputmode="decimal" placeholder="0,00"></div><div class="f"><label>Riferimento</label><input class="in"></div>',"Registra"],iban:["Assegna IBAN",'<div class="f"><label>IBAN</label><input class="in"></div><div class="f"><label>Intestatario</label><input class="in"></div><div class="f"><label>Banca</label><input class="in"></div><div class="f"><label>Causale</label><input class="in"></div>',"Salva"],wal:["Assegna wallet",'<div class="f"><label>Valuta</label><select class="in"><option>BTC</option><option>ETH</option><option>USDT</option></select></div><div class="f"><label>Indirizzo</label><input class="in"></div>',"Salva"]};
+ [].forEach.call(v.querySelectorAll("[data-m]"),function(b){b.onclick=function(){var m=M[b.dataset.m];modal(m[0]+" · "+u.n,m[1],m[2],function(){toast("Anteprima: operazione non eseguita")})}});
+ var sn=$("sn");if(sn)sn.onclick=function(){toast("Anteprima: nota non salvata")}}
+function storico(v){v.innerHTML='<div class="card"><div class="row" style="margin-bottom:10px"><h2 style="margin:0">Storico e controlli</h2><div class="sp"></div><input class="in" id="ls" placeholder="Cerca per cliente o azione" style="min-width:240px"></div><ul class="tl" id="ll"></ul></div>';
+ function d(){var s=$("ls").value.toLowerCase();$("ll").innerHTML=LOG.filter(function(l){return!s||l[1].toLowerCase().indexOf(s)>-1}).map(function(l){return'<li><time>'+l[0]+'</time><span>'+l[1]+'</span></li>'}).join("")||'<li class="empty" style="display:block;width:100%">Nessun risultato.</li>'}
+ $("ls").oninput=d;d()}
+nav();draw();
+</script>
+</body>
+</html>
