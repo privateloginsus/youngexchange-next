@@ -1,0 +1,143 @@
+/* YoungExchange · Amministrazione: menu laterale fisso + area di lavoro (stile da anteprima-amministrazione.html). */
+#appScreen .yeadm{--yeadm-em:#19e68c;--yeadm-ink:#eafff4;--yeadm-mut:rgba(210,238,225,.66);--yeadm-line:rgba(70,255,170,.2);--yeadm-card:rgba(3,20,14,.72);--yeadm-red:#ff6b6f;--yeadm-amb:#f3c25b;display:grid;grid-template-columns:232px minmax(0,1fr);gap:22px;align-items:start;min-width:0;color:var(--yeadm-ink);font-size:14px;line-height:1.45}
+/* Lo sticky richiede che gli antenati non siano contenitori di scorrimento. */
+#appScreen.app:has(.yeadm){overflow-x:clip!important}
+body:has(.yeadm){overflow-x:clip!important;overflow-y:visible!important}
+#appScreen .main:has(.yeadm),#appScreen .page-content:has(.yeadm){overflow:visible!important}
+
+/* Menu laterale */
+#appScreen .yeadm-side{position:sticky;top:12px;max-height:calc(100vh - 24px);display:flex;flex-direction:column;gap:12px;padding:16px 12px;border:1px solid var(--yeadm-line);border-radius:18px;background:rgba(1,10,7,.62);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);overflow:auto;z-index:5}
+#appScreen .yeadm-lab{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--yeadm-mut);padding:4px 10px 0}
+#appScreen .yeadm-nav{display:flex;flex-direction:column;gap:2px}
+#appScreen .yeadm-nav button{display:flex;align-items:center;gap:11px;width:100%;margin:0;text-align:left;background:none!important;border:1px solid transparent!important;border-radius:11px;padding:9px 10px;cursor:pointer;color:var(--yeadm-mut);font:inherit;font-size:14px;box-shadow:none!important;transform:none!important;transition:background .15s,color .15s,border-color .15s}
+#appScreen .yeadm-nav button svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#appScreen .yeadm-nav button:hover{background:rgba(25,230,140,.07)!important;color:var(--yeadm-ink)}
+#appScreen .yeadm-nav button.active{background:linear-gradient(90deg,rgba(25,230,140,.18),rgba(25,230,140,.04))!important;border-color:var(--yeadm-line)!important;color:#fff}
+#appScreen .yeadm-nav button.active svg{stroke:var(--yeadm-em)}
+#appScreen .yeadm-nav-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#appScreen .yeadm-bd{margin-left:auto;min-width:20px;height:20px;border-radius:10px;background:var(--yeadm-red);color:#18090a;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 6px;flex:none}
+#appScreen .yeadm-bd[hidden]{display:none}
+#appScreen .yeadm-me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--yeadm-line);border-radius:12px;background:rgba(25,230,140,.05);min-width:0}
+#appScreen .yeadm-me>div{min-width:0}
+#appScreen .yeadm-me small{display:block;color:var(--yeadm-mut);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#appScreen .yeadm-av{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--yeadm-em);display:grid;place-items:center;font-weight:600;color:#fff;flex:none;font-size:13px}
+
+/* Area di lavoro */
+#appScreen .yeadm-main{min-width:0;container-type:inline-size}
+#appScreen .yeadm-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:2px 0 18px}
+#appScreen .yeadm-top>div{flex:1;min-width:0}
+#appScreen .yeadm-top h1{margin:0;font-size:24px;letter-spacing:-.025em;font-weight:600;color:#fff;outline:none}
+#appScreen .yeadm-crumb{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--yeadm-em)}
+#appScreen .yeadm-live{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--yeadm-mut)}
+#appScreen .yeadm-live i{width:7px;height:7px;border-radius:50%;background:var(--yeadm-em);box-shadow:0 0 8px var(--yeadm-em)}
+#appScreen .yeadm-ws{min-width:0}
+#appScreen .yeadm .card{background:var(--yeadm-card)!important;border:1px solid var(--yeadm-line)!important;border-radius:16px!important;padding:18px!important;box-shadow:none!important;transform:none!important;min-width:0;margin-top:0}
+#appScreen .yeadm-ws>.card+.card,#appScreen .yeadm-ws>.card.mt,#appScreen .yeadm-cols+.card{margin-top:16px}
+#appScreen .yeadm .card h3{margin:0 0 12px;font-size:16px;font-weight:600;color:#fff}
+#appScreen .yeadm .card .divider{margin:20px 0;border-top:1px solid var(--yeadm-line)}
+#appScreen .yeadm .small{color:var(--yeadm-mut)}
+
+/* Panoramica */
+#appScreen .yeadm-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-bottom:16px}
+#appScreen .yeadm .yeadm-kpi{padding:16px 18px!important}
+#appScreen .yeadm-kpi small{color:var(--yeadm-mut);font-size:12px}
+#appScreen .yeadm-kpi b{display:block;font-size:28px;font-weight:600;letter-spacing:-.02em;margin-top:4px;color:#fff;font-variant-numeric:tabular-nums}
+#appScreen .yeadm-kpi span{font-size:11.5px;color:var(--yeadm-mut)}
+#appScreen .yeadm-kpi.warn b{color:var(--yeadm-amb)}
+#appScreen .yeadm-cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px}
+#appScreen .yeadm-pending td{white-space:nowrap}
+#appScreen .yeadm-tl{list-style:none;margin:0;padding:0}
+#appScreen .yeadm-tl li{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-bottom:1px solid rgba(70,255,170,.09);overflow-wrap:anywhere}
+#appScreen .yeadm-tl time{color:var(--yeadm-mut);font-size:11.5px}
+#appScreen .yeadm-empty{padding:28px 12px;text-align:center;color:var(--yeadm-mut);margin:0}
+#appScreen .yeadm-alert{border:1px solid rgba(255,107,111,.45);background:rgba(255,107,111,.08);border-radius:12px;padding:12px 14px;margin:0 0 14px;color:#ffd6d7;overflow-wrap:anywhere}
+#appScreen .yeadm-alert .secondary-btn{margin-top:8px}
+#appScreen .yeadm-loading{display:flex;align-items:center;gap:12px;color:var(--yeadm-mut)}
+#appScreen .yeadm-spin{width:18px;height:18px;border-radius:50%;border:2px solid rgba(25,230,140,.25);border-top-color:var(--yeadm-em);animation:yeadm-spin .8s linear infinite;flex:none}
+@keyframes yeadm-spin{to{transform:rotate(360deg)}}
+
+/* Tabelle, stati, pulsanti */
+#appScreen .yeadm .table-wrap{overflow:auto;max-width:100%;border-radius:12px}
+#appScreen .yeadm table{width:100%;border-collapse:collapse;min-width:560px}
+#appScreen .yeadm th{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--yeadm-mut)!important;text-align:left;font-weight:600;padding:10px 12px;border-bottom:1px solid var(--yeadm-line);white-space:nowrap}
+#appScreen .yeadm td{padding:11px 12px;border-bottom:1px solid rgba(70,255,170,.09);vertical-align:middle}
+#appScreen .yeadm tbody tr{transition:background .12s}
+#appScreen .yeadm tbody tr:hover{background:rgba(25,230,140,.05)}
+#appScreen .yeadm-u{display:flex;align-items:center;gap:10px;min-width:0}
+#appScreen .yeadm-u .yeadm-av{width:30px;height:30px;font-size:11.5px}
+#appScreen .yeadm-u small{display:block;color:var(--yeadm-mut);font-size:11.5px;overflow-wrap:anywhere}
+#appScreen .yeadm-mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;overflow-wrap:anywhere}
+#appScreen .yeadm .tag{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;border:1px solid var(--yeadm-line);color:var(--yeadm-mut);background:transparent;white-space:nowrap}
+#appScreen .yeadm .yeadm-st-pending{color:var(--yeadm-amb);border-color:rgba(243,194,91,.4);background:rgba(243,194,91,.1)}
+#appScreen .yeadm .yeadm-st-approved,#appScreen .yeadm .yeadm-st-completed,#appScreen .yeadm .yeadm-st-posted{color:var(--yeadm-em);border-color:rgba(25,230,140,.4);background:rgba(25,230,140,.1)}
+#appScreen .yeadm .yeadm-st-rejected,#appScreen .yeadm .yeadm-st-failed,#appScreen .yeadm .yeadm-st-cancelled{color:var(--yeadm-red);border-color:rgba(255,107,111,.4);background:rgba(255,107,111,.1)}
+#appScreen .yeadm .secondary-btn{border:1px solid var(--yeadm-line)!important;background:rgba(25,230,140,.07)!important;color:var(--yeadm-ink);border-radius:11px;padding:8px 13px;font-size:13px;cursor:pointer;white-space:nowrap;box-shadow:none!important;transform:none!important;transition:background .15s,border-color .15s}
+#appScreen .yeadm .secondary-btn:hover{background:rgba(25,230,140,.16)!important;border-color:rgba(70,255,170,.5)!important}
+#appScreen .yeadm td .secondary-btn{padding:6px 11px;font-size:12.5px;margin:2px 0}
+#appScreen .yeadm .primary,#appScreen .yeadm .yeadm-ok,#appScreen .yeadm [data-review="approve"],#appScreen .yeadm [data-ye-decision="approved"]{background:linear-gradient(180deg,#46f0aa,#14c97c 55%,#0c9a5c)!important;color:#021a10!important;font-weight:600;border:0!important;border-radius:11px;box-shadow:0 0 18px rgba(25,230,140,.25)!important;cursor:pointer}
+#appScreen .yeadm .primary{padding:10px 16px;white-space:nowrap}
+#appScreen .yeadm .primary:hover,#appScreen .yeadm .yeadm-ok:hover,#appScreen .yeadm [data-review="approve"]:hover,#appScreen .yeadm [data-ye-decision="approved"]:hover{filter:brightness(1.07)}
+#appScreen .yeadm .yeadm-no,#appScreen .yeadm [data-review="reject"],#appScreen .yeadm [data-ye-decision="rejected"]{border-color:rgba(255,107,111,.4)!important;color:#ffb3b5!important;background:rgba(255,107,111,.07)!important}
+#appScreen .yeadm .yeadm-no:hover,#appScreen .yeadm [data-review="reject"]:hover,#appScreen .yeadm [data-ye-decision="rejected"]:hover{background:rgba(255,107,111,.18)!important}
+#appScreen .yeadm button:disabled{opacity:.55;cursor:wait}
+
+/* Form esistenti dentro il nuovo layout */
+#appScreen .yeadm label{margin:14px 0 6px;font-size:12px;font-weight:600;color:var(--yeadm-mut)}
+#appScreen .yeadm input:not([type=checkbox]):not([type=radio]),#appScreen .yeadm select,#appScreen .yeadm textarea{width:100%;max-width:100%;background:rgba(0,10,7,.55);border:1px solid rgba(90,255,180,.22);border-radius:11px;padding:10px 12px;color:var(--yeadm-ink);font:inherit;outline:none}
+#appScreen .yeadm textarea{min-height:84px;resize:vertical}
+#appScreen .yeadm input:focus,#appScreen .yeadm select:focus,#appScreen .yeadm textarea:focus{border-color:var(--yeadm-em);box-shadow:0 0 0 3px rgba(25,230,140,.16)}
+#appScreen .yeadm form .primary{margin-top:16px}
+#appScreen .yeadm .tabs{display:flex;gap:4px;max-width:100%!important;background:none;border:0;border-bottom:1px solid var(--yeadm-line);border-radius:0;padding:0;margin:4px 0 16px!important;overflow:auto}
+#appScreen .yeadm .tabs button{flex:none;background:none;border:0;border-bottom:2px solid transparent;border-radius:0;padding:10px 14px;color:var(--yeadm-mut);cursor:pointer;white-space:nowrap;font-weight:500}
+#appScreen .yeadm .tabs button.active{background:none;color:#fff;border-bottom-color:var(--yeadm-em)}
+#appScreen .yeadm-toolbar-row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+#appScreen .yeadm-toolbar-row>.yeadm-toolbar{flex:1;min-width:min(100%,260px);margin:0}
+#appScreen .yeadm-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+#appScreen .yeadm-toolbar input{flex:1;min-width:min(100%,200px);width:auto!important}
+#appScreen .yeadm-sr{position:absolute!important;width:1px;height:1px;margin:-1px!important;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+#appScreen .yeadm-foot{margin:12px 0 0}
+
+/* Scheda utente */
+#appScreen .yeadm-back{background:none;border:0;color:var(--yeadm-em);cursor:pointer;padding:4px 0;margin:0 0 12px;font:inherit}
+#appScreen .yeadm-head{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:6px;min-width:0}
+#appScreen .yeadm-head>div{min-width:0}
+#appScreen .yeadm-head .yeadm-av{width:54px;height:54px;font-size:18px}
+#appScreen .yeadm-head h2{margin:0;font-size:20px;color:#fff;overflow-wrap:anywhere}
+#appScreen .yeadm-head small{display:block;color:var(--yeadm-mut)}
+#appScreen .yeadm #adminUserDetail h3{margin-top:18px}
+
+/* Pannello laterale "Nuovo cliente" */
+#appScreen .yeadm-overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);z-index:60}
+#appScreen .yeadm-drawer{position:fixed;top:0;right:0;height:100%;width:min(420px,100%);background:#04150f;border-left:1px solid var(--yeadm-line);padding:22px;z-index:61;overflow:auto;animation:yeadm-in .25s cubic-bezier(.2,.8,.2,1)}
+#appScreen .yeadm-overlay[hidden],#appScreen .yeadm-drawer[hidden]{display:none}
+#appScreen .yeadm-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}
+#appScreen .yeadm-actions .primary{margin-top:0!important}
+@keyframes yeadm-in{from{transform:translateX(100%)}to{transform:none}}
+
+/* Focus da tastiera sempre visibile */
+#appScreen .yeadm :is(button,a,input,select,textarea,summary,[tabindex]):focus-visible{outline:2px solid #80ffd0!important;outline-offset:2px}
+
+@container (max-width:1180px){
+ #appScreen .yeadm-cols{grid-template-columns:minmax(0,1fr)}
+}
+@container (max-width:760px){
+ #appScreen .yeadm-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:860px){
+ #appScreen .yeadm{grid-template-columns:minmax(0,1fr);gap:14px}
+ #appScreen .yeadm-side{position:sticky;top:0;max-height:none;padding:8px;border-radius:14px;overflow:visible;background:rgba(1,12,9,.92)}
+ #appScreen .yeadm-lab,#appScreen .yeadm-me{display:none}
+ #appScreen .yeadm-nav{flex-direction:row;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:2px;scrollbar-width:thin}
+ #appScreen .yeadm-nav button{width:auto;flex:none;white-space:nowrap;scroll-snap-align:start;padding:8px 11px}
+ #appScreen .yeadm-top h1{font-size:21px}
+ #appScreen .yeadm-crumb{display:none}
+}
+@media (max-width:520px){
+ #appScreen .yeadm-kpis{gap:10px}
+ #appScreen .yeadm .yeadm-kpi{padding:12px 14px!important}
+ #appScreen .yeadm-kpi b{font-size:23px}
+ #appScreen .yeadm .card{padding:14px!important}
+}
+@media (prefers-reduced-motion:reduce){
+ #appScreen .yeadm *{transition:none!important;animation:none!important}
+}

@@ -839,12 +839,27 @@ function security(){return heading('Sicurezza','Controlla l’accesso e le verif
 function support(){return heading('Assistenza YoungExchange','Il tuo centro assistenza, integrato nella piattaforma.')+`<div class="ye-support-layout"><section class="card ye-support-chat"><div class="ye-support-head"><h3>Chat con l’assistenza</h3><span class="ye-support-badge">Servizio clienti</span></div><div class="ye-support-conversation"><span class="ye-support-day">Benvenuto</span><div class="ye-support-message"><span class="ye-support-avatar">Y</span><div class="ye-support-bubble"><strong>YoungExchange · Centro assistenza</strong><p>Come possiamo aiutarti? Seleziona un argomento oppure apri la chat con il nostro team.</p></div></div><div class="ye-support-topics"><button data-support-topic="Conto e accesso">◈ Conto e accesso</button><button data-support-topic="Depositi e prelievi">↕ Depositi e prelievi</button><button data-support-topic="Mercati e quotazioni">⌁ Mercati e quotazioni</button><button data-support-topic="Sicurezza">♢ Sicurezza</button></div><div class="ye-support-help"><span class="ye-support-help-icon">✧</span><div><strong>Parla con l'assistenza</strong><p>Apri la conversazione protetta nel servizio di chat collegato a YoungExchange. La disponibilità degli operatori dipende dal servizio.</p></div></div></div><div class="ye-support-compose"><span>La chat si apre con il pulsante qui accanto.</span><button id="yeOpenSupport" class="primary">Apri chat ↗</button></div></section><section class="card ye-support-info"><h3>Come possiamo aiutarti?</h3><p class="muted">Trova le risposte ai dubbi più frequenti oppure contatta il supporto.</p><div class="ye-support-tools"><button data-support-topic="Assistenza chat">◌<strong>Chat</strong><small>Scrivi al team</small></button><button data-support-topic="Guide e istruzioni">▤<strong>Guide</strong><small>Informazioni utili</small></button><button data-support-topic="Domande frequenti">?<strong>FAQ</strong><small>Risposte rapide</small></button></div><h3 class="ye-support-subtitle">Argomenti più richiesti</h3><div class="ye-support-faq"><details><summary>Come effettuare un deposito?</summary><p>Apri Portafoglio e seleziona Deposita. Segui le istruzioni visualizzate e verifica lo stato della richiesta nella sezione Attività.</p></details><details><summary>Come verifico una richiesta?</summary><p>Puoi consultare lo stato delle richieste nella sezione Attività. L'approvazione non equivale necessariamente all'esecuzione di un trasferimento esterno.</p></details><details><summary>Come proteggere il mio conto?</summary><p>Non condividere password, codici OTP, token o chiavi private. Verifica sempre il dominio del sito.</p></details><details><summary>Come richiedere un prelievo?</summary><p>Apri Portafoglio e seleziona Preleva. La disponibilità e l'esecuzione effettiva dipendono dai servizi abilitati.</p></details></div><div class="ye-support-contact"><strong>Serve ancora aiuto?</strong><p>Il team di assistenza può rispondere attraverso il servizio collegato.</p><button id="yeOpenSupportSecondary" class="primary">Contatta il supporto ↗</button></div></section></div>`}
 function yeOpenSupport(topic=''){const id=cfg.crispWebsiteId;if(!id){toast('Chat non configurata: verifica il Website ID del servizio di assistenza.');return;}if(!window.$crisp){window.$crisp=[];window.CRISP_WEBSITE_ID=id;const script=document.createElement('script');script.src='https://client.crisp.chat/l.js';script.async=true;script.onerror=()=>toast('Servizio chat non raggiungibile. Riprova più tardi.');document.head.appendChild(script);}if(topic)window.$crisp.push(['set','session:data',[["argomento",topic]]]);window.$crisp.push(['do','chat:open']);}
 
+// Amministrazione: menu laterale fisso + area di lavoro. Le autorizzazioni restano nelle RPC del database.
+const adminNavItems=[
+ ['overview','Panoramica','M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z'],
+ ['users','Utenti e conti','M16 20v-1.5a3.5 3.5 0 00-3.5-3.5h-5A3.5 3.5 0 004 18.5V20M10 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7M20 20v-1.5a3.5 3.5 0 00-2.5-3.3M15.5 4.2a3.5 3.5 0 010 6.6'],
+ ['deposits','Depositi','M12 4v14M6 12l6 6 6-6'],
+ ['withdrawals','Prelievi','M12 20V6M6 12l6-6 6 6'],
+ ['transactions','Transazioni','M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4'],
+ ['balances','Saldi','M12 3l9 9-9 9-9-9z'],
+ ['crypto','Crypto e cambi','M7 7h11l-3-3M17 17H6l3 3'],
+ ['iban','IBAN Clienti','M3 10l9-6 9 6M5 10v8M9 10v8M15 10v8M19 10v8M3 20h18'],
+ ['history','Storico e controlli','M5 4h14v16H5zM9 9h6M9 13h6M9 17h4'],
+ ['settings','Impostazioni sito','M12 15a3 3 0 100-6 3 3 0 000 6M19 12a7 7 0 00-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 00-2-1.2L14 3h-4l-.6 2.7a7 7 0 00-2 1.2l-2.3-1-2 3.4 2 1.5a7 7 0 000 2.4l-2 1.5 2 3.4 2.3-1a7 7 0 002 1.2L10 21h4l.6-2.7a7 7 0 002-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2']
+];
+const adminSectionLabel=id=>(adminNavItems.find(n=>n[0]===id)||[])[1]||'Amministrazione';
 function adminPage(){
- const sections=[['users','Utenti e conti','Gestione utenti, anagrafiche e wallet','users'],['deposits','Depositi','Richieste, verifiche e accrediti interni','download'],['withdrawals','Prelievi','Richieste e autorizzazioni','upload'],['transactions','Transazioni','Movimenti e trasferimenti interni','arrow-left-right'],['balances','Saldi','Controllo dei wallet e rettifiche','wallet'],['crypto','Crypto e cambi','Quotazioni e richieste di conversione','refresh-cw'],['iban','IBAN Clienti','Gestione coordinate bancarie','🏦'],['history','Storico e controlli','Tracciamento e verifiche','history'],['settings','Impostazioni sito','Configurazione e sicurezza','settings']];
- return heading('Amministrazione','Centro di controllo · YoungExchange Platinum')+
- '<div class="ye-plat-admin-head"><div><span class="ye-plat-kicker">YOUNGEXCHANGE / PLATINUM CONTROL CENTER</span><h2>Workspace amministrativo</h2><p>Conti, richieste e controlli in un unico ambiente protetto.</p></div><span class="ye-plat-admin-chip">◆ PLATINUM</span></div>'+
- '<div class="ye-plat-admin-grid">'+sections.map(([id,label,description])=>'<button type="button" class="ye-plat-admin-tile '+(activeAdminSection===id?'active':'')+'" data-admin-section="'+id+'"><span class="ye-plat-admin-tile-icon">'+({users:'♙',deposits:'↓',withdrawals:'↑',transactions:'↔',balances:'◈',crypto:'⇄',iban:'🏦',history:'▤',settings:'⚙'}[id])+'</span><span><strong>'+esc(label)+'</strong><small>'+esc(description)+'</small></span><span class="ye-plat-admin-chevron">↗</span></button>').join('')+'</div>'+
- '<div id="adminWorkspace" class="ye-plat-workspace mt"><section class="card"><h3>Caricamento dati amministrativi…</h3></section></div>';
+ const email=session?.user?.email||'';
+ return '<div class="yeadm" id="yeAdmin"><aside class="yeadm-side"><div class="yeadm-lab" id="yeAdmNavLabel">Amministrazione</div><nav class="yeadm-nav" aria-labelledby="yeAdmNavLabel">'+
+  adminNavItems.map(([id,label,icon])=>'<button type="button" data-admin-section="'+id+'" class="'+(activeAdminSection===id?'active':'')+'"'+(activeAdminSection===id?' aria-current="page"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icon+'"/></svg><span class="yeadm-nav-label">'+esc(label)+'</span>'+(id==='deposits'||id==='withdrawals'?'<span class="yeadm-bd" data-admin-badge="'+id+'" hidden></span>':'')+'</button>').join('')+
+  '</nav><div class="yeadm-me"><span class="yeadm-av" aria-hidden="true">'+esc((email[0]||'A').toUpperCase())+'</span><div><span>Amministratore</span><small>'+esc(email||'Platinum Control Center')+'</small></div></div></aside>'+
+  '<div class="yeadm-main"><div class="yeadm-top"><div><div class="yeadm-crumb">YoungExchange / Amministrazione</div><h1 id="yeAdmTitle" tabindex="-1">'+esc(adminSectionLabel(activeAdminSection))+'</h1></div><span class="yeadm-live" id="yeAdmLive"><i aria-hidden="true"></i><span>Aggiornamento live</span></span></div>'+
+  '<div id="adminWorkspace" class="yeadm-ws ye-plat-workspace"><section class="card yeadm-loading" aria-busy="true"><span class="yeadm-spin" aria-hidden="true"></span>Caricamento dati amministrativi…</section></div></div></div>';
 }
 // PLATINUM: helper amministrativi centralizzati. Ogni RPC applica le autorizzazioni nel database.
 const adminDate=value=>{if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':date.toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'})};
@@ -858,13 +873,13 @@ async function adminRpc(name,args={}){
  if(data==null)return [];
  return Array.isArray(data)?data:[data];
 }
-const adminSections=['users','deposits','withdrawals','transactions','balances','crypto','iban','history','settings'];
-let activeAdminSection='users';
+const adminSections=['overview','users','deposits','withdrawals','transactions','balances','crypto','iban','history','settings'];
+let activeAdminSection='overview';
 let yeIbanTab='iban'; // scheda attiva nella sezione "IBAN clienti": 'iban' | 'crypto'
 function adminTable(rows,columns){return '<div class="table-wrap"><table><thead><tr>'+columns.map(c=>'<th>'+esc(c[0])+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr>'+columns.map(c=>'<td>'+c[1](r)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+columns.length+'">Nessun dato disponibile.</td></tr>')+'</tbody></table></div>'}
 function adminTools(rows,kind){
  const id='adm-'+kind;
- return '<div class="mt"><label for="'+id+'-search">Cerca in '+esc(kind)+'</label><input id="'+id+'-search" data-admin-search="'+esc(kind)+'" placeholder="Cerca per utente, valuta, stato o identificativo" autocomplete="off"><button type="button" class="secondary-btn" data-admin-export="'+esc(kind)+'">Esporta CSV</button></div>';
+ return '<div class="mt yeadm-toolbar"><label for="'+id+'-search" class="yeadm-sr">Cerca in '+esc(kind)+'</label><input id="'+id+'-search" type="search" data-admin-search="'+esc(kind)+'" placeholder="Cerca per utente, valuta, stato o identificativo" autocomplete="off"><button type="button" class="secondary-btn" data-admin-export="'+esc(kind)+'">Esporta CSV</button></div>';
 }
 function adminFilter(rows,query){const q=String(query||'').trim().toLocaleLowerCase();return q?rows.filter(row=>Object.values(row).some(v=>String(v??'').toLocaleLowerCase().includes(q))):rows}
 function adminExport(rows,kind){
@@ -882,8 +897,9 @@ function adminBindTools(workspace,rows,kind,columns){
  if(exportButton)exportButton.onclick=()=>adminExport(adminFilter(rows,input?.value),kind);
 }
 const adminCell=v=>esc(v??'—');
+const adminStatusTag=status=>'<span class="tag yeadm-st yeadm-st-'+esc(String(status||'').replace(/[^a-z_]/gi,''))+'">'+adminCell(adminStatusLabels[status]||status)+'</span>';
 const adminAmount=r=>fmt(r.amount,r.currency==='EUR'?2:8)+' '+esc(r.currency||'');
-const adminOperationColumns=[['Data',r=>adminCell(adminDate(r.operation_date||r.created_at))],['Utente',r=>adminCell(r.email||r.user_id)],['Tipo',r=>adminCell(adminOperationLabels[r.operation_type]||r.operation_type)],['Importo',adminAmount],['Stato',r=>'<span class="tag">'+adminCell(adminStatusLabels[r.status]||r.status)+'</span>']];
+const adminOperationColumns=[['Data',r=>adminCell(adminDate(r.operation_date||r.created_at))],['Utente',r=>adminCell(r.email||r.user_id)],['Tipo',r=>adminCell(adminOperationLabels[r.operation_type]||r.operation_type)],['Importo',adminAmount],['Stato',r=>adminStatusTag(r.status)]];
 // Richieste clienti: elenco protetto e revisione lato database; nessun movimento esterno automatico.
 let yeQueueBusy=false,yeQueueLast=0;
 async function yeRefreshQueue(section){
@@ -895,16 +911,19 @@ async function yeRefreshQueue(section){
   const relevant=(data||[]).filter(r=>section==='deposits'?r.kind==='deposit':section==='withdrawals'?r.kind==='withdraw':section==='crypto'?['swap','buy','sell'].includes(r.kind):true);
   const pending=relevant.filter(r=>r.status==='pending').length;
   host.innerHTML='<div class="section-head"><h3>Richieste clienti · '+pending+' in attesa</h3><button type="button" class="secondary-btn" id="yeQueueReload">Aggiorna</button></div><p class="small">Aggiornamento automatico ogni 15 secondi. I prezzi sono indicativi, non eseguibili: approvare significa autorizzare la richiesta, non trasferire fondi né effettuare uno swap.</p>'+
-   adminTable(relevant,[['Data',r=>adminCell(adminDate(r.created_at))],['Cliente',r=>adminCell(r.email||r.user_id)],['Tipo',r=>adminCell(({deposit:'Deposito',withdraw:'Prelievo',swap:'Conversione',buy:'Acquisto',sell:'Vendita'})[r.kind]||r.kind)],['Importo',r=>adminCell(fmt(r.amount,r.currency==='EUR'?2:8)+' '+r.currency)],['Destinazione',r=>adminCell(r.target||r.destination||'—')],['Stato',r=>adminCell(r.status)],['Quotazione EUR',r=>yeQuoteCell(r)],['Decisione',r=>r.status==='pending'?'<button type="button" class="secondary-btn" data-ye-decision="approved" data-ye-id="'+esc(r.id)+'">Approva</button> <button type="button" class="secondary-btn" data-ye-decision="rejected" data-ye-id="'+esc(r.id)+'">Rifiuta</button>':'—']]);
+   adminTable(relevant,[['Data',r=>adminCell(adminDate(r.created_at))],['Cliente',r=>adminCell(r.email||r.user_id)],['Tipo',r=>adminCell(({deposit:'Deposito',withdraw:'Prelievo',swap:'Conversione',buy:'Acquisto',sell:'Vendita'})[r.kind]||r.kind)],['Importo',r=>adminCell(fmt(r.amount,r.currency==='EUR'?2:8)+' '+r.currency)],['Destinazione',r=>adminCell(r.target||r.destination||'—')],['Stato',r=>adminStatusTag(r.status)],['Quotazione EUR',r=>yeQuoteCell(r)],['Decisione',r=>r.status==='pending'?'<button type="button" class="secondary-btn" data-ye-decision="approved" data-ye-id="'+esc(r.id)+'">Approva</button> <button type="button" class="secondary-btn" data-ye-decision="rejected" data-ye-id="'+esc(r.id)+'">Rifiuta</button>':'—']]);
   host.querySelector('#yeQueueReload').onclick=()=>yeRefreshQueue(section);
   host.querySelectorAll('[data-ye-decision]').forEach(b=>b.onclick=async()=>{
-   const decision=b.dataset.yeDecision,id=b.dataset.yeId;
-   const r=relevant.find(x=>x.id===id);if(!r)return;
-   if(!confirm((decision==='approved'?'Autorizzare':'Rifiutare')+' la richiesta '+r.kind+' di '+r.amount+' '+r.currency+'? Nessun pagamento o cambio sarà eseguito automaticamente.'))return;
+   const r=relevant.find(x=>x.id===b.dataset.yeId);if(!r)return;
    b.disabled=true;
-   try{const {error}=await sb.rpc('ye_admin_review_client_request',{p_request_id:id,p_decision:decision});if(error)throw error;toast('Decisione registrata. Nessuna esecuzione esterna.');setTimeout(()=>yeRefreshQueue(section),100)}catch(e){toast('Revisione non riuscita: '+e.message)}finally{b.disabled=false}
+   try{if(await yeReviewClientRequest(r,b.dataset.yeDecision)){yeAdmRefreshCounts(true);setTimeout(()=>yeRefreshQueue(section),100)}}finally{b.disabled=false}
   });
+  yeAdmRefreshCounts();
  }catch(e){host.innerHTML='<p class="small">Coda richieste non disponibile: '+esc(e.message)+'. Installa prima il file SQL YE_RICHIESTE_ADMIN.sql.</p>'}finally{yeQueueBusy=false}
+}
+async function yeReviewClientRequest(r,decision){
+ if(!confirm((decision==='approved'?'Autorizzare':'Rifiutare')+' la richiesta '+r.kind+' di '+r.amount+' '+r.currency+'? Nessun pagamento o cambio sarà eseguito automaticamente.'))return false;
+ try{const {error}=await sb.rpc('ye_admin_review_client_request',{p_request_id:r.id,p_decision:decision});if(error)throw error;toast('Decisione registrata. Nessuna esecuzione esterna.');return true}catch(e){toast('Revisione non riuscita: '+e.message);return false}
 }
 function yeQuoteCell(r){
  if(!['swap','buy','sell'].includes(r.kind))return '—';
@@ -921,11 +940,75 @@ async function yeAttachQueue(section){
  await yeRefreshQueue(section);
 }
 setInterval(()=>{if(isAdmin&&session&&$('yeClientQueue')?.isConnected)yeRefreshQueue(activeAdminSection)},15000);
+// Panoramica e contatori: dati reali dalle RPC amministrative; se una fonte non risponde il valore resta "—".
+const yeAdmPendingSources={deposits:['admin_list_all_operations','ye_admin_client_requests','ye_admin_list_entries'],withdrawals:['admin_list_all_operations','ye_admin_client_requests']};
+const yeAdmTodaySources=['admin_list_all_operations','ye_admin_client_requests','ye_admin_list_entries','ye_admin_list_transfers'];
+let yeAdmCounts={deposits:null,withdrawals:null},yeAdmCountsBusy=null,yeAdmCountsAt=0;
+async function yeAdmLoadRequests(){
+ if(!window.YEAdminOperationRequests)throw Error('Modulo richieste amministrative non disponibile.');
+ if(!sb||!session||!isAdmin)throw Error('Sessione amministratore non autorizzata.');
+ const result=await window.YEAdminOperationRequests.load((name,args,range)=>sb.rpc(name,args).range(range.from,range.to));
+ const failed=new Set(result.errors.map(e=>e.rpc));
+ const available=list=>list.every(rpc=>!failed.has(rpc));
+ const pendingOf=type=>available(yeAdmPendingSources[type])?result.rows.filter(r=>r.status==='pending'&&r.operation_type===(type==='deposits'?'deposit':'withdrawal')).length:null;
+ yeAdmCounts={deposits:pendingOf('deposits'),withdrawals:pendingOf('withdrawals')};yeAdmCountsAt=Date.now();
+ yeAdmApplyBadges();
+ return {...result,available};
+}
+function yeAdmApplyBadges(){
+ document.querySelectorAll('[data-admin-badge]').forEach(b=>{const n=yeAdmCounts[b.dataset.adminBadge];const show=Number.isInteger(n)&&n>0;b.hidden=!show;b.textContent=show?(n>99?'99+':String(n)):'';const host=b.closest('button');if(host)host.setAttribute('aria-label',adminSectionLabel(b.dataset.adminBadge)+(show?' · '+n+(n===1?' richiesta in attesa':' richieste in attesa'):''))});
+ const live=$('yeAdmLive');if(live&&yeAdmCountsAt)live.lastElementChild.textContent='Aggiornato alle '+new Date(yeAdmCountsAt).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+}
+function yeAdmRefreshCounts(force){
+ if(!isAdmin||!session||!$('yeAdmin')?.isConnected)return Promise.resolve();
+ if(yeAdmCountsBusy)return yeAdmCountsBusy;
+ if(!force&&Date.now()-yeAdmCountsAt<5000)return Promise.resolve();
+ yeAdmCountsBusy=yeAdmLoadRequests().catch(e=>{console.warn('[YoungExchange] Contatori amministrazione non disponibili:',e);yeAdmCounts={deposits:null,withdrawals:null};yeAdmApplyBadges()}).finally(()=>{yeAdmCountsBusy=null});
+ return yeAdmCountsBusy;
+}
+setInterval(()=>{if(document.visibilityState==='visible')yeAdmRefreshCounts()},20000);
+const yeAdmInitials=s=>{const parts=String(s||'').replace(/@.*/,'').split(/[\s._-]+/).filter(Boolean);return esc(((parts[0]||'?')[0]+((parts[1]||'')[0]||'')).toUpperCase())};
+function yeAdmWho(name,email,id){const main=name||email||id||'—';const sub=name&&email&&name.toLocaleLowerCase()!==String(email).toLocaleLowerCase()?email:(main===id?'':id||'');return '<div class="yeadm-u"><span class="yeadm-av" aria-hidden="true">'+yeAdmInitials(name||email)+'</span><div><span>'+esc(main)+'</span>'+(sub?'<small>'+esc(sub)+'</small>':'')+'</div></div>'}
+const yeAdmTypeSection=r=>r.operation_type==='deposit'?'deposits':r.operation_type==='withdrawal'?'withdrawals':['swap','buy','sell'].includes(r.operation_type)?'crypto':'transactions';
+function yeAdmPendingActions(r){
+ if(r.source==='ye_client_requests')return '<button type="button" class="secondary-btn yeadm-ok" data-ye-ov-client="approved" data-ye-id="'+esc(r.sourceId)+'">Approva</button> <button type="button" class="secondary-btn yeadm-no" data-ye-ov-client="rejected" data-ye-id="'+esc(r.sourceId)+'">Rifiuta</button>';
+ if(r.source==='operation_requests'&&r.operation_type==='withdrawal')return '<button type="button" class="secondary-btn yeadm-ok" data-review="approve" data-request="'+esc(r.sourceId)+'">Approva</button> <button type="button" class="secondary-btn yeadm-no" data-review="reject" data-request="'+esc(r.sourceId)+'">Rifiuta</button>';
+ return '<button type="button" class="secondary-btn" data-admin-section="'+yeAdmTypeSection(r)+'">Apri '+esc(adminSectionLabel(yeAdmTypeSection(r)))+'</button>';
+}
+async function yeAdmOverview(workspace,isCurrent){
+ const [reqResult,usersResult]=await Promise.allSettled([yeAdmLoadRequests(),adminRpc('admin_list_users')]);
+ if(!isCurrent())return;
+ const req=reqResult.status==='fulfilled'?reqResult.value:null,users=usersResult.status==='fulfilled'?usersResult.value:null;
+ const usersById=new Map((users||[]).map(u=>[u.user_id,u]));
+ const dash='—',now=new Date(),startToday=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime(),weekAgo=Date.now()-7*864e5;
+ const pendingAvailable=req&&req.available(yeAdmPendingSources.deposits);
+ const pendingRows=req?req.rows.filter(r=>r.status==='pending'):[];
+ const kpi=(label,value,note,warn)=>'<section class="card yeadm-kpi'+(warn&&value!==dash&&value>0?' warn':'')+'"><small>'+label+'</small><b>'+value+'</b><span>'+note+'</span></section>';
+ const newUsers=users?users.filter(u=>{const t=Date.parse(u.created_at);return Number.isFinite(t)&&t>=weekAgo}).length:dash;
+ const today=req&&req.available(yeAdmTodaySources)?req.rows.filter(r=>{const t=Date.parse(r.operation_date);return Number.isFinite(t)&&t>=startToday}).length:dash;
+ const failures=[...(req?req.errors.map(e=>e.rpc+': '+e.message):[reqResult.reason?.message||String(reqResult.reason)]),...(users?[]:['admin_list_users: '+(usersResult.reason?.message||String(usersResult.reason))])];
+ const amount=r=>esc(fmt(r.amount,r.currency==='EUR'?2:8)+' '+(r.currency||''));
+ const who=r=>{const u=usersById.get(r.user_id);return yeAdmWho(u?.display_name,u?.email||r.email,r.user_id)};
+ const pendingTable=!req?'<p class="yeadm-empty">Richieste non disponibili.</p>':!pendingRows.length?'<p class="yeadm-empty">Nessuna richiesta in attesa.</p>':
+  '<div class="yeadm-pending">'+adminTable(pendingRows.slice(0,10),[['Cliente',who],['Tipo',r=>adminCell(adminOperationLabels[r.operation_type]||r.operation_type)],['Importo',amount],['Data',r=>adminCell(adminDate(r.operation_date))],['Stato',r=>adminStatusTag(r.status)],['Azioni',yeAdmPendingActions]])+'</div>'+(pendingRows.length>10?'<p class="small">Altre '+(pendingRows.length-10)+' richieste nelle sezioni Depositi, Prelievi e Crypto e cambi.</p>':'');
+ const recent=req?req.rows.slice(0,8):[];
+ const recentList=!req?'<p class="yeadm-empty">Attività non disponibile.</p>':!recent.length?'<p class="yeadm-empty">Nessuna attività registrata.</p>':'<ul class="yeadm-tl">'+recent.map(r=>'<li><time datetime="'+esc(r.operation_date||'')+'">'+esc(adminDate(r.operation_date))+'</time><span>'+esc(adminOperationLabels[r.operation_type]||r.operation_type)+' di '+amount(r)+' · '+esc(r.client)+' · '+esc(adminStatusLabels[r.status]||r.status||'—')+'</span></li>').join('')+'</ul>';
+ workspace.innerHTML=(failures.length?'<div class="yeadm-alert" role="alert"><strong>Alcuni dati non sono disponibili.</strong> I valori mancanti sono indicati con "—".<br><span class="small">'+failures.map(esc).join('<br>')+'</span> <button type="button" class="secondary-btn" data-admin-retry="overview">Riprova</button></div>':'')+
+  '<div class="yeadm-kpis">'+kpi('Richieste in attesa',pendingAvailable?pendingRows.length:dash,'da gestire',true)+kpi('Nuovi utenti (7 giorni)',newUsers,'account creati')+kpi('Operazioni di oggi',today,'richieste e movimenti')+kpi('Utenti registrati',users?users.length:dash,'totale')+'</div>'+
+  '<div class="yeadm-cols"><section class="card"><h3>Richieste da gestire</h3>'+pendingTable+'</section><section class="card"><h3>Attività recente</h3>'+recentList+'</section></div>';
+ workspace.querySelectorAll('[data-review]').forEach(b=>b.onclick=()=>adminReview(b.dataset.request,b.dataset.review));
+ workspace.querySelectorAll('[data-ye-ov-client]').forEach(b=>b.onclick=async()=>{const r=pendingRows.find(x=>x.source==='ye_client_requests'&&String(x.sourceId)===b.dataset.yeId);if(!r)return;b.disabled=true;try{if(await yeReviewClientRequest({...r,id:r.sourceId},b.dataset.yeOvClient))await adminSelectSection('overview')}finally{b.disabled=false}});
+}
 async function adminSelectSection(section){
  const workspace=$('adminWorkspace');if(!workspace||!isAdmin||!adminSections.includes(section))return;
- activeAdminSection=section;document.querySelectorAll('[data-admin-section]').forEach(b=>b.classList.toggle('active',b.dataset.adminSection===section));workspace.innerHTML='<section class="card"><h3>Caricamento '+esc(section)+'…</h3></section>';
+ activeAdminSection=section;document.querySelectorAll('[data-admin-section]').forEach(b=>{if(!b.closest('.yeadm-nav'))return;const on=b.dataset.adminSection===section;b.classList.toggle('active',on);if(on)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});
+ const title=$('yeAdmTitle');if(title)title.textContent=adminSectionLabel(section);
+ if(location.hash.startsWith('#admin'))window.history.replaceState(null,'','#admin?section='+section);
+ const shell=$('yeAdmin');if(shell&&shell.getBoundingClientRect().top<0)shell.scrollIntoView({block:'start'});
+ workspace.setAttribute('aria-busy','true');workspace.innerHTML='<section class="card yeadm-loading"><span class="yeadm-spin" aria-hidden="true"></span>Caricamento '+esc(adminSectionLabel(section))+'…</section>';
  const view=(title,body)=>{if(activeAdminSection===section&&workspace.isConnected)workspace.innerHTML='<section class="card"><h3>'+esc(title)+'</h3>'+body+'</section>'};
  try{
+ if(section==='overview'){await yeAdmOverview(workspace,()=>activeAdminSection===section&&workspace.isConnected);return}
  if(section==='iban'){
   const users=await adminRpc('admin_list_users');
   const emailOf=id=>{const u=users.find(x=>x.user_id===id);return u?.email||u?.display_name||id};
@@ -1064,9 +1147,25 @@ async function adminSelectSection(section){
 }
 if(section==='users'){
   const users=await adminRpc('admin_list_users');
-  view('Utenti e conti',`<div class="mt"><h3>Crea account cliente</h3><p class="small">Crea un account cliente NON verificato, senza invito. Il cliente richiede personalmente il codice email OTP dalla pagina Accesso OTP. Il telefono resta non verificato.</p><form id="adminInviteForm"><label>Nome e cognome</label><input name="name" maxlength="120" required><label>Email</label><input name="email" type="email" required><label>Telefono (facoltativo, formato +39...)</label><input name="phone" type="tel" placeholder="+393..."><button class="primary" type="submit">Crea account non verificato</button></form></div><div class="divider"></div>`+'<p class="small">Utenti registrati: '+users.length+'</p>'+adminTools(users,'utenti')+'<div data-admin-results="utenti">'+adminTable(users,[['ID Utente',u=>adminCell(u.user_id||u.id)],['Email',u=>adminCell(u.email)],['Nome',u=>adminCell(u.display_name)],['Registrazione',u=>adminCell(adminDate(u.created_at))]])+'</div><label for="adminUser">Visualizza portafogli e operazioni utente</label><select id="adminUser"><option value="">— Seleziona un utente —</option>'+users.map(u=>'<option value="'+esc(u.user_id)+'" '+(u.user_id===adminSelectedUser?'selected':'')+'>'+esc(u.email||u.display_name||u.user_id)+'</option>').join('')+'</select><div id="adminUserDetail" class="mt"></div>');
-  adminBindTools(workspace,users,'utenti',[['ID Utente',u=>adminCell(u.user_id||u.id)],['Email',u=>adminCell(u.email)],['Nome',u=>adminCell(u.display_name)],['Registrazione',u=>adminCell(adminDate(u.created_at))]]);const inviteForm=workspace.querySelector('#adminInviteForm');if(inviteForm)inviteForm.onsubmit=adminInviteUser;
-  const sel=workspace.querySelector('#adminUser');if(sel){sel.onchange=e=>{adminSelectedUser=e.target.value||null;loadAdminUser()};if(adminSelectedUser)loadAdminUser()}
+  const selected=adminSelectedUser?users.find(u=>u.user_id===adminSelectedUser):null;
+  if(selected){
+   if(activeAdminSection!==section||!workspace.isConnected)return;
+   workspace.innerHTML='<button type="button" class="yeadm-back" data-ye-users-back>‹ Torna a Utenti e conti</button><section class="card"><div class="yeadm-head"><span class="yeadm-av" aria-hidden="true">'+yeAdmInitials(selected.display_name||selected.email)+'</span><div><h2>'+esc(selected.display_name||selected.email||selected.user_id)+'</h2>'+(selected.email?'<small>'+esc(selected.email)+'</small>':'')+'<small class="yeadm-mono">'+esc(selected.user_id)+'</small><small>Registrazione: '+esc(adminDate(selected.created_at))+'</small></div></div><label for="adminUser">Visualizza portafogli e operazioni utente</label><select id="adminUser">'+users.map(u=>'<option value="'+esc(u.user_id)+'" '+(u.user_id===adminSelectedUser?'selected':'')+'>'+esc(u.email||u.display_name||u.user_id)+'</option>').join('')+'</select><div id="adminUserDetail" class="mt"></div></section>';
+   workspace.querySelector('[data-ye-users-back]').onclick=()=>{adminSelectedUser=null;adminSelectSection('users')};
+   workspace.querySelector('#adminUser').onchange=e=>{adminSelectedUser=e.target.value||null;adminSelectSection('users')};
+   loadAdminUser();
+   return;
+  }
+  const userColumns=[['Cliente',u=>yeAdmWho(u.display_name,u.email)],['ID Utente',u=>'<span class="yeadm-mono">'+adminCell(u.user_id||u.id)+'</span>'],['Registrazione',u=>adminCell(adminDate(u.created_at))],['',u=>'<button type="button" class="secondary-btn" data-ye-open-user="'+esc(u.user_id)+'">Apri scheda</button>']];
+  view('Utenti e conti','<div class="yeadm-toolbar-row">'+adminTools(users,'utenti')+'<button type="button" class="primary" id="yeNewClient" aria-haspopup="dialog" aria-controls="yeNewClientDrawer">+ Nuovo cliente</button></div><div data-admin-results="utenti">'+adminTable(users,userColumns)+'</div><p class="small yeadm-foot">Utenti registrati: '+users.length+'</p>'+
+   `<div class="yeadm-overlay" data-ye-drawer-close hidden></div><aside class="yeadm-drawer" id="yeNewClientDrawer" role="dialog" aria-modal="true" aria-labelledby="yeNewClientTitle" hidden><h3 id="yeNewClientTitle">Crea account cliente</h3><p class="small">Crea un account cliente NON verificato, senza invito. Il cliente richiede personalmente il codice email OTP dalla pagina Accesso OTP. Il telefono resta non verificato.</p><form id="adminInviteForm"><label for="yeInviteName">Nome e cognome</label><input id="yeInviteName" name="name" maxlength="120" required><label for="yeInviteEmail">Email</label><input id="yeInviteEmail" name="email" type="email" required><label for="yeInvitePhone">Telefono (facoltativo, formato +39...)</label><input id="yeInvitePhone" name="phone" type="tel" placeholder="+393..."><div class="yeadm-actions"><button type="button" class="secondary-btn" data-ye-drawer-close>Annulla</button><button class="primary" type="submit">Crea account non verificato</button></div></form></aside>`);
+  adminBindTools(workspace,users,'utenti',userColumns);const inviteForm=workspace.querySelector('#adminInviteForm');if(inviteForm)inviteForm.onsubmit=adminInviteUser;
+  const drawer=workspace.querySelector('#yeNewClientDrawer'),overlay=workspace.querySelector('.yeadm-overlay'),opener=workspace.querySelector('#yeNewClient');
+  const closeDrawer=()=>{drawer.hidden=true;overlay.hidden=true;document.removeEventListener('keydown',onKey);opener.focus()};
+  const onKey=e=>{if(!drawer.isConnected){document.removeEventListener('keydown',onKey);return}if(e.key==='Escape'){e.preventDefault();closeDrawer();return}if(e.key==='Tab'){const f=[...drawer.querySelectorAll('input,button:not([disabled])')];const first=f[0],last=f[f.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}}};
+  opener.onclick=()=>{drawer.hidden=false;overlay.hidden=false;document.addEventListener('keydown',onKey);drawer.querySelector('input').focus()};
+  workspace.querySelectorAll('[data-ye-drawer-close]').forEach(el=>el.onclick=closeDrawer);
+  workspace.querySelector('[data-admin-results="utenti"]').onclick=e=>{const b=e.target.closest('[data-ye-open-user]');if(b){adminSelectedUser=b.dataset.yeOpenUser;adminSelectSection('users')}};
   return;
  }
  if(section==='deposits'||section==='balances'){
@@ -1152,9 +1251,10 @@ if(section==='users'){
  if(section==='history'){
   view('Storico e controlli','<p class="small">Cronologia delle richieste. Non sostituisce un registro di audit immutabile o le prove di pagamento.</p>'+adminTools(enriched,'storico')+'<div data-admin-results="storico">'+adminTable(enriched,adminOperationColumns)+'</div>');adminBindTools(workspace,enriched,'storico',adminOperationColumns);return;
  }
- }catch(e){adminErr(e);view('Errore caricamento','<p class="small">'+esc(e.message||String(e))+'</p><button type="button" class="secondary-btn" data-admin-retry="'+esc(section)+'">Riprova</button>')}
+ }catch(e){adminErr(e);view('Errore caricamento','<div class="yeadm-alert" role="alert"><strong>Impossibile caricare la sezione '+esc(adminSectionLabel(section))+'.</strong><br><span class="small">'+esc(e.message||String(e))+'</span></div><button type="button" class="secondary-btn" data-admin-retry="'+esc(section)+'">Riprova</button>')}
+ finally{if(activeAdminSection===section){workspace.removeAttribute('aria-busy');if(section!=='overview')yeAdmRefreshCounts(true)}}
 }
-document.addEventListener('click',event=>{const button=event.target.closest('[data-admin-section]');if(button)adminSelectSection(button.dataset.adminSection);const retry=event.target.closest('[data-admin-retry]');if(retry)adminSelectSection(retry.dataset.adminRetry)});
+document.addEventListener('click',event=>{const button=event.target.closest('[data-admin-section]');if(button){if(button.closest('.yeadm-nav')&&button.dataset.adminSection==='users')adminSelectedUser=null;adminSelectSection(button.dataset.adminSection)}const retry=event.target.closest('[data-admin-retry]');if(retry)adminSelectSection(retry.dataset.adminRetry)});
 async function loadAdmin(){if(!session||!isAdmin||location.hash.slice(1).split('?')[0]!=='admin')return;const requested=new URLSearchParams(location.hash.split('?')[1]||'').get('section');const workspace=$('adminWorkspace');if(workspace)await adminSelectSection(adminSections.includes(requested)?requested:activeAdminSection)}
 window.adminSelectSection=adminSelectSection;
 async function loadAdminUser(){const target=$('adminUserDetail');if(!target)return;const id=adminSelectedUser;if(!id){target.textContent='Seleziona un utente per visualizzare i suoi wallet e le sue operazioni.';return}target.textContent='Caricamento…';try{const [walletList,ops]=await Promise.all([adminRpc('admin_list_wallets',{p_user_id:id}),adminRpc('admin_list_operations',{p_user_id:id})]);if(adminSelectedUser!==id||!target.isConnected)return;target.innerHTML=`<h3>Wallet</h3><div class="table-wrap"><table><thead><tr><th>Valuta</th><th>Saldo</th><th>Impegnato</th><th>Disponibile</th></tr></thead><tbody>${walletList.map(w=>`<tr><td>${esc(w.currency)}</td><td>${fmt(w.total_balance,w.currency==='EUR'?2:8)}</td><td>${fmt(w.reserved_balance,w.currency==='EUR'?2:8)}</td><td>${fmt(w.available_balance,w.currency==='EUR'?2:8)}</td></tr>`).join('')||'<tr><td colspan="4">Nessun wallet.</td></tr>'}</tbody></table></div><h3 class="mt">Ultime operazioni (${ops.length})</h3><div class="table-wrap"><table><thead><tr><th>Data</th><th>Tipo</th><th>Importo</th><th>Stato</th><th>Destinazione</th></tr></thead><tbody>${ops.slice(0,30).map(r=>`<tr><td>${esc(adminDate(r.operation_date||r.created_at))}</td><td>${esc(adminOperationLabels[r.operation_type]||r.operation_type)}</td><td>${fmt(r.amount,r.currency==='EUR'?2:8)} ${esc(r.currency)}</td><td>${esc(adminStatusLabels[r.status]||r.status)}</td><td>${esc(r.destination_address||r.destination_iban||'—')}</td></tr>`).join('')||'<tr><td colspan="5">Nessuna operazione.</td></tr>'}</tbody></table></div>`}catch(e){adminErr(e);target.textContent='Errore nel caricamento dei dettagli.'}}
