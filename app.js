@@ -227,10 +227,8 @@ function yeMarketRows(){
 }
 function yeMarketTableRows(){
  const list=yeMktList();
- if(!list.length)return '<tr><td colspan="9">'+(yeMktTab==='fav'&&!yeFavs.size?'Nessun preferito: tocca la stella di una moneta per salvarla qui.':'Nessuna moneta corrisponde ai filtri.')+'</td></tr>';
- return list.map((a,i)=>{const item=q(a);
-  return `<tr class="ye-mkt-row" data-ye-row="${a.id}" title="Mostra il grafico"><td class="pl-rank">${i+1}</td><td>${coin(a)}</td><td>${livePrice(a)}</td><td>${liveChange(a)}</td><td class="ye-col-7g">${liveChange7(a)}</td><td class="ye-col-wide">${item?.market_cap!=null?eur(item.market_cap):'—'}</td><td class="ye-col-wide">${item?.total_volume!=null?eur(item.total_volume):'—'}</td><td class="ye-col-spark">${spark(a,88,28)}</td><td class="ye-mkt-actions">${yeFavBtn(a)} <button type="button" class="table-link" data-ye-convert="${a.symbol}">Converti</button>${a.ohlc?' <button type="button" class="table-link" data-ye-chart="'+a.id+'">Grafico ↗</button>':' <span class="small">Grafico non disp.</span>'}</td></tr>`;
- }).join('');
+ if(!list.length)return '<tr><td colspan="6" class="yc-mut">'+(yeMktTab==='fav'&&!yeFavs.size?'Nessun preferito: tocca la stella di una moneta per salvarla qui.':'Nessuna moneta corrisponde ai filtri.')+'</td></tr>';
+ return list.map(a=>`<tr class="ye-mkt-row yc-cl" data-ye-row="${a.id}" tabindex="0" aria-label="Apri la scheda ${esc(a.name)}"><td>${yeFavBtn(a)}</td><td><div class="yc-co">${coinIcon(a,28)}<div>${a.symbol}<small>${esc(a.name)}</small></div></div></td><td class="num">${livePrice(a)}</td><td class="num">${liveChange(a)}</td><td class="num yc-c7">${liveChange7(a)}</td><td class="yc-spark-cell">${spark(a,110,28)}</td></tr>`).join('');
 }
 function yeMktRerender(){
  const list=$('yeMktPanelList');if(list)list.innerHTML=yeMarketRows();
@@ -290,9 +288,12 @@ function yeBindMarkets(){
   if(conv){openOperation('swap');return}
   const chartBtn=target.closest('[data-ye-chart]');
   if(chartBtn){selected=chartBtn.dataset.yeChart;if($('marketChart')){draw('marketChart',selected);yeMarketTitle();$('marketChart').scrollIntoView({behavior:'smooth',block:'center'})}return}
+  const heatCell=target.closest('[data-ye-heat-cell]');
+  if(heatCell&&$('ycMarkets')){ycOpenCoin(heatCell.dataset.yeHeatCell);return}
   const row=target.closest('[data-ye-row]');
   if(!row)return;
   const a=assets.find(x=>x.id===row.dataset.yeRow);if(!a)return;
+  if($('ycMarkets')){ycOpenCoin(a.id);return}
   if(!a.ohlc){yeRowNoChart(row);return}
   if($('yeTvMain'))yeSetMainChart(a.id);
   else if($('marketChart')){selected=a.id;draw('marketChart',a.id);yeMarketTitle()}
@@ -832,11 +833,244 @@ function dashboard(){
  return `<div class="pl-dashboard"><div class="pl-ticker"><span class="pl-ticker-label">PLATINUM <i>◆</i></span><div class="ye-ticker" id="yeTicker" role="marquee" aria-label="Quotazioni in tempo reale">${yeTickerHtml()}</div><span class="pl-live-indicator"><i></i> LIVE</span></div><div class="pl-intro"><div><span class="pl-eyebrow">YOUNGEXCHANGE / PLATINUM EXPERIENCE</span><h1>Panoramica<span class="pl-head-spark">✦</span></h1><p>Il tuo spazio finanziario, in una nuova dimensione.</p></div><span class="pl-intro-chip">✧ PLATINUM WORKSPACE</span></div><div class="pl-kpi-grid">${cards}</div><div class="pl-main-grid"><div class="ye-left-stack"><section class="pl-panel pl-chart-panel"><div class="pl-chart-heading"><div><span class="pl-eyebrow">ANALISI DEI MERCATI</span><h2 id="yeMainPairTitle">${coinIcon(mainA,24)} ${esc(mainA.name)} / EUR <small>${mainA.symbol}/EUR</small></h2><div class="pl-price-line"><span id="yeChartPriceMain" data-ye-price="${mainA.id}">${price(mainA)}</span><span data-ye-change="${mainA.id}">${change(mainA)}</span></div></div><span class="pl-live-indicator is-off" id="yeChartStatus"><i></i> MERCATO</span></div><div class="ye-tv-workspace"><div class="ye-tv-main" id="yeTvMain"></div><aside class="ye-chart-side ye-tv-side"><div class="ye-side-title">Panoramica <span id="yeSideLive">● LIVE</span></div><div id="yeChartSummaryMain" class="ye-summary-rows">Caricamento dati di mercato…</div><p class="ye-tv-note">Dati di mercato indicativi</p></aside></div></section>${yeToolsPanel()}</div><section class="pl-panel pl-markets-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">PANORAMICA ASSET</span><h2>Mercati <span class="pl-green">↗</span></h2></div><span class="ye-stale" data-ye-stale hidden>Dati non aggiornati</span><a href="#markets">Esplora tutti ↗</a></div><div class="pl-market-tabs" data-ye-mkt-tabs>${yeMktTabsHtml()}</div>${yeMktControls()}<div class="pl-market-list" id="yeMktPanelList">${yeMarketRows()}</div><div class="ye-badge" id="yeBadge" tabindex="0" hidden aria-roledescription="carosello" aria-label="Messaggi informativi YoungExchange"></div><div class="ye-heat" id="yeHeat"><div class="ye-heat-head"><span class="ye-heat-title">Mappa dei mercati · 24h</span><span class="ye-heat-clock"><i id="yeHeatDot" class="is-stale" aria-hidden="true"></i><span id="yeHeatTime">—</span></span></div><div class="ye-heat-grid" id="yeHeatGrid" role="group" aria-label="Mappa delle variazioni 24 ore"></div><div class="ye-heat-detail" id="yeHeatDetail" role="status" aria-live="polite"><span>Passa sopra una moneta</span><strong>&nbsp;</strong></div><div class="ye-heat-bar" id="yeHeatBar"></div><div class="ye-heat-cards" id="yeHeatCards"></div></div></section></div><div class="pl-bottom-grid"><section class="pl-panel pl-activity-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">WORKSPACE</span><h2>Attività recenti</h2></div><a href="#activity">Apri attività ↗</a></div><div class="pl-empty"><span>▤</span><div><strong>Le tue operazioni, in un unico posto</strong><p>Consulta lo storico delle richieste e dei movimenti nella sezione Attività.</p></div></div><a class="pl-inline-link" href="#activity">Visualizza attività →</a></section><section class="pl-panel pl-wallet-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">PORTAFOGLIO</span><h2>I tuoi saldi</h2></div><a href="#wallet">Apri wallet ↗</a></div><div class="pl-wallet-total" data-ye-total>${eur(total())}</div><div class="pl-wallet-list">${['EUR','USDT','BTC','ETH'].map(c=>`<div><span>${c==='EUR'?'€':c==='USDT'?'₮':c==='BTC'?'₿':'Ξ'} &nbsp; ${c}</span><strong>${c==='EUR'?eur(balance(c)):fmt(balance(c),c==='BTC'||c==='ETH'?6:2)+' '+c}</strong></div>`).join('')}</div></section><section class="pl-panel pl-actions-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">OPERAZIONI</span><h2>Azioni rapide</h2></div><span class="pl-green">✦</span></div><div class="actions">${actions()}</div><div class="pl-security-line">♢ &nbsp; Le operazioni richiedono autorizzazioni e verifiche.</div></section></div></div>`;
 }
 function actions(){return [['↓','Deposita','deposit'],['↑','Preleva','withdraw'],['↔','Trasferisci','transfer'],['⇄','Converti','swap']].map(([i,n,a])=>`<button class="action" data-action="${a}"><strong>${i}</strong><span>${n}</span></button>`).join('')}
-function markets(){return heading('Mercati crypto','Quotazioni live quando disponibili. Variazioni 24 ore e 7 giorni; aggiornamenti secondo la disponibilità del mercato.','<button class="secondary-btn" id="refreshMarkets">↻ Aggiorna</button>')+`<div class="grid cols-3">${assets.slice(0,3).map(a=>card(a.name,price(a),change(a))).join('')}</div><section class="card mt"><div class="section-head"><h3>Panoramica dei mercati</h3><span class="ye-stale" data-ye-stale hidden>Dati non aggiornati</span></div><div class="pl-market-tabs" data-ye-mkt-tabs>${yeMktTabsHtml()}</div>${yeMktControls()}<div class="table-wrap"><table class="ye-mkt-table"><thead><tr><th>#</th><th>Asset</th><th>Prezzo EUR</th><th>24 ore</th><th class="ye-col-7g">7 giorni</th><th class="ye-col-wide">Capitalizzazione</th><th class="ye-col-wide">Volume 24h</th><th class="ye-col-spark">Andamento 7g</th><th>Azioni</th></tr></thead><tbody id="yeMktTableBody">${yeMarketTableRows()}</tbody></table></div></section><section class="card mt ye-market-chart"><div class="section-head"><h3 id="yeMarketChartTitle">Grafico di mercato</h3><span class="small">Dati OHLC di mercato · non è un sistema di esecuzione</span></div>${yeChartControls('marketChart')}<div class="ye-chart-workspace"><div class="ye-chart-plot"><canvas id="marketChart" class="chart chart-tall"></canvas></div><aside class="ye-chart-side"><div class="ye-side-title">Panoramica <span>● LIVE</span></div><div id="yeChartSummaryMarket" class="ye-summary-rows">Caricamento dati di mercato…</div><p>Valori OHLC reali; nessun ordine eseguito da questo grafico.</p></aside></div></section>`}
-function walletPage(){return heading('Il tuo portafoglio','Gestisci e consulta i tuoi asset digitali in un ambiente dedicato.','<span class="pill">◈ Wallet interno YoungExchange</span>')+`<div class="grid cols-2"><section class="card"><div class="card-label">Patrimonio totale stimato</div><div class="metric" style="font-size:40px"><span data-ye-total>${eur(total())}</span></div><div class="small">Saldi dal database Supabase · prezzi di mercato esterni</div><div class="actions">${actions()}</div></section><section class="card"><div class="section-head"><h3>Stato del conto</h3></div><div class="asset-row"><span class="muted">Email</span><strong>${esc(session?.user.email||'—')}</strong></div><div class="asset-row"><span class="muted">Portafogli creati</span><strong>${wallets.length}</strong></div><div class="asset-row"><span class="muted">Verifica telefonica</span><strong>${session?.user.phone_confirmed_at?'Verificato':'Non verificato'}</strong></div></section></div><section class="card mt"><div class="section-head"><h3>I tuoi asset</h3><span class="small">Saldi in sola lettura</span></div>${['EUR','BTC','ETH','USDT',...wallets.map(w=>w.currency).filter(c=>!['EUR','BTC','ETH','USDT'].includes(c))].map(c=>{const a=assets.find(x=>x.symbol===c);return `<div class="asset-row">${a?coin(a):`<div class="coin"><div class="coin-icon">€</div><div><div class="coin-name">Euro</div><div class="coin-sub">EUR</div></div></div>`}<div class="align-right"><strong>${fmt(balance(c),c==='EUR'?2:8)} ${c}</strong><div class="small">${c==='EUR'?eur(balance(c)):a&&q(a)?eur(balance(c)*q(a).current_price):'Valore EUR non disponibile'}</div></div></div>`}).join('')}</section>`}
-async function activity(){const {data,error}=await sb.from('operation_requests').select('id,operation_type,currency,amount,status,created_at').eq('user_id',session.user.id).order('created_at',{ascending:false}).limit(40);if(error)toast('Impossibile caricare le richieste: '+error.message);const {data:clientRequests,error:clientRequestsError}=await sb.rpc('ye_my_client_requests');if(clientRequestsError)console.warn('Richieste cliente non disponibili:',clientRequestsError.message);const {data:entries}=await sb.from('ledger_entries').select('id,operation_type,amount,created_at').eq('user_id',session.user.id).order('created_at',{ascending:false}).limit(40);const {data:internalDeposits,error:internalError}=await sb.rpc('ye_my_internal_deposits');if(internalError)console.warn('Depositi interni non disponibili:',internalError.message);$('pageContent').innerHTML=heading('Attività','Storico delle richieste e dei movimenti registrati.')+`<section class="card"><div class="section-head"><h3>Richieste operative</h3><span class="small">${(data||[]).length} risultati</span></div>${(data||[]).concat((clientRequests||[]).map(r=>({...r,operation_type:r.kind}))).length?`<div class="table-wrap"><table><thead><tr><th>Data</th><th>Operazione</th><th>Importo</th><th>Stato</th></tr></thead><tbody>${(data||[]).concat((clientRequests||[]).map(r=>({...r,operation_type:r.kind}))).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)).map(r=>`<tr><td>${new Date(r.created_at).toLocaleString('it-IT')}</td><td>${esc(r.operation_type)}</td><td>${fmt(r.amount)} ${esc(r.currency)}</td><td><span class="tag">${esc(r.status)}</span></td></tr>`).join('')}</tbody></table></div>`:empty}</section><section class="card mt"><div class="section-head"><h3>Depositi interni</h3></div>${internalDeposits?.length?`<div class="table-wrap"><table><thead><tr><th>Data registrazione</th><th>Valuta</th><th>Importo</th><th>Riferimento</th><th>Stato</th></tr></thead><tbody>${internalDeposits.map(r=>`<tr><td>${esc(new Date(r.created_at).toLocaleString('it-IT'))}</td><td>${esc(r.currency)}</td><td>${fmt(r.amount,r.currency==='EUR'?2:8)}</td><td>${esc(r.reference||'—')}</td><td>Registrato sul conto</td></tr>`).join('')}</tbody></table></div>`:empty}</section><section class="card mt"><div class="section-head"><h3>Registro movimenti</h3></div>${entries?.length?`<div class="table-wrap"><table><thead><tr><th>Data</th><th>Tipo</th><th>Importo</th></tr></thead><tbody>${entries.map(r=>`<tr><td>${new Date(r.created_at).toLocaleString('it-IT')}</td><td>${esc(r.operation_type)}</td><td>${fmt(r.amount,8)}</td></tr>`).join('')}</tbody></table></div>`:empty}</section>`}
-function security(){return heading('Sicurezza','Controlla l’accesso e le verifiche del tuo account.')+`<div class="grid cols-2"><section class="card"><div class="section-head"><h3>Profilo e verifiche</h3></div><div class="asset-row"><span class="muted">Email</span><strong>${esc(session?.user.email||'—')}</strong></div><div class="asset-row"><span class="muted">Email confermata</span><span class="tag">${session?.user.email_confirmed_at?'Sì':'Da verificare'}</span></div><div class="asset-row"><span class="muted">Numero telefonico</span><strong>${session?.user.phone?esc(session.user.phone.replace(/.(?=.{3})/g,'•')):'Non collegato'}</strong></div><div class="asset-row"><span class="muted">Telefono confermato</span><span class="tag">${session?.user.phone_confirmed_at?'Sì':'No'}</span></div></section><section class="card"><div class="section-head"><h3>Proteggi il tuo account</h3></div><p class="muted">Associa e conferma il tuo numero di telefono per proteggere il conto.</p><button class="secondary-btn" data-action="phone">Verifica telefono</button><div class="divider"></div><button class="secondary-btn" data-action="password">Reimposta password via email</button></section></div>`}
-function support(){return heading('Assistenza YoungExchange','Il tuo centro assistenza, integrato nella piattaforma.')+`<div class="ye-support-layout"><section class="card ye-support-chat"><div class="ye-support-head"><h3>Chat con l’assistenza</h3><span class="ye-support-badge">Servizio clienti</span></div><div class="ye-support-conversation"><span class="ye-support-day">Benvenuto</span><div class="ye-support-message"><span class="ye-support-avatar">Y</span><div class="ye-support-bubble"><strong>YoungExchange · Centro assistenza</strong><p>Come possiamo aiutarti? Seleziona un argomento oppure apri la chat con il nostro team.</p></div></div><div class="ye-support-topics"><button data-support-topic="Conto e accesso">◈ Conto e accesso</button><button data-support-topic="Depositi e prelievi">↕ Depositi e prelievi</button><button data-support-topic="Mercati e quotazioni">⌁ Mercati e quotazioni</button><button data-support-topic="Sicurezza">♢ Sicurezza</button></div><div class="ye-support-help"><span class="ye-support-help-icon">✧</span><div><strong>Parla con l'assistenza</strong><p>Apri la conversazione protetta nel servizio di chat collegato a YoungExchange. La disponibilità degli operatori dipende dal servizio.</p></div></div></div><div class="ye-support-compose"><span>La chat si apre con il pulsante qui accanto.</span><button id="yeOpenSupport" class="primary">Apri chat ↗</button></div></section><section class="card ye-support-info"><h3>Come possiamo aiutarti?</h3><p class="muted">Trova le risposte ai dubbi più frequenti oppure contatta il supporto.</p><div class="ye-support-tools"><button data-support-topic="Assistenza chat">◌<strong>Chat</strong><small>Scrivi al team</small></button><button data-support-topic="Guide e istruzioni">▤<strong>Guide</strong><small>Informazioni utili</small></button><button data-support-topic="Domande frequenti">?<strong>FAQ</strong><small>Risposte rapide</small></button></div><h3 class="ye-support-subtitle">Argomenti più richiesti</h3><div class="ye-support-faq"><details><summary>Come effettuare un deposito?</summary><p>Apri Portafoglio e seleziona Deposita. Segui le istruzioni visualizzate e verifica lo stato della richiesta nella sezione Attività.</p></details><details><summary>Come verifico una richiesta?</summary><p>Puoi consultare lo stato delle richieste nella sezione Attività. L'approvazione non equivale necessariamente all'esecuzione di un trasferimento esterno.</p></details><details><summary>Come proteggere il mio conto?</summary><p>Non condividere password, codici OTP, token o chiavi private. Verifica sempre il dominio del sito.</p></details><details><summary>Come richiedere un prelievo?</summary><p>Apri Portafoglio e seleziona Preleva. La disponibilità e l'esecuzione effettiva dipendono dai servizi abilitati.</p></details></div><div class="ye-support-contact"><strong>Serve ancora aiuto?</strong><p>Il team di assistenza può rispondere attraverso il servizio collegato.</p><button id="yeOpenSupportSecondary" class="primary">Contatta il supporto ↗</button></div></section></div>`}
+// ===== Area cliente: Mercati, Portafoglio, Attività, Sicurezza e pannello laterale =====
+// Solo dati reali (saldi e richieste dal database, prezzi dal feed condiviso `quotes`):
+// dove un dato manca si mostra "—". Nessuna nuova richiesta di prezzi per pagina.
+const ycSvg=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>';
+const YC_IC={deposit:'M12 4v14M6 12l6 6 6-6',withdraw:'M12 20V6M6 12l6-6 6 6',swap:'M7 7h11l-3-3M17 17H6l3 3',transfer:'M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4',other:'M12 7v5l3 2M12 21a9 9 0 110-18 9 9 0 010 18',lock:'M7 11V8a5 5 0 0110 0v3M5 11h14v10H5z',key:'M8 19a4 4 0 110-8 4 4 0 010 8M11 12l9-9M16 7l3 3',mail:'M3 6h18v12H3zM3.5 7l8.5 6 8.5-6',phone:'M7 3h10v18H7zM11 18h2',clock:'M12 7v5l3 2M12 21a9 9 0 110-18 9 9 0 010 18'};
+const ycDash=v=>{const s=v==null?'':String(v).trim();return s?esc(s):'—'};
+// --- Pannello laterale (Assistenza, scheda moneta, dettaglio attività) ---
+let ycDrawerClose=null,ycDrawerOpener=null,ycDrawerClear=0,ycPage='',ycHash='';
+function ycNavMark(key){document.querySelectorAll('#nav a').forEach(a=>{const on=a.dataset.page===key;a.classList.toggle('active',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
+function ycDrawer(title,body,{foot='',wide=false,onClose=null}={}){
+ let ov=$('ycOverlay'),dr=$('ycDrawer');
+ if(!dr){
+  ov=document.createElement('div');ov.id='ycOverlay';ov.className='yc-ov';
+  dr=document.createElement('aside');dr.id='ycDrawer';dr.className='yc-dr';dr.setAttribute('role','dialog');dr.setAttribute('aria-modal','true');dr.setAttribute('aria-labelledby','ycDrawerTitle');
+  document.body.append(ov,dr);ov.addEventListener('click',()=>ycCloseDrawer());
+  document.addEventListener('keydown',e=>{
+   if(!dr.classList.contains('on')||document.querySelector('.modal-overlay'))return;
+   if(e.key==='Escape'){ycCloseDrawer();return}
+   if(e.key==='Tab'){const f=[...dr.querySelectorAll('a[href],button:not([disabled]),input,select,textarea,summary,[tabindex]:not([tabindex="-1"])')].filter(x=>x.offsetParent!==null);if(!f.length)return;const first=f[0],last=f[f.length-1];if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}else if(!dr.contains(document.activeElement)){e.preventDefault();first.focus()}}
+  });
+ }
+ clearTimeout(ycDrawerClear);
+ if(dr.classList.contains('on')){const f=ycDrawerClose;ycDrawerClose=null;if(f)f()}else ycDrawerOpener=document.activeElement;
+ dr.classList.toggle('wide',wide);
+ dr.innerHTML='<div class="yc-dh"><h2 id="ycDrawerTitle">'+title+'</h2><button type="button" class="yc-x" aria-label="Chiudi" data-yc-close>×</button></div><div class="yc-db" id="ycDrawerBody">'+body+'</div>'+(foot?'<div class="yc-df">'+foot+'</div>':'');
+ dr.querySelector('[data-yc-close]').onclick=()=>ycCloseDrawer();
+ ycDrawerClose=onClose;ov.classList.add('on');dr.classList.add('on');
+ setTimeout(()=>{if(dr.classList.contains('on')&&!dr.contains(document.activeElement))dr.querySelector('[data-yc-close]')?.focus({preventScroll:true})},40);
+ return dr;
+}
+function ycCloseDrawer(){
+ const dr=$('ycDrawer');if(!dr||!dr.classList.contains('on'))return;
+ dr.classList.remove('on');$('ycOverlay')?.classList.remove('on');
+ const f=ycDrawerClose;ycDrawerClose=null;if(f)f();
+ // Svuotato a fine animazione: nessun id duplicato resta nella pagina.
+ ycDrawerClear=setTimeout(()=>{if(!dr.classList.contains('on'))dr.innerHTML=''},320);
+ const o=ycDrawerOpener;ycDrawerOpener=null;if(o&&o.isConnected&&typeof o.focus==='function')o.focus({preventScroll:true});
+}
+// Prezzi live anche nel pannello (fuori da #pageContent): stessi dati condivisi.
+setInterval(()=>{const dr=$('ycDrawer');if(!dr||!dr.classList.contains('on')||document.hidden)return;dr.querySelectorAll('[data-ye-price]').forEach(yeUpdatePriceEl);dr.querySelectorAll('[data-ye-change]').forEach(el=>{const a=assets.find(x=>x.id===el.dataset.yeChange);if(a)el.innerHTML=change(a)});dr.querySelectorAll('[data-ye-change7]').forEach(el=>{const a=assets.find(x=>x.id===el.dataset.yeChange7);if(a)el.innerHTML=change7(a)})},1000);
+// --- Assistenza: Chat, FAQ, Richieste, Contatti. Testi da Impostazioni sito (site_badge_settings). ---
+let ycSupportTab='chat';
+const ycSettings=()=>yeBadgeData.settings||{};
+function ycFaqList(){
+ let list=ycSettings().support_faq;
+ if(typeof list==='string'){try{list=JSON.parse(list)}catch(e){list=null}}
+ if(!Array.isArray(list))return [];
+ return list.map(f=>({q:String(f?.q??f?.domanda??f?.question??'').trim(),a:String(f?.a??f?.risposta??f?.answer??'').trim()})).filter(f=>f.q&&f.a);
+}
+function ycOpenSupport(tab){if(tab)ycSupportTab=tab;ycRenderSupport();ycNavMark('support')}
+function ycRenderSupport(){
+ const t=ycSupportTab,s=ycSettings();let body='';
+ if(t==='chat')body='<p class="yc-mut" style="margin:0 0 14px">Scrivi al team di assistenza nella chat protetta collegata a YoungExchange. Puoi indicare subito l’argomento.</p><div class="yc-chips" style="margin-bottom:16px">'+['Conto e accesso','Depositi e prelievi','Mercati e quotazioni','Sicurezza'].map(x=>'<button type="button" data-yc-topic="'+esc(x)+'">'+esc(x)+'</button>').join('')+'</div><button type="button" class="yc-btn pri" data-yc-topic="">Apri la chat</button>';
+ else if(t==='faq'){const f=ycFaqList();body=f.length?'<input class="yc-in" id="ycFaqSearch" type="search" placeholder="Cerca nelle domande frequenti" aria-label="Cerca nelle domande frequenti" autocomplete="off" style="margin-bottom:12px!important">'+f.map(x=>'<details><summary>'+esc(x.q)+'</summary><p>'+esc(x.a)+'</p></details>').join('')+'<p class="yc-mut" id="ycFaqNone" hidden>Nessuna domanda corrisponde alla ricerca.</p>':'<p class="yc-empty">—</p>'}
+ else if(t==='requests')body='<p class="yc-empty">—</p>';
+ else{const mail=String(s.support_email||'').trim();body='<div class="yc-kv"><span>Email</span><div>'+(/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(mail)?'<a href="mailto:'+esc(mail)+'" style="color:var(--yc-em)">'+esc(mail)+'</a>':'—')+'</div><span>Telefono</span><div>'+ycDash(s.support_phone)+'</div><span>Orari</span><div>'+ycDash(s.support_hours)+'</div><span>Tempi di risposta</span><div>'+ycDash(s.support_response_time)+'</div></div>'}
+ const tabs='<div class="yc-tabs" role="tablist" aria-label="Sezioni assistenza">'+[['chat','Chat'],['faq','FAQ'],['requests','Richieste'],['contacts','Contatti']].map(([k,l])=>'<button type="button" role="tab" aria-selected="'+(t===k)+'" class="'+(t===k?'on':'')+'" data-yc-stab="'+k+'">'+l+'</button>').join('')+'</div>';
+ const dr=ycDrawer('Assistenza',tabs+'<div role="tabpanel">'+body+'</div>',{onClose:()=>ycNavMark(ycPage)});
+ dr.querySelectorAll('[data-yc-stab]').forEach(b=>b.onclick=()=>{ycSupportTab=b.dataset.ycStab;ycRenderSupport();dr.querySelector('[data-yc-stab="'+ycSupportTab+'"]')?.focus()});
+ dr.querySelectorAll('[data-yc-topic]').forEach(b=>b.onclick=()=>{const topic=b.dataset.ycTopic;ycCloseDrawer();yeOpenSupport(topic)});
+ const fq=dr.querySelector('#ycFaqSearch');if(fq)fq.oninput=()=>{const v=fq.value.trim().toLocaleLowerCase();let n=0;dr.querySelectorAll('details').forEach(d=>{const ok=!v||d.textContent.toLocaleLowerCase().includes(v);d.hidden=!ok;if(ok)n++});dr.querySelector('#ycFaqNone').hidden=n>0};
+}
+// --- Mercati ---
+let ycMktView='list';
+const yeHeatMarkup=()=>'<div class="ye-heat" id="yeHeat"><div class="ye-heat-head"><span class="ye-heat-title">Mappa dei mercati · 24h</span><span class="ye-heat-clock"><i id="yeHeatDot" class="is-stale" aria-hidden="true"></i><span id="yeHeatTime">—</span></span></div><div class="ye-heat-grid" id="yeHeatGrid" role="group" aria-label="Mappa delle variazioni 24 ore"></div><div class="ye-heat-detail" id="yeHeatDetail" role="status" aria-live="polite"><span>Passa sopra una moneta o toccala per aprire la scheda</span><strong>&nbsp;</strong></div><div class="ye-heat-bar" id="yeHeatBar"></div><div class="ye-heat-cards" id="yeHeatCards"></div></div>';
+function ycMktBody(){
+ if(ycMktView==='map')return yeHeatMarkup();
+ if(ycMktView==='tools')return yeToolsPanel();
+ return '<div class="yc-row yc-mkt-bar">'+yeMktControls()+'<div class="pl-market-tabs" data-ye-mkt-tabs>'+yeMktTabsHtml()+'</div><span class="ye-stale" data-ye-stale hidden>Dati non aggiornati</span></div><div class="yc-tw"><table class="yc-t"><thead><tr><th aria-label="Preferito"></th><th>Moneta</th><th class="num">Prezzo</th><th class="num">24h</th><th class="num yc-c7">7 giorni</th><th>Andamento 7g</th></tr></thead><tbody id="yeMktTableBody">'+yeMarketTableRows()+'</tbody></table></div><p class="yc-mut" style="margin:12px 0 0">Tocca una moneta per aprire la scheda con il grafico a candele in tempo reale.</p>';
+}
+function markets(){
+ return '<div class="yc-page" id="ycMarkets"><section class="yc-card"><div class="yc-tabs" role="tablist" aria-label="Viste dei mercati">'+[['list','Elenco'],['map','Mappa dei mercati'],['tools','Convertitore']].map(([k,l])=>'<button type="button" role="tab" aria-selected="'+(ycMktView===k)+'" class="'+(ycMktView===k?'on':'')+'" data-yc-mview="'+k+'">'+l+'</button>').join('')+'</div><div id="ycMktBody" role="tabpanel">'+ycMktBody()+'</div></section></div>';
+}
+function ycMktAfter(){if(ycMktView==='map')yeRenderHeat();if(ycMktView==='tools'){yeToolsRecalc();yeTrendLoad()}}
+function ycBindMarkets(){
+ const root=$('ycMarkets');if(!root)return;
+ root.querySelectorAll('[data-yc-mview]').forEach(b=>b.onclick=()=>{
+  if(ycMktView===b.dataset.ycMview)return;ycMktView=b.dataset.ycMview;
+  root.querySelectorAll('[data-yc-mview]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-selected',String(on))});
+  $('ycMktBody').innerHTML=ycMktBody();ycMktAfter();
+ });
+}
+function ycOpenCoin(id){
+ const a=assets.find(x=>x.id===id);if(!a)return;const item=q(a),chart=!!(a.ohlc&&a.kraken&&window.YEChart);
+ const body='<div class="yc-row" style="align-items:baseline;margin-bottom:10px"><span class="yc-coin-price" data-ye-price="'+a.id+'">'+price(a)+'</span><span data-ye-change="'+a.id+'">'+change(a)+'</span><span class="yc-mut">24 ore</span></div>'
+  +(chart?'<div class="yc-coin-chart"><div class="ye-tv-main" id="ycCoinChart"></div></div><div class="yc-card yc-coin-sum"><div class="yc-row" style="margin-bottom:8px"><b>Ultima candela</b><span class="yc-sp"></span><span class="yc-mut" id="yeSideLive">● LIVE</span></div><div id="yeChartSummaryMain" class="ye-summary-rows">Caricamento dati di mercato…</div></div>':'<p class="yc-mut">Grafico a candele non disponibile per questa moneta.</p>')
+  +'<h3 class="yc-h2 yc-sub">Dati di mercato</h3><div class="yc-kv"><span>Variazione 7 giorni</span><div data-ye-change7="'+a.id+'">'+change7(a)+'</div><span>Capitalizzazione</span><div>'+(item?.market_cap!=null?eur(item.market_cap):'—')+'</div><span>Volume 24 ore</span><div>'+(item?.total_volume!=null?eur(item.total_volume):'—')+'</div><span>Il tuo saldo</span><div>'+(wallet(a.symbol)?esc(fmt(balance(a.symbol),8)+' '+a.symbol):'—')+'</div></div><p class="yc-mut" style="margin:14px 0 0">Dati di mercato indicativi: da questo grafico non viene eseguito alcun ordine.</p>';
+ const foot='<div class="yc-row"><button type="button" class="yc-btn sm" data-yc-coin-op="swap">Converti</button>'+(a.depositi?'<button type="button" class="yc-btn sm" data-yc-coin-op="deposit">Deposita</button>':'')+'</div>';
+ const dr=ycDrawer(coinIcon(a,24)+'<span>'+esc(a.name)+' <span class="yc-mut">'+a.symbol+'/EUR</span></span>',body,{foot,wide:true,onClose:()=>{if(window.YEChart&&$('ycCoinChart'))YEChart.destroy()}});
+ dr.querySelectorAll('[data-yc-coin-op]').forEach(b=>b.onclick=()=>{const t=b.dataset.ycCoinOp;ycCloseDrawer();ycOp(t,t==='deposit'?a.symbol:'')});
+ if(chart)YEChart.show('ycCoinChart',a);
+}
+// --- Portafoglio ---
+// Stesso modale attuale; la valuta della riga viene preselezionata se il modale la prevede.
+function ycOp(type,cur){
+ openOperation(type);
+ const sel=[...document.querySelectorAll('.modal-overlay select[name="currency"]')].pop();
+ if(sel&&cur&&sel.value!==cur&&[...sel.options].some(o=>o.value===cur)){sel.value=cur;sel.dispatchEvent(new Event('change'))}
+}
+const YC_OP_CUR=['EUR','BTC','ETH','USDT'];
+function ycWalletRows(){
+ return ['EUR','BTC','ETH','USDT',...wallets.map(w=>w.currency).filter(c=>!YC_OP_CUR.includes(c))].map(c=>{
+  const a=assets.find(x=>x.symbol===c),p=a?q(a)?.current_price:null;
+  return {c,a,qty:balance(c),v:c==='EUR'?balance(c):p!=null?balance(c)*p:null};
+ });
+}
+function ycDonut(rows){
+ const parts=rows.filter(r=>r.v>0),tot=parts.reduce((s,r)=>s+r.v,0);
+ if(!tot)return '<p class="yc-empty">—</p>';
+ const r=46,c=2*Math.PI*r;let off=0;
+ const col=x=>x.a?.color||'#1c8f66';
+ const seg=parts.map(x=>{const f=x.v/tot,s='<circle cx="60" cy="60" r="'+r+'" fill="none" stroke="'+col(x)+'" stroke-width="14" stroke-dasharray="'+(f*c).toFixed(2)+' '+c.toFixed(2)+'" stroke-dashoffset="'+(-off*c).toFixed(2)+'" transform="rotate(-90 60 60)"/>';off+=f;return s}).join('');
+ return '<div class="yc-donut"><svg width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="Composizione del portafoglio">'+seg+'</svg><div class="yc-legend">'+parts.map(x=>'<div><i style="background:'+col(x)+'"></i>'+esc(x.c)+' <span class="yc-mut">'+fmt(x.v/tot*100,1)+'%</span></div>').join('')+'</div></div><p class="yc-mut" style="margin:10px 0 0">Valori in euro ai prezzi di mercato indicativi.</p>';
+}
+function walletPage(){
+ const rows=ycWalletRows();
+ const row=r=>{
+  const icon=r.a?coinIcon(r.a,28):'<span class="yc-cur" aria-hidden="true">€</span>';
+  const name=r.a?esc(r.a.name):r.c==='EUR'?'Euro':esc(r.c);
+  const val=r.c==='EUR'?eur(r.v):'<span data-ye-wallet-value="'+esc(r.c)+'">'+(r.v!=null?eur(r.v):'—')+'</span>';
+  const dep=r.c==='EUR'||r.a?.depositi,wd=YC_OP_CUR.includes(r.c);
+  return '<tr><td><div class="yc-co">'+icon+'<div>'+esc(r.c)+'<small>'+name+'</small></div></div></td><td class="num">'+esc(fmt(r.qty,r.c==='EUR'?2:8))+'</td><td class="num">'+val+'</td><td class="num"><div class="yc-row" style="justify-content:flex-end;flex-wrap:nowrap">'+(dep?'<button type="button" class="yc-btn sm" data-yc-op="deposit" data-cur="'+esc(r.c)+'">Deposita</button>':'')+(wd?'<button type="button" class="yc-btn sm" data-yc-op="withdraw" data-cur="'+esc(r.c)+'">Preleva</button>':'')+'</div></td></tr>';
+ };
+ return '<div class="yc-page" id="ycWallet"><div class="yc-cols"><section class="yc-card"><div class="yc-row" style="align-items:flex-start;margin-bottom:14px"><div><div class="yc-mut">Patrimonio totale stimato</div><div class="yc-total" data-ye-total>'+eur(total())+'</div><div class="yc-mut">'+wallets.length+' portafogli nel conto · prezzi di mercato indicativi</div></div><span class="yc-sp"></span><div class="yc-row"><button type="button" class="yc-btn sm" data-action="transfer">Trasferisci</button><button type="button" class="yc-btn sm" data-action="swap">Converti</button></div></div><h2>I tuoi asset</h2><div class="yc-tw"><table class="yc-t"><thead><tr><th>Asset</th><th class="num">Quantità</th><th class="num">Valore</th><th class="num"><span class="yc-mut" style="font-size:0">Azioni</span></th></tr></thead><tbody>'+rows.map(row).join('')+'</tbody></table></div></section><section class="yc-card"><h2>Composizione</h2>'+ycDonut(rows)+'<h2 class="yc-sub">Coordinate di deposito</h2><div id="ycCoords"><p class="yc-mut">Caricamento delle coordinate assegnate…</p></div></section></div></div>';
+}
+async function ycLoadDepositCoords(){
+ const box=$('ycCoords');if(!box||!sb||!session)return;
+ let iban=null,cw=[],failed=false;
+ try{
+  // RLS: solo le coordinate attive del cliente autenticato, come nel modale Deposita.
+  const [r1,r2]=await Promise.all([sb.from('client_ibans').select('iban,intestatario,banca,causale').eq('active',true).maybeSingle(),sb.from('client_crypto_wallets').select('asset,network,address,memo').eq('active',true)]);
+  if(r1.error)throw r1.error;if(r2.error)throw r2.error;
+  iban=r1.data;cw=(r2.data||[]).filter(w=>w&&w.address);
+ }catch(e){console.warn('Coordinate di deposito non disponibili',e);failed=true}
+ if(!box.isConnected)return;
+ if(failed){box.innerHTML='<p class="yc-mut">Non riusciamo a caricare le coordinate in questo momento.</p><button type="button" class="yc-btn sm" id="ycCoordsRetry">Riprova</button>';$('ycCoordsRetry').onclick=()=>{box.innerHTML='<p class="yc-mut">Caricamento…</p>';ycLoadDepositCoords()};return}
+ const rows=[];
+ if(iban?.iban){rows.push(['IBAN',ibanGruppi(iban.iban),normalizzaIban(iban.iban)]);if(iban.intestatario)rows.push(['Intestatario',iban.intestatario]);if(iban.banca)rows.push(['Banca',iban.banca]);if(iban.causale)rows.push(['Causale',iban.causale,iban.causale])}
+ cw.forEach(w=>{rows.push(['Wallet '+w.asset+' · rete '+w.network,w.address,w.address]);if(w.memo)rows.push(['Memo / tag '+w.asset,w.memo,w.memo])});
+ if(!rows.length){box.innerHTML='<p class="yc-empty">—</p>';return}
+ box.innerHTML='<div class="yc-kv">'+rows.map(([k,v,copy],i)=>'<span>'+esc(k)+'</span><div'+(copy?' class="yc-mono"':'')+'>'+esc(v)+(copy?' <button type="button" class="yc-btn sm" data-yc-copy="'+i+'" style="margin-left:6px">Copia</button>':'')+'</div>').join('')+'</div>'+(cw.length?'<p class="yc-mut" style="margin:10px 0 0">Invia ogni moneta solo sulla rete indicata: un invio su una rete diversa comporta la perdita dei fondi.</p>':'');
+ box.querySelectorAll('[data-yc-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(rows[+b.dataset.ycCopy][2]);b.textContent='Copiato';setTimeout(()=>{b.textContent='Copia'},2000)}catch(e){toast('Copia non riuscita: copia il dato manualmente.')}});
+}
+// --- Attività ---
+let ycActFilter='all',ycActRows=[];
+const YC_ACT_FILTERS=[['all','Tutte'],['deposit','Depositi'],['withdraw','Prelievi'],['swap','Conversioni'],['transfer','Trasferimenti']];
+const ycKind=t=>{t=String(t||'').toLowerCase();return ['deposit','internal_deposit'].includes(t)?'deposit':['withdraw','withdrawal'].includes(t)?'withdraw':['swap','buy','sell'].includes(t)?'swap':t==='transfer'?'transfer':'other'};
+const ycTypeLabel=t=>adminOperationLabels[t]||({withdraw:'Prelievo'})[t]||String(t||'Operazione');
+function ycStatus(s){
+ const k=String(s||'').toLowerCase();
+ if(['completed','posted','executed','done','succeeded','success'].includes(k))return ['Completato','ok'];
+ if(k==='registered')return ['Registrato sul conto','ok'];
+ if(k==='approved')return ['Approvato','ok'];
+ if(['pending','processing','in_review','review','requested','submitted','open','waiting'].includes(k))return ['In attesa','wr'];
+ if(['rejected','refused','denied','declined'].includes(k))return ['Rifiutato','er'];
+ if(['cancelled','canceled'].includes(k))return ['Annullato','mu'];
+ if(k==='failed')return ['Non riuscito','er'];
+ return [s?String(s):'—','mu'];
+}
+const ycReason=r=>{const v=r&&(r.rejection_reason??r.reject_reason??r.review_reason??r.decision_reason??r.reason??r.motivo);return v==null?'':String(v).trim()};
+const ycAmount=r=>{const n=Number(r.amount);if(!Number.isFinite(n))return '—';const k=ycKind(r.type);return (k==='deposit'?'+':k==='withdraw'?'−':'')+fmt(Math.abs(n),r.currency==='EUR'?2:8)+(r.currency?' '+r.currency:'')};
+const ycDate=v=>{const d=new Date(v);return v&&!isNaN(d)?d.toLocaleString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—'};
+async function activity(){
+ const uid=session.user.id;
+ const [ops,reqs,entries,internal]=await Promise.all([
+  sb.from('operation_requests').select('*').eq('user_id',uid).order('created_at',{ascending:false}).limit(40),
+  sb.rpc('ye_my_client_requests'),
+  sb.from('ledger_entries').select('id,operation_type,amount,created_at').eq('user_id',uid).order('created_at',{ascending:false}).limit(40),
+  sb.rpc('ye_my_internal_deposits')]);
+ if(ops.error)toast('Impossibile caricare le richieste: '+ops.error.message);
+ if(reqs.error)console.warn('Richieste cliente non disponibili:',reqs.error.message);
+ if(internal.error)console.warn('Depositi interni non disponibili:',internal.error.message);
+ if(location.hash.slice(1).split('?')[0]!=='activity'||!$('ycActivity'))return;
+ ycActRows=[
+  ...(ops.data||[]).map(r=>({src:'Richiesta operativa',type:r.operation_type,currency:r.currency,amount:r.amount,status:r.status,at:r.created_at,ref:r.id,reason:ycReason(r),dest:r.destination_address||r.destination||''})),
+  ...(reqs.data||[]).map(r=>({src:'Richiesta del cliente',type:r.kind||r.operation_type,currency:r.currency,amount:r.amount,status:r.status,at:r.created_at,ref:r.reference||r.id,reason:ycReason(r),dest:r.destination||'',target:r.target||''})),
+  ...(internal.data||[]).map(r=>({src:'Deposito registrato',type:'internal_deposit',currency:r.currency,amount:r.amount,status:'registered',at:r.created_at,ref:r.reference||'',reason:''}))
+ ].sort((x,y)=>new Date(y.at)-new Date(x.at));
+ ycRenderActivity();
+ const led=$('ycLedger');
+ if(led)led.innerHTML=entries.data?.length?'<ul class="yc-list">'+entries.data.map(r=>'<li><div class="yc-grow"><b>'+esc(ycTypeLabel(r.operation_type))+'</b><div class="yc-mut">'+esc(ycDate(r.created_at))+'</div></div><b>'+esc(fmt(r.amount,8))+'</b></li>').join('')+'</ul>':'<p class="yc-empty">—</p>';
+}
+const ycActFiltered=()=>ycActRows.filter(r=>ycActFilter==='all'||ycKind(r.type)===ycActFilter);
+function ycRenderActivity(){
+ const host=$('ycActList');if(!host)return;
+ const rows=ycActFiltered();
+ document.querySelectorAll('[data-yc-afilter]').forEach(b=>{const on=b.dataset.ycAfilter===ycActFilter;b.classList.toggle('on',on);b.setAttribute('aria-pressed',String(on))});
+ const ex=$('ycActExport');if(ex)ex.disabled=!rows.length;
+ host.innerHTML=rows.length?'<ul class="yc-list">'+rows.map((r,i)=>{const [label,cls]=ycStatus(r.status),k=ycKind(r.type);return '<li class="yc-cl" tabindex="0" role="button" data-yc-act="'+i+'" aria-label="Dettaglio '+esc(ycTypeLabel(r.type))+' '+esc(ycDate(r.at))+'"><div class="yc-ic">'+ycSvg(YC_IC[k]||YC_IC.other)+'</div><div class="yc-grow"><b>'+esc(ycTypeLabel(r.type))+'</b><div class="yc-mut">'+esc(r.src)+' · '+esc(ycDate(r.at))+'</div>'+(r.reason?'<div class="yc-mut">Motivo: '+esc(r.reason)+'</div>':'')+'</div><div style="text-align:right;flex:none"><b>'+esc(ycAmount(r))+'</b><br><span class="yc-b '+cls+'">'+esc(label)+'</span></div></li>'}).join('')+'</ul>':'<p class="yc-empty">'+(ycActRows.length?'Nessuna operazione per questo filtro.':'Nessuna operazione da mostrare. Le attività del conto appariranno qui quando disponibili.')+'</p>';
+ const open=li=>{const r=rows[+li.dataset.ycAct];if(r)ycActDetail(r)};
+ host.querySelectorAll('[data-yc-act]').forEach(li=>{li.onclick=()=>open(li);li.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open(li)}}});
+}
+function ycActDetail(r){
+ const [label,cls]=ycStatus(r.status);
+ const kv=[['Tipo',esc(ycTypeLabel(r.type))],['Importo',esc(ycAmount(r))],['Stato','<span class="yc-b '+cls+'">'+esc(label)+'</span>'],...(r.reason?[['Motivo',esc(r.reason)]]:[]),['Data',esc(ycDate(r.at))],['Origine',esc(r.src)],...(r.dest?[['Destinazione','<span class="yc-mono">'+esc(r.dest)+'</span>']]:[]),...(r.target?[['Asset desiderato',esc(r.target)]]:[]),['Riferimento',r.ref?'<span class="yc-mono">'+esc(r.ref)+'</span>':'—']];
+ ycDrawer(esc(ycTypeLabel(r.type)),'<div class="yc-kv">'+kv.map(([k,v])=>'<span>'+k+'</span><div>'+v+'</div>').join('')+'</div>'+(r.status==='approved'?'<p class="yc-mut" style="margin:14px 0 0">L’approvazione non equivale all’esecuzione di un trasferimento esterno.</p>':''));
+}
+function ycConfirm({title,text,ok='Conferma'}){
+ return new Promise(resolve=>{
+  const overlay=document.createElement('div');overlay.className='modal-overlay';
+  overlay.innerHTML='<div class="modal" role="dialog" aria-modal="true" aria-labelledby="ycConfirmTitle"><button class="modal-close" type="button" aria-label="Chiudi">×</button><h3 id="ycConfirmTitle">'+esc(title)+'</h3><p>'+text+'</p><div class="btn-row mt" style="justify-content:flex-end"><button type="button" class="secondary-btn" data-v="0">Annulla</button><button type="button" class="primary" data-v="1">'+esc(ok)+'</button></div></div>';
+  const opener=document.activeElement;
+  const done=v=>{document.removeEventListener('keydown',key,true);overlay.remove();if(opener&&opener.isConnected)opener.focus({preventScroll:true});resolve(v)};
+  const key=e=>{if(e.key==='Escape'){e.stopPropagation();done(false)}};
+  document.addEventListener('keydown',key,true);
+  overlay.addEventListener('click',e=>{if(e.target===overlay)done(false)});
+  overlay.querySelector('.modal-close').onclick=()=>done(false);
+  overlay.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>done(b.dataset.v==='1'));
+  document.body.append(overlay);overlay.querySelector('[data-v="1"]').focus();
+ });
+}
+async function ycExportActivity(){
+ const rows=ycActFiltered();if(!rows.length)return;
+ const f=YC_ACT_FILTERS.find(x=>x[0]===ycActFilter)[1];
+ if(!await ycConfirm({title:'Esporta le attività',ok:'Scarica CSV',text:'Verrà scaricato un file CSV con '+rows.length+' operazion'+(rows.length===1?'e':'i')+' (filtro: '+esc(f)+'). Il file contiene dati del tuo conto: conservalo in un luogo sicuro.'}))return;
+ const cell=v=>{let s=String(v??'');if(/^[=+\-@\t\r]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
+ const lines=[['Data','Tipo','Importo','Valuta','Stato','Motivo','Origine','Riferimento'].map(cell).join(';'),...rows.map(r=>[ycDate(r.at),ycTypeLabel(r.type),r.amount,r.currency||'',ycStatus(r.status)[0],r.reason,r.src,r.ref].map(cell).join(';'))];
+ const url=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}));
+ const a=document.createElement('a');a.href=url;a.download='youngexchange-attivita-'+new Date().toISOString().slice(0,10)+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+ toast('File CSV scaricato.');
+}
+function activityPage(){
+ return '<div class="yc-page" id="ycActivity"><section class="yc-card"><div class="yc-row" style="margin-bottom:12px"><div class="yc-chips" role="group" aria-label="Filtra le attività">'+YC_ACT_FILTERS.map(([k,l])=>'<button type="button" data-yc-afilter="'+k+'" aria-pressed="'+(ycActFilter===k)+'" class="'+(ycActFilter===k?'on':'')+'">'+l+'</button>').join('')+'</div><span class="yc-sp"></span><button type="button" class="yc-btn sm" id="ycActExport" disabled>Esporta</button></div><div id="ycActList"><p class="yc-mut">Caricamento delle operazioni…</p></div></section><section class="yc-card"><h2>Registro movimenti</h2><div id="ycLedger"><p class="yc-mut">Caricamento…</p></div></section></div>';
+}
+function ycBindActivity(){
+ if(!$('ycActivity'))return;
+ document.querySelectorAll('[data-yc-afilter]').forEach(b=>b.onclick=()=>{ycActFilter=b.dataset.ycAfilter;ycRenderActivity()});
+ $('ycActExport').onclick=()=>ycExportActivity();
+}
+// --- Sicurezza ---
+function security(){
+ const u=session?.user||{},last=u.last_sign_in_at?new Date(u.last_sign_in_at):null;
+ const ver=(ok,name,sub,okText,noText,btn)=>'<li><span class="yc-dot '+(ok?'y':'n')+'" aria-hidden="true">'+(ok?'✓':'')+'</span><div class="yc-grow"><b>'+name+'</b>'+(sub?'<div class="yc-mut">'+sub+'</div>':'')+'</div>'+(ok?'<span class="yc-b ok">'+okText+'</span>':'<span class="yc-b wr">'+noText+'</span>'+(btn||''))+'</li>';
+ return '<div class="yc-page" id="ycSecurity"><div class="yc-cols"><section class="yc-card"><h2>Accesso</h2><ul class="yc-list"><li><div class="yc-ic">'+ycSvg(YC_IC.lock)+'</div><div class="yc-grow"><b>Password</b><div class="yc-mut">Ti invieremo via email un link per impostare una nuova password.</div></div><button type="button" class="yc-btn sm" data-action="password">Cambia password</button></li><li><div class="yc-ic">'+ycSvg(YC_IC.key)+'</div><div class="yc-grow"><b>Passkey</b><div class="yc-mut">Accesso con impronta o volto non ancora disponibile per il tuo conto.</div></div></li></ul><h2 class="yc-sub">Verifica del conto</h2><ul class="yc-list">'
+  +ver(!!u.email_confirmed_at,'Email',esc(u.email||'—'),'Verificata','Da verificare')
+  +ver(!!u.phone_confirmed_at,'Telefono',u.phone?esc(u.phone.replace(/.(?=.{3})/g,'•')):'Non collegato','Verificato','Non verificato',' <button type="button" class="yc-btn sm" data-action="phone">Verifica</button>')
+  +'</ul></section>'+(last&&!isNaN(last)?'<section class="yc-card"><h2>Accessi recenti</h2><ul class="yc-list"><li><div class="yc-ic">'+ycSvg(YC_IC.clock)+'</div><div class="yc-grow"><b>Ultimo accesso</b><div class="yc-mut">'+esc(u.email||'')+'</div></div><span class="yc-mut">'+esc(last.toLocaleString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}))+'</span></li></ul></section>':'')+'</div></div>';
+}
 function yeOpenSupport(topic=''){const id=cfg.crispWebsiteId;if(!id){toast('Chat non configurata: verifica il Website ID del servizio di assistenza.');return;}if(!window.$crisp){window.$crisp=[];window.CRISP_WEBSITE_ID=id;const script=document.createElement('script');script.src='https://client.crisp.chat/l.js';script.async=true;script.onerror=()=>toast('Servizio chat non raggiungibile. Riprova più tardi.');document.head.appendChild(script);}if(topic)window.$crisp.push(['set','session:data',[["argomento",topic]]]);window.$crisp.push(['do','chat:open']);}
 
 // Amministrazione: menu laterale fisso + area di lavoro. Le autorizzazioni restano nelle RPC del database.
@@ -1594,9 +1828,9 @@ async function adminInviteUser(event){
  }catch(err){adminErr(err)}finally{button.disabled=false}
 }
 async function adminCreate(e){e.preventDefault();if(!isAdmin)return;const form=e.currentTarget,button=form.querySelector('button[type=submit]');const val=id=>form.querySelector('#'+id).value.trim();const amount=Number(val('adminAmount'));const currency=val('adminCurrency'),type=val('adminDestinationType');if(!Number.isFinite(amount)||amount<=0){toast('Importo non valido');return}if(type==='bank'&&currency!=='EUR'){toast('Per IBAN seleziona EUR');return}if(type==='crypto'&&currency==='EUR'){toast('Per indirizzi crypto seleziona BTC, ETH o USDT');return}if(!confirm('Creare una richiesta in attesa e prenotare il saldo dell’utente? Non sarà inviato alcun pagamento esterno.'))return;button.disabled=true;try{await adminRpc('admin_create_withdrawal',{p_user_id:val('adminCreateUser'),p_currency:currency,p_amount:amount,p_destination_type:type,p_destination_address:val('adminDestinationAddress'),p_destination_network:val('adminDestinationNetwork')||null,p_destination_name:val('adminDestinationName')||null,p_operation_date:new Date(val('adminOperationDate')).toISOString(),p_idempotency_key:crypto.randomUUID(),p_admin_notes:val('adminNotes')||null});toast('Richiesta creata e saldo prenotato. Nessun invio esterno effettuato.');await loadPrivate();await loadAdmin()}catch(err){adminErr(err)}finally{button.disabled=false}}
-const pages={dashboard:['Panoramica',dashboard],markets:['Mercati',markets],wallet:['Portafoglio',walletPage],activity:['Attività',()=>heading('Attività','Caricamento delle operazioni…')],security:['Sicurezza',security],support:['Assistenza',support],admin:['Amministrazione',adminPage]};
-function route(){if(!session)return;const page=location.hash.slice(1).split('?')[0];if(page==='admin'&&adminChecked&&!isAdmin)window.history.replaceState(null,'',location.pathname+location.search+'#dashboard');const key=pages[page]&&(page!=='admin'||isAdmin)?page:'dashboard';$('pageTitle').textContent=pages[key][0];$('breadcrumb').textContent=pages[key][0].toUpperCase();document.querySelectorAll('#nav a').forEach(a=>a.classList.toggle('active',a.dataset.page===key));if(window.YEChart)YEChart.destroy();$('pageContent').innerHTML=pages[key][1]();bindPage();if(key==='activity')activity();if(key==='admin')loadAdmin();if(key==='dashboard'){if(window.YEChart)YEChart.show('yeTvMain',assets.find(a=>a.id===mainAsset)||assets.find(a=>a.ohlc&&a.kraken));yeTrendLoad();yeTickerInit()}if(key==='markets'){draw('marketChart',selected);yeMarketTitle();}}window.addEventListener('hashchange',route);
-function bindPage(){yeBindMarkets();yeBindBadge();yeRenderHeat();document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.action)));document.querySelectorAll('[data-trade]').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.trade;if(location.hash!=='#markets')location.hash='markets';else route()}));$('refreshMarkets')?.addEventListener('click',()=>fetchQuotes(true));$('yeOpenSupport')?.addEventListener('click',()=>yeOpenSupport());$('yeOpenSupportSecondary')?.addEventListener('click',()=>yeOpenSupport());document.querySelectorAll('[data-support-topic]').forEach(b=>b.addEventListener('click',()=>yeOpenSupport(b.dataset.supportTopic)));$('tradeAsset')?.addEventListener('change',e=>{selected=e.target.value;route()})}
+const pages={dashboard:['Panoramica',dashboard],markets:['Mercati',markets],wallet:['Portafoglio',walletPage],activity:['Attività',activityPage],security:['Sicurezza',security],admin:['Amministrazione',adminPage]};
+function route(){if(!session)return;let page=location.hash.slice(1).split('?')[0];if(page==='admin'&&adminChecked&&!isAdmin)window.history.replaceState(null,'',location.pathname+location.search+'#dashboard');let openSupport=false;if(page==='support'){/* Assistenza: pannello laterale sopra la pagina corrente, che non viene ridisegnata. */const keep=ycPage&&$('pageContent').childElementCount;window.history.replaceState(null,'',location.pathname+location.search+(keep&&ycHash?ycHash:'#dashboard'));if(keep){ycOpenSupport();return}page='dashboard';openSupport=true}ycCloseDrawer();const key=pages[page]&&(page!=='admin'||isAdmin)?page:'dashboard';ycPage=key;ycHash=location.hash||'#'+key;$('pageTitle').textContent=pages[key][0];$('breadcrumb').textContent=pages[key][0].toUpperCase();ycNavMark(key);if(window.YEChart)YEChart.destroy();$('pageContent').innerHTML=pages[key][1]();bindPage();if(key==='activity')activity();if(key==='admin')loadAdmin();if(key==='dashboard'){if(window.YEChart)YEChart.show('yeTvMain',assets.find(a=>a.id===mainAsset)||assets.find(a=>a.ohlc&&a.kraken));yeTrendLoad();yeTickerInit()}if(key==='markets')ycMktAfter();if(key==='wallet')ycLoadDepositCoords();if(openSupport)ycOpenSupport()}window.addEventListener('hashchange',route);
+function bindPage(){yeBindMarkets();yeBindBadge();yeRenderHeat();document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.action)));document.querySelectorAll('[data-trade]').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.trade;if(location.hash!=='#markets')location.hash='markets';else route()}));$('refreshMarkets')?.addEventListener('click',()=>fetchQuotes(true));$('yeOpenSupport')?.addEventListener('click',()=>yeOpenSupport());$('yeOpenSupportSecondary')?.addEventListener('click',()=>yeOpenSupport());document.querySelectorAll('[data-support-topic]').forEach(b=>b.addEventListener('click',()=>yeOpenSupport(b.dataset.supportTopic)));$('tradeAsset')?.addEventListener('change',e=>{selected=e.target.value;route()});ycBindMarkets();ycBindActivity();document.querySelectorAll('#ycWallet [data-yc-op]').forEach(b=>b.addEventListener('click',()=>ycOp(b.dataset.ycOp,b.dataset.cur)))}
 function action(type){
  if(type==='password'){passwordReset();return}
  if(type==='phone'){phoneVerification();return}
