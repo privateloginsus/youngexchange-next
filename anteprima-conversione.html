@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anteprima Conversione</title>
+<style>
+:root{color-scheme:dark;--em:#19e68c;--ink:#eafff4;--mut:rgba(210,238,225,.64);--line:rgba(70,255,170,.22);--red:#ff6b6f;--amb:#f3c25b}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}
+body{background:radial-gradient(1000px 520px at 70% -10%,#06301f,transparent 60%),#020b08;color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:20px}
+button,input,select{font:inherit;color:inherit}
+.m{width:min(460px,100%);background:linear-gradient(160deg,#07241a,#04130d);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 40px rgba(25,230,140,.08);position:relative;overflow:hidden}
+.m:before{content:"";position:absolute;inset:0;background:radial-gradient(300px 140px at 90% 0,rgba(25,230,140,.14),transparent);pointer-events:none}
+.hd{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+.cr{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--em)}.hd h2{margin:2px 0 0;font-size:22px;letter-spacing:-.02em}
+.x{background:none;border:0;color:var(--mut);font-size:24px;cursor:pointer;line-height:1}
+.box{border:1px solid var(--line);border-radius:16px;padding:12px 14px;background:rgba(0,10,7,.5);transition:.15s}
+.box:focus-within{border-color:var(--em);box-shadow:0 0 0 3px rgba(25,230,140,.14)}
+.box.er{border-color:rgba(255,107,111,.6)}
+.tp{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-bottom:6px}
+.tp button{background:none;border:0;color:var(--em);cursor:pointer;padding:0;font-size:12px}
+.rw{display:flex;gap:10px;align-items:center}
+.rw input{flex:1;min-width:0;background:none;border:0;outline:none;font-size:26px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.rw input::placeholder{color:rgba(210,238,225,.3)}
+.as{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:rgba(25,230,140,.08);border-radius:999px;padding:6px 10px 6px 6px;cursor:pointer;position:relative}
+.as select{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.as i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 9px Inter;font-style:normal;color:#fff}
+.as b{font-weight:600}
+.pc{display:flex;gap:6px;margin-top:10px}.pc button{flex:1;border:1px solid var(--line);background:none;border-radius:9px;padding:5px 0;color:var(--mut);cursor:pointer;font-size:12px}.pc button:hover{color:#fff;border-color:rgba(70,255,170,.5);background:rgba(25,230,140,.08)}
+.sw{display:grid;place-items:center;margin:-10px 0;position:relative;z-index:2}
+.sw button{width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:#06281c;cursor:pointer;color:var(--em);font-size:17px;transition:.25s}.sw button:hover{background:#0a3a28;transform:rotate(180deg)}
+.er-t{color:var(--red);font-size:12px;min-height:16px;margin:6px 2px 0}
+.info{display:grid;gap:7px;margin:12px 2px;font-size:12.5px;color:var(--mut)}.info div{display:flex;justify-content:space-between;gap:10px}.info b{color:var(--ink);font-weight:500}
+.cd{display:flex;align-items:center;gap:8px}.ring{width:18px;height:18px;transform:rotate(-90deg)}.ring circle{fill:none;stroke-width:3}
+.btn{width:100%;border:0;border-radius:14px;padding:14px;font-weight:700;font-size:15px;cursor:pointer;background:linear-gradient(180deg,#46f0aa,#14c97c 55%,#0c9a5c);color:#021a10;box-shadow:0 0 22px rgba(25,230,140,.3);transition:.15s}
+.btn:hover{filter:brightness(1.06)}.btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none;filter:none}
+.sec{background:none;border:1px solid var(--line);color:var(--ink);box-shadow:none;margin-top:10px;font-weight:500}
+.sp{width:16px;height:16px;border:2px solid rgba(2,26,16,.3);border-top-color:#021a10;border-radius:50%;display:inline-block;vertical-align:-3px;margin-right:8px;animation:r .7s linear infinite}@keyframes r{to{transform:rotate(360deg)}}
+.ok{text-align:center;padding:8px 0}
+.ck{width:64px;height:64px;border-radius:50%;margin:6px auto 12px;display:grid;place-items:center;border:2px solid var(--em);background:rgba(25,230,140,.12);box-shadow:0 0 30px rgba(25,230,140,.35);animation:pop .5s cubic-bezier(.2,1.4,.4,1)}@keyframes pop{from{transform:scale(.4);opacity:0}}
+.ok h3{margin:0 0 4px;font-size:20px}.ok p{margin:0;color:var(--mut)}
+.rc{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:16px 0;text-align:left;background:rgba(0,10,7,.45)}
+.rc .info{margin:0}
+.pill{font-size:11.5px;color:var(--mut);margin-top:10px;text-align:center}
+.prev{position:fixed;right:12px;bottom:12px;font-size:11px;color:var(--mut);background:rgba(0,0,0,.5);border:1px solid var(--line);border-radius:8px;padding:5px 9px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="m" id="m" role="dialog" aria-modal="true" aria-labelledby="t"></div>
+<div class="prev">Anteprima con dati e prezzi di esempio</div>
+<script>
+/* DATI DI ESEMPIO (solo anteprima). Sul sito: saldi reali e prezzo dal server. */
+var A={EUR:["Euro",1,"#1c8f66"],BTC:["Bitcoin",49879.9,"#F7931A"],ETH:["Ethereum",1475.74,"#627EEA"],USDT:["Tether",.9235,"#26A17B"],BNB:["BNB",482.97,"#F3BA2F"],SOL:["Solana",62.33,"#9945FF"],XRP:["XRP",.82,"#3b4048"],DOGE:["Dogecoin",.0520,"#C2A633"]};
+var BAL={EUR:1250.40,BTC:.0185,ETH:.42,USDT:300};
+var FEE=0,MINEUR=1,TTL=15;
+var st={f:"BTC",t:"EUR",a:"",left:TTL,phase:"form",rcp:null},tmr;
+var $=function(i){return document.getElementById(i)};
+var nf=function(v,d){return v.toLocaleString("it-IT",{minimumFractionDigits:d===2?2:0,maximumFractionDigits:d})};
+var dec=function(s){return s==="EUR"?2:(A[s][1]>100?8:A[s][1]>1?6:4)};
+var rate=function(f,t){return A[f][1]/A[t][1]};
+var amt=function(){return parseFloat(String(st.a).replace(",","."))||0};
+function opts(sel,only){return Object.keys(A).filter(function(k){return !only||BAL[k]>0}).map(function(k){return'<option'+(k===sel?" selected":"")+'>'+k+'</option>'}).join("")}
+function chip(s){return'<i style="background:'+A[s][2]+'">'+s.slice(0,3)+'</i>'}
+function err(){var a=amt();if(!a)return"";if(a>(BAL[st.f]||0)+1e-12)return"Saldo insufficiente: disponibile "+nf(BAL[st.f]||0,dec(st.f))+" "+st.f+".";if(a*A[st.f][1]<MINEUR)return"Importo minimo: "+MINEUR+" € di controvalore.";return""}
+function ring(){var r=7,c=2*Math.PI*r,p=st.left/TTL;return'<svg class="ring" viewBox="0 0 18 18"><circle cx="9" cy="9" r="7" stroke="rgba(70,255,170,.2)"/><circle cx="9" cy="9" r="7" stroke="#19e68c" stroke-dasharray="'+c+'" stroke-dashoffset="'+(c*(1-p))+'"/></svg>'}
+function render(){var m=$("m");
+ if(st.phase==="ok"){var r=st.rcp;m.innerHTML='<div class="ok"><div class="ck"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#19e68c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></div><h3 id="t">Conversione completata</h3><p>'+nf(r.a,dec(r.f))+' '+r.f+' → <b style="color:#fff">'+nf(r.b,dec(r.t))+' '+r.t+'</b></p><div class="rc"><div class="info"><div>Prezzo applicato<b>1 '+r.f+' = '+nf(r.rate,dec(r.t))+' '+r.t+'</b></div><div>Commissione<b>'+(FEE?nf(r.fee,dec(r.t))+" "+r.t:"Nessuna")+'</b></div><div>Nuovo saldo '+r.f+'<b>'+nf(BAL[r.f]||0,dec(r.f))+'</b></div><div>Nuovo saldo '+r.t+'<b>'+nf(BAL[r.t]||0,dec(r.t))+'</b></div><div>Riferimento<b>CV-'+r.id+'</b></div></div></div><button class="btn" id="go">Vai ad Attività</button><button class="btn sec" id="nw">Nuova conversione</button></div>';
+  $("nw").onclick=function(){st={f:"BTC",t:"EUR",a:"",left:TTL,phase:"form"};render()};$("go").onclick=function(){alert("Anteprima: qui si apre la pagina Attività")};return}
+ var a=amt(),out=a*rate(st.f,st.t)*(1-FEE),e=err(),busy=st.phase==="busy";
+ m.innerHTML='<div class="hd"><div><div class="cr">YoungExchange / Operazioni</div><h2 id="t">Converti</h2></div><button class="x" aria-label="Chiudi" onclick="alert(\'Anteprima: chiude il modulo\')">×</button></div>'+
+ '<div class="box'+(e?" er":"")+'"><div class="tp"><span>Da</span><span>Disponibile: <button id="mx" type="button">'+nf(BAL[st.f]||0,dec(st.f))+' '+st.f+'</button></span></div><div class="rw"><input id="am" inputmode="decimal" placeholder="0" value="'+st.a+'" autocomplete="off" '+(busy?"disabled":"")+'><label class="as">'+chip(st.f)+'<b>'+st.f+'</b> ▾<select id="sf" aria-label="Valuta da convertire">'+opts(st.f,true)+'</select></label></div><div class="pc">'+[25,50,75,100].map(function(p){return'<button type="button" data-p="'+p+'">'+(p===100?"Max":p+"%")+'</button>'}).join("")+'</div></div>'+
+ '<div class="sw"><button id="sp" type="button" aria-label="Inverti">⇅</button></div>'+
+ '<div class="box"><div class="tp"><span>A (stimato)</span><span>Saldo: '+nf(BAL[st.t]||0,dec(st.t))+' '+st.t+'</span></div><div class="rw"><input readonly value="'+(a&&!e?nf(out,dec(st.t)):"")+'" placeholder="0" aria-label="Importo stimato"><label class="as">'+chip(st.t)+'<b>'+st.t+'</b> ▾<select id="st" aria-label="Asset desiderato">'+opts(st.t,false)+'</select></label></div></div>'+
+ '<div class="er-t" role="alert">'+e+'</div>'+
+ '<div class="info"><div>Prezzo<b>1 '+st.f+' = '+nf(rate(st.f,st.t),dec(st.t))+' '+st.t+'</b></div><div>Commissione<b>'+(FEE?(FEE*100)+"%":"Nessuna")+'</b></div><div>Prezzo valido per<span class="cd">'+ring()+'<b>'+st.left+' s</b></span></div></div>'+
+ '<button class="btn" id="cf" '+((!a||e||busy)?"disabled":"")+'>'+(busy?'<span class="sp"></span>Conversione in corso…':'Converti ora')+'</button><div class="pill">Il saldo si aggiorna subito. Il prezzo è quello di mercato al momento della conferma.</div>';
+ var am=$("am");am.oninput=function(){st.a=this.value.replace(/[^0-9.,]/g,"");var p=this.selectionStart;render();var n=$("am");n.focus();n.setSelectionRange(p,p)};
+ $("sf").onchange=function(){st.f=this.value;if(st.t===st.f)st.t=st.f==="EUR"?"BTC":"EUR";st.a="";st.left=TTL;render()};
+ $("st").onchange=function(){st.t=this.value;if(st.t===st.f)st.f=st.t==="EUR"?"BTC":"EUR";st.left=TTL;render()};
+ $("sp").onclick=function(){var x=st.f;if(!(BAL[st.t]>0)){return}st.f=st.t;st.t=x;st.a="";st.left=TTL;render()};
+ $("mx").onclick=function(){st.a=String(BAL[st.f]||0).replace(".",",");render()};
+ [].forEach.call(m.querySelectorAll("[data-p]"),function(b){b.onclick=function(){var v=(BAL[st.f]||0)*(+b.dataset.p)/100;st.a=String(+v.toFixed(dec(st.f))).replace(".",",");render()}});
+ $("cf").onclick=function(){st.phase="busy";render();setTimeout(function(){var f=st.f,t=st.t,a=amt(),r=rate(f,t),b=a*r*(1-FEE);BAL[f]-=a;BAL[t]=(BAL[t]||0)+b;st.rcp={f:f,t:t,a:a,b:b,rate:r,fee:a*r*FEE,id:String(100000+Math.floor(Math.random()*899999))};st.phase="ok";render()},1000)}}
+function tick(){if(st.phase!=="form")return;st.left--;if(st.left<=0){A[st.f][1]*=1+(Math.random()-.5)*.0008;st.left=TTL}var a=document.activeElement&&document.activeElement.id==="am";var v=a?$("am").selectionStart:0;render();if(a){var n=$("am");n.focus();n.setSelectionRange(v,v)}}
+render();tmr=setInterval(tick,1000);
+</script>
+</body>
+</html>
