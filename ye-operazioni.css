@@ -1,0 +1,99 @@
+/* Converti / Preleva / Deposita: stile delle anteprime (anteprima-conversione/prelievo/deposito.html), con ambito .yeop */
+.yeop-ov{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:18px;background:rgba(0,6,4,.72);backdrop-filter:blur(3px);overflow:auto}
+.yeop{--em:#19e68c;--ink:#eafff4;--mut:rgba(210,238,225,.64);--line:rgba(70,255,170,.22);--red:#ff6b6f;--amb:#f3c25b;color-scheme:dark;color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;width:min(460px,100%);background:linear-gradient(160deg,#07241a,#04130d);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 40px rgba(25,230,140,.08);position:relative;overflow:hidden;text-align:left}
+.yeop *{box-sizing:border-box}
+.yeop:before{content:"";position:absolute;inset:0;background:radial-gradient(300px 140px at 90% 0,rgba(25,230,140,.14),transparent);pointer-events:none}
+.yeop button,.yeop input,.yeop select{font:inherit;color:inherit}
+.yeop h2,.yeop h3{color:var(--ink)}
+.yeop .hd{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+.yeop .cr{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--em)}
+.yeop .hd h2,.yeop>h2{margin:2px 0 0;font-size:22px;letter-spacing:-.02em}
+.yeop .x{background:none;border:0;color:var(--mut);font-size:24px;cursor:pointer;line-height:1;padding:0;position:relative;z-index:1}
+.yeop .box{border:1px solid var(--line);border-radius:16px;padding:12px 14px;background:rgba(0,10,7,.5);transition:.15s;position:relative}
+.yeop .box:focus-within{border-color:var(--em);box-shadow:0 0 0 3px rgba(25,230,140,.14)}
+.yeop .box.er{border-color:rgba(255,107,111,.6)}
+.yeop .tp{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-bottom:6px}
+.yeop .tp button{background:none;border:0;color:var(--em);cursor:pointer;padding:0;font-size:12px}
+.yeop .rw{display:flex;gap:10px;align-items:center}
+.yeop .rw input{flex:1;min-width:0;background:none;border:0;outline:none;font-size:26px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;padding:0;box-shadow:none}
+.yeop .rw input::placeholder{color:rgba(210,238,225,.3)}
+.yeop .as{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:rgba(25,230,140,.08);border-radius:999px;padding:6px 10px 6px 6px;cursor:pointer;position:relative;margin:0;white-space:nowrap}
+.yeop .as select{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;margin:0}
+.yeop .as i,.yeop .ab i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 9px Inter,system-ui,sans-serif;font-style:normal;color:#fff;flex:none}
+.yeop .as b{font-weight:600}
+.yeop .pc{display:flex;gap:6px;margin-top:10px}
+.yeop .pc button{flex:1;border:1px solid var(--line);background:none;border-radius:9px;padding:5px 0;color:var(--mut);cursor:pointer;font-size:12px}
+.yeop .pc button:hover{color:#fff;border-color:rgba(70,255,170,.5);background:rgba(25,230,140,.08)}
+.yeop .sw{display:grid;place-items:center;margin:-10px 0;position:relative;z-index:2}
+.yeop .sw button{width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:#06281c;cursor:pointer;color:var(--em);font-size:17px;transition:.25s}
+.yeop .sw button:hover{background:#0a3a28;transform:rotate(180deg)}
+.yeop .er-t{color:var(--red);font-size:12px;min-height:16px;margin:6px 2px 0}
+.yeop .info{display:grid;gap:7px;margin:12px 2px;font-size:12.5px;color:var(--mut)}
+.yeop .info div{display:flex;justify-content:space-between;gap:10px}
+.yeop .info b{color:var(--ink);font-weight:500;text-align:right}
+.yeop .cd{display:flex;align-items:center;gap:8px}
+.yeop .ring{width:18px;height:18px;transform:rotate(-90deg)}
+.yeop .ring circle{fill:none;stroke-width:3}
+.yeop .btn{width:100%;border:0;border-radius:14px;padding:14px;font-weight:700;font-size:15px;cursor:pointer;background:linear-gradient(180deg,#46f0aa,#14c97c 55%,#0c9a5c);color:#021a10;box-shadow:0 0 22px rgba(25,230,140,.3);transition:.15s;display:block}
+.yeop .btn:hover{filter:brightness(1.06)}
+.yeop .btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none;filter:none}
+.yeop .btn.sec{background:none;border:1px solid var(--line);color:var(--ink);box-shadow:none;margin-top:10px;font-weight:500}
+.yeop .sp{width:16px;height:16px;border:2px solid rgba(2,26,16,.3);border-top-color:#021a10;border-radius:50%;display:inline-block;vertical-align:-3px;margin-right:8px;animation:yeop-r .7s linear infinite}
+@keyframes yeop-r{to{transform:rotate(360deg)}}
+.yeop .ok{text-align:center;padding:8px 0}
+.yeop .ck{width:64px;height:64px;border-radius:50%;margin:6px auto 12px;display:grid;place-items:center;border:2px solid var(--em);background:rgba(25,230,140,.12);box-shadow:0 0 30px rgba(25,230,140,.35);animation:yeop-pop .5s cubic-bezier(.2,1.4,.4,1)}
+@keyframes yeop-pop{from{transform:scale(.4);opacity:0}}
+.yeop .ok h3{margin:0 0 4px;font-size:20px}
+.yeop .ok p{margin:0;color:var(--mut)}
+.yeop .rc{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:16px 0;text-align:left;background:rgba(0,10,7,.45)}
+.yeop .rc .info{margin:0}
+.yeop .pill{font-size:11.5px;color:var(--mut);margin-top:10px;text-align:center}
+/* Prelievo */
+.yeop .fld{margin-top:12px}
+.yeop .fld label{display:block;font-size:12px;color:var(--mut);margin:0 2px 6px}
+.yeop .in{width:100%;background:rgba(0,10,7,.5);border:1px solid var(--line);border-radius:14px;padding:12px 14px;outline:none;margin:0}
+.yeop .in:focus{border-color:var(--em);box-shadow:0 0 0 3px rgba(25,230,140,.14)}
+.yeop .in.bad{border-color:rgba(255,107,111,.6)}
+.yeop .nets{display:flex;gap:6px;flex-wrap:wrap}
+.yeop .nets button{border:1px solid var(--line);background:none;border-radius:999px;padding:6px 12px;cursor:pointer;color:var(--mut);font-size:12.5px}
+.yeop .nets button.on{background:rgba(25,230,140,.16);color:#fff;border-color:rgba(70,255,170,.55)}
+.yeop .warn{border:1px solid rgba(243,194,91,.4);background:rgba(243,194,91,.08);border-radius:12px;padding:9px 12px;font-size:12.5px;color:#f3d58b;margin-top:12px}
+.yeop .rv{border:1px solid var(--line);border-radius:14px;padding:6px 14px;margin:14px 0;background:rgba(0,10,7,.45);text-align:left}
+.yeop .rv div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid rgba(70,255,170,.1)}
+.yeop .rv div:last-child{border:0}
+.yeop .rv span{color:var(--mut)}
+.yeop .rv b{font-weight:500;text-align:right;word-break:break-all}
+.yeop .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;border:1px solid rgba(25,230,140,.45);color:var(--em);background:rgba(25,230,140,.1)}
+.yeop .badge.wr{border-color:rgba(243,194,91,.45);color:var(--amb);background:rgba(243,194,91,.1)}
+/* Deposito */
+.yeop .mut{color:var(--mut)}
+.yeop .dgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.yeop .ab{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:rgba(0,10,7,.5);border-radius:14px;padding:12px;cursor:pointer;text-align:left;transition:.15s}
+.yeop .ab:hover{border-color:rgba(70,255,170,.6);background:rgba(25,230,140,.08)}
+.yeop .ab i{width:32px;height:32px;font-size:10px}
+.yeop .ab small{display:block;color:var(--mut);font-size:11.5px}
+.yeop .ld{display:grid;place-items:center;text-align:center;padding:26px 6px}
+.yeop .ld .big{width:72px;height:72px;border-radius:50%;border:3px solid rgba(70,255,170,.15);border-top-color:var(--em);border-right-color:rgba(25,230,140,.5);animation:yeop-r 1s linear infinite;box-shadow:0 0 28px rgba(25,230,140,.25)}
+.yeop .ld h3{margin:18px 0 4px;font-size:17px}
+.yeop .ld p{margin:0;color:var(--mut);font-size:13px}
+.yeop .sbtn{border:1px solid var(--line);background:rgba(25,230,140,.07);border-radius:11px;padding:6px 11px;font-size:12.5px;cursor:pointer;transition:.15s;color:var(--ink);flex:none}
+.yeop .sbtn:hover{background:rgba(25,230,140,.16)}
+.yeop .lnk{background:none;border:0;color:var(--mut);text-decoration:underline;cursor:pointer;font-size:12px;margin-top:10px}
+.yeop .dt{border:1px solid var(--line);border-radius:14px;padding:4px 14px;margin:6px 0 12px;background:rgba(0,10,7,.45)}
+.yeop .dt div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(70,255,170,.1)}
+.yeop .dt div:last-child{border:0}
+.yeop .dt span{color:var(--mut);flex:none}
+.yeop .dt b{font-weight:500;text-align:right;word-break:break-all;font-size:13px;flex:1}
+.yeop .fade{animation:yeop-fi .5s}
+@keyframes yeop-fi{from{opacity:0;transform:translateY(8px)}}
+/* Amministrazione: campanella richieste di deposito */
+.yeadm-bell{position:relative;width:34px;height:34px;display:grid;place-items:center;border:1px solid rgba(70,255,170,.22);border-radius:10px;background:none;cursor:pointer;color:inherit;font-size:15px}
+.yeadm-bell .cnt{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:#ff6b6f;color:#1a0a0b;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px}
+.yeadm-bell.on{border-color:#f3c25b;animation:yeop-bl 1s infinite}
+.yeadm-depnf{border:1px solid #f3c25b;border-radius:14px;padding:11px 14px;background:rgba(243,194,91,.1);display:flex;gap:12px;align-items:center;margin-bottom:12px;animation:yeop-bl 1.2s infinite}
+.yeadm-depnf b{display:block}
+.yeadm-depnf .grow{flex:1}
+.yeadm-depnf small{display:block;color:rgba(210,238,225,.64)}
+@keyframes yeop-bl{50%{box-shadow:0 0 0 6px rgba(243,194,91,.25);background:rgba(243,194,91,.18)}}
+@media (max-width:420px){.yeop{padding:18px}.yeop .rw input{font-size:22px}}
+@media (prefers-reduced-motion:reduce){.yeop *,.yeadm-bell,.yeadm-depnf{animation:none!important;transition:none!important}}

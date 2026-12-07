@@ -59,14 +59,14 @@ $('forgotLink').addEventListener('click',()=>{$('forgotEmail').textContent=authE
 $('backLogin').addEventListener('click',()=>authMode(authEmail?'password':'login'));
 for(const [bid,fid] of [['togglePassword','password'],['toggleRegPassword','regPassword'],['toggleNewPassword','newPassword']]){const b=$(bid);if(b)b.addEventListener('click',()=>{const f=$(fid),h=f.type==='password';f.type=h?'text':'password';b.setAttribute('aria-label',h?'Nascondi password':'Mostra password');f.focus()})}
 {const pw=$('password'),caps=e=>{const cw=$('capsWarn');if(cw)cw.hidden=!(e.getModifierState&&e.getModifierState('CapsLock'))};pw.addEventListener('keydown',caps);pw.addEventListener('keyup',caps);pw.addEventListener('blur',()=>{const cw=$('capsWarn');if(cw)cw.hidden=true})}
-for(const [fid,eid] of [['email','errEmail'],['password','errPassword'],['regEmail','errRegister'],['regPassword','errRegister'],['displayName','errRegister'],['newPassword','errRecovery']]){const f=$(fid);if(f)f.addEventListener('input',()=>authErr(eid,'',f))}
+for(const [fid,eid] of [['email','errEmail'],['password','errPassword'],['regEmail','errRegister'],['regPassword','errRegister'],['displayName','errRegister'],['regTerms','errRegister'],['newPassword','errRecovery']]){const f=$(fid);if(f)f.addEventListener(fid==='regTerms'?'change':'input',()=>authErr(eid,'',f))}
 $('authForm').addEventListener('submit',async e=>{e.preventDefault();if(!sb){toast('Apri config.js e inserisci la tua Supabase Publishable Key per attivare l’accesso.');return}
  if(mode==='login'){const v=$('email').value.trim();if(!AUTH_EMAIL_RE.test(v)){authErr('errEmail','Inserisci un indirizzo email valido.',$('email'));$('email').focus();return}authErr('errEmail','',$('email'));const b=$('btnContinue');authBusy(b,true);const found=await yeEmailExists(v);authBusy(b,false);if(found==='no'){authErr('errEmail','Nessun account trovato con questa email. Controlla l’indirizzo oppure registrati.',$('email'));$('email').focus();return}authEmail=v;$('chipEmail').textContent=v;$('forgotEmail').textContent=v;$('password').value='';authMode('password');return}
  if(mode==='password'){const pwd=$('password').value;if(!pwd){authErr('errPassword','Inserisci la password.',$('password'));$('password').focus();return}const b=$('btnLogin');authBusy(b,true);try{const r=await sb.auth.signInWithPassword({email:authEmail,password:pwd});if(r.error)throw r.error;if(r.data.session)await enter(r.data.session)}catch(err){const msg=/invalid login credentials/i.test(err.message||'')?'Email o password non corretti.':/email not confirmed/i.test(err.message||'')?'Email non ancora confermata: controlla la tua casella di posta.':'Accesso non riuscito: '+err.message;authErr('errPassword',msg,$('password'));$('password').focus()}finally{authBusy(b,false)}return}
- if(mode==='register'){const v=$('regEmail').value.trim(),nm=$('displayName').value.trim().slice(0,80),pwd=$('regPassword').value;if(!AUTH_EMAIL_RE.test(v)){authErr('errRegister','Inserisci un indirizzo email valido.',$('regEmail'));$('regEmail').focus();return}if(pwd.length<12){authErr('errRegister','La password deve contenere almeno 12 caratteri.',$('regPassword'));$('regPassword').focus();return}const b=$('btnRegister');authBusy(b,true);try{const r=await sb.auth.signUp({email:v,password:pwd,options:{emailRedirectTo:location.origin+location.pathname,data:{display_name:nm}}});if(r.error)throw r.error;authOk('errRegister','Registrazione inviata. Controlla la tua email e conferma l’account (guarda anche nello spam).');toast('Registrazione inviata. Controlla la tua email e conferma l’account.')}catch(err){authErr('errRegister','Registrazione non riuscita: '+err.message)}finally{authBusy(b,false)}return}
+ if(mode==='register'){const v=$('regEmail').value.trim(),nm=$('displayName').value.trim().slice(0,80),pwd=$('regPassword').value;if(!AUTH_EMAIL_RE.test(v)){authErr('errRegister','Inserisci un indirizzo email valido.',$('regEmail'));$('regEmail').focus();return}if(pwd.length<12){authErr('errRegister','La password deve contenere almeno 12 caratteri.',$('regPassword'));$('regPassword').focus();return}if(!$('regTerms').checked){authErr('errRegister','Per procedere accetta i Termini e condizioni.',$('regTerms'));$('regTerms').focus();return}const b=$('btnRegister');authBusy(b,true);try{const r=await sb.auth.signUp({email:v,password:pwd,options:{emailRedirectTo:location.origin+location.pathname,data:{display_name:nm}}});if(r.error)throw r.error;authOk('errRegister','Registrazione inviata. Controlla la tua email e conferma l’account (guarda anche nello spam).');toast('Registrazione inviata. Controlla la tua email e conferma l’account.')}catch(err){authErr('errRegister','Registrazione non riuscita: '+err.message)}finally{authBusy(b,false)}return}
  if(mode==='forgot'){const target=authEmail||$('email').value.trim();if(!AUTH_EMAIL_RE.test(target)){authErr('errForgot','Inserisci prima un indirizzo email valido.');return}const b=$('btnForgot');authBusy(b,true);try{const r=await sb.auth.resetPasswordForEmail(target,{redirectTo:location.origin+location.pathname});if(r.error)throw r.error;authOk('errForgot','Se l’indirizzo è registrato, riceverai un link di recupero. Controlla anche la cartella spam.')}catch(err){authErr('errForgot','Invio non riuscito: '+err.message)}finally{authBusy(b,false)}return}
  if(mode==='recovery'){const pwd=$('newPassword').value;if(pwd.length<12){authErr('errRecovery','La password deve contenere almeno 12 caratteri.',$('newPassword'));$('newPassword').focus();return}const b=$('btnRecovery');authBusy(b,true);try{const r=await sb.auth.updateUser({password:pwd});if(r.error)throw r.error;toast('Password aggiornata. Accedi con la nuova password.');await sb.auth.signOut();exit()}catch(err){authErr('errRecovery','Aggiornamento non riuscito: '+err.message)}finally{authBusy(b,false)}return}});
-async function enter(s){session=s;if(window.YE_LOGIN)YE_LOGIN.hide();$('authScreen').hidden=true;$('appScreen').hidden=false;if(!document.getElementById('yeCorner')){const badge=document.createElement('div');badge.id='yeCorner';badge.className='ye-corner';badge.innerHTML='<span class="ye-orbit">Y</span><span>YoungExchange · Workspace</span>';document.body.append(badge);}const mail=s.user.email||'';$('avatar').textContent=mail.charAt(0).toUpperCase()||'Y';await loadPrivate();await checkAdmin();route();fetchQuotes();yeStartMarketStream();yeLoadBadgeData();}function exit(){if(window.YEChart)YEChart.destroy();yeStopMarketStream();document.getElementById('yeCorner')?.remove();isAdmin=false;adminChecked=false;adminSelectedUser=null;const adminLink=$('adminNavLink');if(adminLink){adminLink.hidden=true;adminLink.style.display='none'};const adminTop=$('adminTopBtn');if(adminTop)adminTop.style.display='none';session=null;profile=null;wallets=[];$('appScreen').hidden=true;$('authScreen').hidden=false;authEmail='';$('password').value='';if(window.YE_LOGIN)YE_LOGIN.show();authMode('login')}
+async function enter(s){session=s;if(window.YE_LOGIN)YE_LOGIN.hide();$('authScreen').hidden=true;$('appScreen').hidden=false;if(!document.getElementById('yeCorner')){const badge=document.createElement('div');badge.id='yeCorner';badge.className='ye-corner';badge.innerHTML='<span class="ye-orbit">Y</span><span>YoungExchange · Workspace</span>';document.body.append(badge);}const mail=s.user.email||'';$('avatar').textContent=mail.charAt(0).toUpperCase()||'Y';await loadPrivate();await checkAdmin();if(window.YEOps)YEOps.startClientRealtime(s.user.id);yeAdmDepRealtime(isAdmin);route();fetchQuotes();yeStartMarketStream();yeLoadBadgeData();}function exit(){if(window.YEOps)YEOps.stopClientRealtime();yeAdmDepRealtime(false);if(window.YEChart)YEChart.destroy();yeStopMarketStream();document.getElementById('yeCorner')?.remove();isAdmin=false;adminChecked=false;adminSelectedUser=null;const adminLink=$('adminNavLink');if(adminLink){adminLink.hidden=true;adminLink.style.display='none'};const adminTop=$('adminTopBtn');if(adminTop)adminTop.style.display='none';session=null;profile=null;wallets=[];$('appScreen').hidden=true;$('authScreen').hidden=false;authEmail='';$('password').value='';if(window.YE_LOGIN)YE_LOGIN.show();authMode('login')}
 async function loadPrivate(){if(!sb||!session)return;const id=session.user.id;const [p,w]=await Promise.all([sb.from('profiles').select('id,display_name,phone_verified,created_at').eq('id',id).maybeSingle(),sb.from('wallets').select('id,currency,balance,locked_balance').eq('user_id',id)]);if(p.error)toast('Profilo non disponibile: '+p.error.message);if(w.error)toast('Wallet non disponibili: '+w.error.message);profile=p.data||null;wallets=w.data||[]}
 async function checkAdmin(){isAdmin=false;adminChecked=false;try{const {data,error}=await sb.rpc('is_youngexchange_admin');if(error)throw error;isAdmin=data===true}catch(e){console.warn('Controllo amministratore non disponibile',e)}adminChecked=true;const link=$('adminNavLink');if(link){link.hidden=!isAdmin;link.style.display=isAdmin?'':'none'}const top=$('adminTopBtn');if(top&&!isAdmin)top.style.display='none'}
 $('signout').addEventListener('click',async()=>{if(sb)await sb.auth.signOut();exit()});$('menuToggle').addEventListener('click',()=>document.querySelector('.sidebar').classList.toggle('open'));document.querySelectorAll('#nav a').forEach(a=>a.addEventListener('click',()=>document.querySelector('.sidebar').classList.remove('open')));
@@ -928,7 +928,7 @@ function ycOpenCoin(id){
 // --- Portafoglio ---
 // Stesso modale attuale; la valuta della riga viene preselezionata se il modale la prevede.
 function ycOp(type,cur){
- openOperation(type);
+ openOperation(type,cur);
  const sel=[...document.querySelectorAll('.modal-overlay select[name="currency"]')].pop();
  if(sel&&cur&&sel.value!==cur&&[...sel.options].some(o=>o.value===cur)){sel.value=cur;sel.dispatchEvent(new Event('change'))}
 }
@@ -1092,13 +1092,13 @@ function adminPage(){
  return '<div class="yeadm" id="yeAdmin"><aside class="yeadm-side"><div class="yeadm-lab" id="yeAdmNavLabel">Amministrazione</div><nav class="yeadm-nav" aria-labelledby="yeAdmNavLabel">'+
   adminNavItems.map(([id,label,icon])=>'<button type="button" data-admin-section="'+id+'" class="'+(activeAdminSection===id?'active':'')+'"'+(activeAdminSection===id?' aria-current="page"':'')+'><svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+icon+'"/></svg><span class="yeadm-nav-label">'+esc(label)+'</span>'+(id==='deposits'||id==='withdrawals'?'<span class="yeadm-bd" data-admin-badge="'+id+'" hidden></span>':'')+'</button>').join('')+
   '</nav><div class="yeadm-me"><span class="yeadm-av" aria-hidden="true">'+esc((email[0]||'A').toUpperCase())+'</span><div><span>Amministratore</span><small>'+esc(email||'Platinum Control Center')+'</small></div></div></aside>'+
-  '<div class="yeadm-main"><div class="yeadm-top"><div><div class="yeadm-crumb">YoungExchange / Amministrazione</div><h1 id="yeAdmTitle" tabindex="-1">'+esc(adminSectionLabel(activeAdminSection))+'</h1></div><span class="yeadm-live" id="yeAdmLive"><i aria-hidden="true"></i><span>Aggiornamento live</span></span></div>'+
+  '<div class="yeadm-main"><div class="yeadm-top"><div><div class="yeadm-crumb">YoungExchange / Amministrazione</div><h1 id="yeAdmTitle" tabindex="-1">'+esc(adminSectionLabel(activeAdminSection))+'</h1></div><button type="button" class="yeadm-bell" id="yeAdmBell" data-admin-section="deposits" aria-label="Richieste di deposito">🔔<span class="cnt" hidden></span></button><span class="yeadm-live" id="yeAdmLive"><i aria-hidden="true"></i><span>Aggiornamento live</span></span></div>'+
   '<div id="adminWorkspace" class="yeadm-ws ye-plat-workspace"><section class="card yeadm-loading" aria-busy="true"><span class="yeadm-spin" aria-hidden="true"></span>Caricamento dati amministrativi…</section></div></div></div>';
 }
 // PLATINUM: helper amministrativi centralizzati. Ogni RPC applica le autorizzazioni nel database.
 const adminDate=value=>{if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':date.toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'})};
 const adminOperationLabels={deposit:'Deposito',withdrawal:'Prelievo',transfer:'Trasferimento',swap:'Conversione',buy:'Acquisto',sell:'Vendita',internal_deposit:'Accredito interno',manual_credit:'Rettifica positiva',manual_debit:'Rettifica negativa'};
-const adminStatusLabels={pending:'In attesa',approved:'Approvata',rejected:'Rifiutata',completed:'Completata',posted:'Contabilizzata',failed:'Non riuscita',cancelled:'Annullata'};
+const adminStatusLabels={pending:'In attesa',approved:'Approvata',rejected:'Rifiutata',completed:'Completata',posted:'Contabilizzata',ready:'Inviata',failed:'Non riuscita',cancelled:'Annullata'};
 const adminErr=error=>{console.error('[YoungExchange Platinum] Errore amministrazione:',error);toast('Amministrazione: '+(error?.message||String(error)))};
 async function adminRpc(name,args={}){
  if(!sb||!session||!isAdmin)throw Error('Sessione amministratore non autorizzata.');
@@ -1237,6 +1237,7 @@ const yeAdmAmount=r=>fmt(r.amount,r.currency==='EUR'?2:8)+' '+(r.currency||'');
 const yeAdmDay=v=>{const t=Date.parse(v);return Number.isFinite(t)?new Date(t).toLocaleDateString('it-IT'):'—'};
 const yeAdmLabel=u=>u?(u.name||u.email||u.id):'';
 const yeAdmCanReview=r=>r.status==='pending'&&(r.source==='ye_client_requests'||(r.source==='operation_requests'&&r.operation_type==='withdrawal'));
+const yeAdmCanFinalize=r=>r.status==='approved'&&r.source==='operation_requests'&&r.operation_type==='withdrawal';
 const yeAdmSourceLabel={operation_requests:'Richiesta operativa',ye_client_requests:'Richiesta del cliente',ye_admin_entries:'Registrata dall\'amministrazione',ye_admin_transfers:'Trasferimento interno'};
 let yeAdmDirCache=null,yeAdmAccountsCache=null,yeAdmUserTab='overview';
 let yeAdmUsersUi={q:'',status:'',sort:'registered',dir:'desc',page:0};
@@ -1353,6 +1354,17 @@ async function yeAdmAssignWallet(clientId,clientLabel,f){
   toast('Wallet salvato: il cliente lo vede subito nel pulsante Deposita.');yeAdmDirCache=null;return true;
  }catch(err){adminErr(err);return false}
 }
+// Finestre "Assegna IBAN" e "Assegna wallet": usate dalla scheda cliente e dalle richieste di deposito.
+function yeAdmIbanDialog({clientId,label,email,opener,onDone}){
+ return yeAdmDialog({opener,title:'Assegna IBAN · '+label,ok:'Salva IBAN',html:'<p class="small">L\'eventuale IBAN attivo precedente verrà disattivato. Ogni salvataggio è tracciato nel registro IBAN.</p><label for="yeAdmIb">IBAN</label><input id="yeAdmIb" name="iban" required maxlength="42" placeholder="IT60X0542811101000000123456" autocomplete="off"><label for="yeAdmIh">Intestatario</label><input id="yeAdmIh" name="intestatario" required maxlength="140" autocomplete="off"><label for="yeAdmIk">Banca</label><input id="yeAdmIk" name="banca" maxlength="140" placeholder="Facoltativa" autocomplete="off"><label for="yeAdmIc">Causale / riferimento</label><input id="yeAdmIc" name="causale" maxlength="140" placeholder="Facoltativa" autocomplete="off">',
+  onOk:async form=>{const v=n=>form.elements[n].value;if(await yeAdmAssignIban(clientId,email||label,{iban:v('iban'),intestatario:v('intestatario'),banca:v('banca'),causale:v('causale')})){if(onDone)await onDone();return}return false}});
+}
+function yeAdmWalletDialog({clientId,label,email,opener,onDone,asset}){
+ const d=yeAdmDialog({opener,title:'Assegna wallet · '+label,ok:'Salva wallet',html:'<p class="small">Un nuovo indirizzo per la stessa valuta e rete disattiva il precedente; nessun wallet viene cancellato.</p><label for="yeAdmWa">Valuta</label><select id="yeAdmWa" name="asset"><option>BTC</option><option>ETH</option><option>USDT</option></select><label for="yeAdmWn">Rete</label><select id="yeAdmWn" name="network"></select><label for="yeAdmWi">Indirizzo</label><input id="yeAdmWi" name="address" required maxlength="100" autocomplete="off"><label for="yeAdmWm">Memo / tag (facoltativo)</label><input id="yeAdmWm" name="memo" maxlength="100" autocomplete="off"><label for="yeAdmWo">Note</label><input id="yeAdmWo" name="note" maxlength="200" placeholder="Note interne (facoltative)" autocomplete="off">',
+  onOk:async form=>{const v=n=>form.elements[n].value;if(await yeAdmAssignWallet(clientId,email||label,{asset:v('asset'),network:v('network'),address:v('address'),memo:v('memo'),note:v('note')})){if(onDone)await onDone();return}return false}});
+ if(d){if(asset&&CRYPTO_NETWORKS[asset])d.form.elements.asset.value=asset;yeAdmBindNetwork(d.form)}
+ return d;
+}
 function yeAdmBindNetwork(form){
  const assetSel=form.querySelector('[name=asset]'),netSel=form.querySelector('[name=network]');
  const sync=()=>{const nets=CRYPTO_NETWORKS[assetSel.value];netSel.innerHTML=(nets.length>1?'<option value="">— Seleziona rete —</option>':'')+nets.map(n=>'<option>'+n+'</option>').join('');netSel.disabled=nets.length===1};
@@ -1365,18 +1377,24 @@ const yeAdmAllNotes=()=>yeAdmQuery(sb.from('ye_admin_client_notes').select(yeAdm
 async function yeAdmInsertNote(row){const {error}=await sb.from('ye_admin_client_notes').insert(row);if(error)throw Object.assign(Error('ye_admin_client_notes: '+error.message),{missing:yeAdmMissingTable(error)})}
 const yeAdmNotesMissingMsg='Le note interne non sono ancora attive: va eseguito, una sola volta, lo script <strong>supabase/ye_admin_client_notes.sql</strong> nel SQL Editor di Supabase.';
 // Approvazione e rifiuto con motivo: stesse funzioni del database usate finora; il motivo è salvato nelle note interne.
-function yeAdmReviewButtons(r,i){return yeAdmCanReview(r)?'<span class="yeadm-btns"><button type="button" class="secondary-btn yeadm-ok" data-yeadm-review="approved" data-i="'+i+'">Approva</button><button type="button" class="secondary-btn yeadm-no" data-yeadm-review="rejected" data-i="'+i+'">Rifiuta</button></span>':''}
-function yeAdmBindReview(container,rows,after){container.querySelectorAll('[data-yeadm-review]').forEach(b=>b.onclick=()=>{const r=rows[+b.dataset.i];if(r)yeAdmReviewDialog(r,b.dataset.yeadmReview,after,b)})}
+function yeAdmReviewButtons(r,i){return yeAdmCanReview(r)?'<span class="yeadm-btns"><button type="button" class="secondary-btn yeadm-ok" data-yeadm-review="approved" data-i="'+i+'">Approva</button><button type="button" class="secondary-btn yeadm-no" data-yeadm-review="rejected" data-i="'+i+'">Rifiuta</button></span>':yeAdmCanFinalize(r)?'<span class="yeadm-btns"><button type="button" class="secondary-btn yeadm-ok" data-yeadm-finalize data-i="'+i+'">Completa</button></span>':''}
+function yeAdmBindReview(container,rows,after){container.querySelectorAll('[data-yeadm-review]').forEach(b=>b.onclick=()=>{const r=rows[+b.dataset.i];if(r)yeAdmReviewDialog(r,b.dataset.yeadmReview,after,b)});container.querySelectorAll('[data-yeadm-finalize]').forEach(b=>b.onclick=()=>{const r=rows[+b.dataset.i];if(r)yeAdmFinalizeDialog(r,after,b)})}
+// Completa: funzione esistente admin_finalize_withdrawal, solo per i prelievi già approvati.
+function yeAdmFinalizeDialog(r,after,opener){
+ yeAdmDialog({opener,title:'Completa prelievo',ok:'Completa',
+  html:'<p class="yeadm-dl-sum"><strong>'+esc(r.who?.name?r.who.name+(r.who.email?' · '+r.who.email:''):(r.client||r.user_id||'—'))+'</strong><br>'+esc(yeAdmAmount(r))+' · '+esc(adminDate(r.operation_date))+'</p><p class="small">Il prelievo approvato viene segnato come completato.</p>',
+  onOk:async()=>{try{await adminRpc('admin_finalize_withdrawal',{p_request_id:r.sourceId})}catch(e){toast('Completamento non riuscito: '+(e.message||e));return false}toast('Prelievo completato.');yeAdmRefreshCounts(true);if(after)await after()}});
+}
 function yeAdmReviewDialog(r,decision,after,opener){
  const ok=decision==='approved',type=(adminOperationLabels[r.operation_type]||r.operation_type||'richiesta').toLowerCase();
  yeAdmDialog({opener,title:(ok?'Approva ':'Rifiuta ')+type,ok:ok?'Approva':'Rifiuta',danger:!ok,
-  html:'<p class="yeadm-dl-sum"><strong>'+esc(r.who?.name?r.who.name+(r.who.email?' · '+r.who.email:''):(r.client||r.user_id||'—'))+'</strong><br>'+esc(yeAdmAmount(r))+' · '+esc(adminDate(r.operation_date))+' · '+esc(yeAdmSourceLabel[r.source]||'')+'</p><p class="small">'+(ok?'Approvare significa autorizzare la richiesta: nessun pagamento, invio o cambio viene eseguito automaticamente.':'La richiesta verrà rifiutata.')+'</p><label for="yeAdmReason">Motivo '+(ok?'(facoltativo)':'(obbligatorio)')+'</label><textarea id="yeAdmReason" name="reason" maxlength="500"'+(ok?'':' required')+' placeholder="'+(ok?'Annotazione sulla decisione':'Spiega perché la richiesta viene rifiutata')+'"></textarea><p class="small">Il motivo viene salvato nelle note interne del cliente e nello storico.</p>',
+  html:'<p class="yeadm-dl-sum"><strong>'+esc(r.who?.name?r.who.name+(r.who.email?' · '+r.who.email:''):(r.client||r.user_id||'—'))+'</strong><br>'+esc(yeAdmAmount(r))+' · '+esc(adminDate(r.operation_date))+' · '+esc(yeAdmSourceLabel[r.source]||'')+'</p><p class="small">'+(ok?'Approvare significa autorizzare la richiesta: nessun pagamento, invio o cambio viene eseguito automaticamente.':'La richiesta verrà rifiutata.'+(r.source==='operation_requests'&&r.operation_type==='withdrawal'?' L\'importo riservato torna disponibile al cliente.':''))+'</p><label for="yeAdmReason">Motivo '+(ok?'(facoltativo)':'(obbligatorio)')+'</label><textarea id="yeAdmReason" name="reason" maxlength="500"'+(ok?'':' required')+' placeholder="'+(ok?'Annotazione sulla decisione':'Spiega perché la richiesta viene rifiutata')+'"></textarea><p class="small">Il motivo viene salvato nelle note interne del cliente e nello storico.</p>',
   onOk:async form=>{
    const reason=form.elements.reason.value.trim();
    if(!ok&&!reason){toast('Inserisci il motivo del rifiuto.');form.elements.reason.focus();return false}
    try{
     if(r.source==='ye_client_requests'){const {error}=await sb.rpc('ye_admin_review_client_request',{p_request_id:r.sourceId,p_decision:decision});if(error)throw error}
-    else if(r.source==='operation_requests'&&r.operation_type==='withdrawal')await adminRpc('review_youngexchange_withdrawal',{p_request_id:r.sourceId,p_decision:ok?'approve':'reject'});
+    else if(r.source==='operation_requests'&&r.operation_type==='withdrawal'){if(ok)await adminRpc('review_youngexchange_withdrawal',{p_request_id:r.sourceId,p_decision:'approve'});else await adminRpc('ye_admin_reject_withdrawal',{p_request_id:r.sourceId,p_note:reason})}
     else throw Error('nessuna azione disponibile per questa richiesta');
    }catch(e){toast('Revisione non riuscita: '+(e.message||e));return false}
    let note='';
@@ -1564,10 +1582,8 @@ async function yeAdmUserCard(workspace,dir,u){
   const title=t=>t+' · '+label;
   if(k==='saldo')return yeAdmDialog({opener,wide:true,title:title('Aggiungi saldo'),ok:'Registra accredito',html:'<p class="small">Rettifica positiva del saldo interno, registrata con motivazione nel registro delle operazioni amministrative. Non certifica un pagamento esterno.</p>'+yeAdmEntryFields(id,[['manual_credit','Rettifica positiva saldo interno']]),onOk:async form=>{await adminPostEntry({preventDefault(){},currentTarget:form});return false}});
   if(k==='dep')return yeAdmDialog({opener,wide:true,title:title('Registra deposito'),ok:'Registra deposito',html:'<p class="small">Il deposito interno aggiorna il saldo; la richiesta di deposito resta in attesa senza accredito.</p>'+yeAdmEntryFields(id,[['internal_deposit','Deposito interno sul conto (registra entrata e aggiorna saldo)'],['deposit_request','Richiesta deposito (senza accredito)']]),onOk:async form=>{await adminPostEntry({preventDefault(){},currentTarget:form});return false}});
-  if(k==='iban')return yeAdmDialog({opener,title:title('Assegna IBAN'),ok:'Salva IBAN',html:'<p class="small">L\'eventuale IBAN attivo precedente verrà disattivato. Ogni salvataggio è tracciato nel registro IBAN.</p><label for="yeAdmIb">IBAN</label><input id="yeAdmIb" name="iban" required maxlength="42" placeholder="IT60X0542811101000000123456" autocomplete="off"><label for="yeAdmIh">Intestatario</label><input id="yeAdmIh" name="intestatario" required maxlength="140" autocomplete="off"><label for="yeAdmIk">Banca</label><input id="yeAdmIk" name="banca" maxlength="140" placeholder="Facoltativa" autocomplete="off"><label for="yeAdmIc">Causale / riferimento</label><input id="yeAdmIc" name="causale" maxlength="140" placeholder="Facoltativa" autocomplete="off">',
-   onOk:async form=>{const v=n=>form.elements[n].value;if(await yeAdmAssignIban(id,u.email||label,{iban:v('iban'),intestatario:v('intestatario'),banca:v('banca'),causale:v('causale')})){yeAdmUserTab='iban';await reload();return}return false}});
-  if(k==='wal'){const d=yeAdmDialog({opener,title:title('Assegna wallet'),ok:'Salva wallet',html:'<p class="small">Un nuovo indirizzo per la stessa valuta e rete disattiva il precedente; nessun wallet viene cancellato.</p><label for="yeAdmWa">Valuta</label><select id="yeAdmWa" name="asset"><option>BTC</option><option>ETH</option><option>USDT</option></select><label for="yeAdmWn">Rete</label><select id="yeAdmWn" name="network"></select><label for="yeAdmWi">Indirizzo</label><input id="yeAdmWi" name="address" required maxlength="100" autocomplete="off"><label for="yeAdmWm">Memo / tag (facoltativo)</label><input id="yeAdmWm" name="memo" maxlength="100" autocomplete="off"><label for="yeAdmWo">Note</label><input id="yeAdmWo" name="note" maxlength="200" placeholder="Note interne (facoltative)" autocomplete="off">',
-   onOk:async form=>{const v=n=>form.elements[n].value;if(await yeAdmAssignWallet(id,u.email||label,{asset:v('asset'),network:v('network'),address:v('address'),memo:v('memo'),note:v('note')})){yeAdmUserTab='wallet';await reload();return}return false}});if(d)yeAdmBindNetwork(d.form)}
+  if(k==='iban')return yeAdmIbanDialog({clientId:id,label,email:u.email,opener,onDone:async()=>{yeAdmUserTab='iban';await reload()}});
+  if(k==='wal')return yeAdmWalletDialog({clientId:id,label,email:u.email,opener,onDone:async()=>{yeAdmUserTab='wallet';await reload()}});
  };
  workspace.querySelector('[data-ye-users-back]').onclick=()=>{adminSelectedUser=null;adminSelectSection('users')};
  workspace.querySelectorAll('.yeadm-head-actions [data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act,b));
@@ -1582,6 +1598,84 @@ async function yeAdmUsersSection(workspace){
  if(adminSelectedUser&&!selected){workspace.innerHTML='<button type="button" class="yeadm-back" data-ye-users-back>‹ Torna a Utenti e conti</button><section class="card"><p class="yeadm-empty">Cliente non trovato.</p></section>';workspace.querySelector('[data-ye-users-back]').onclick=()=>{adminSelectedUser=null;adminSelectSection('users')};return}
  if(selected){const title=$('yeAdmTitle');if(title)title.textContent=selected.name||selected.email||'Scheda cliente';await yeAdmUserCard(workspace,dir,selected);return}
  yeAdmUsersList(workspace,dir);
+}
+// Richieste di coordinate di deposito (ye_deposit_requests): campanella, avviso Realtime ed elenco.
+let yeAdmDepChannel=null,yeAdmDepPending=null;
+function yeAdmDepBell(){
+ const b=$('yeAdmBell');if(!b)return;
+ const n=yeAdmDepPending||0,c=b.querySelector('.cnt');
+ b.classList.toggle('on',n>0);c.hidden=!(n>0);c.textContent=n>99?'99+':String(n);
+ b.setAttribute('aria-label','Richieste di deposito'+(n>0?' · '+n+' in attesa':''));
+}
+async function yeAdmDepLoad(){
+ const rows=await adminRpc('ye_admin_deposit_requests');
+ yeAdmDepPending=rows.filter(r=>r.status==='pending').length;yeAdmDepBell();
+ return rows;
+}
+function yeAdmDepRealtime(on){
+ if(yeAdmDepChannel){try{sb.removeChannel(yeAdmDepChannel)}catch(e){}yeAdmDepChannel=null}
+ yeAdmDepPending=null;
+ if(!on||!sb||!isAdmin)return;
+ const refreshCard=()=>{const host=$('yeAdmDepHost');if(host&&host.isConnected)yeAdmDepCard(host);else yeAdmDepLoad().catch(()=>{})};
+ yeAdmDepChannel=sb.channel('dep-admin')
+  .on('postgres_changes',{event:'INSERT',schema:'public',table:'ye_deposit_requests'},async p=>{
+   const r=p.new||{};
+   yeAdmDepPending=(yeAdmDepPending||0)+1;yeAdmDepBell();
+   let who=null;try{who=(await yeAdmDirectory()).byId.get(r.user_id)}catch(e){}
+   toast('🔔 Nuova richiesta di deposito'+(who?' · '+(who.name||who.email):'')+(r.asset?' · '+r.asset:''));
+   refreshCard();
+  })
+  .on('postgres_changes',{event:'UPDATE',schema:'public',table:'ye_deposit_requests'},refreshCard)
+  .subscribe();
+ yeAdmDepLoad().catch(e=>console.warn('[YoungExchange] Richieste di deposito non disponibili:',e));
+}
+async function yeAdmDepCard(host){
+ let rows,dir=null;
+ try{[rows,dir]=await Promise.all([yeAdmDepLoad(),yeAdmDirectory().catch(()=>null)])}
+ catch(e){if(host.isConnected)host.innerHTML='<section class="card"><div class="yeadm-alert" role="alert"><strong>Richieste di coordinate non disponibili.</strong><br><span class="small">'+esc(e.message||e)+'</span></div></section>';return}
+ if(!host.isConnected)return;
+ const who=r=>{const u=dir?.byId.get(r.user_id);return {name:u?.name||r.display_name||null,email:u?.email||r.email||null}};
+ const label=r=>{const w=who(r);return w.name||w.email||r.user_id};
+ const asset=r=>String(r.asset||'').toUpperCase();
+ const byDate=(a,b)=>(Date.parse(b.created_at)||0)-(Date.parse(a.created_at)||0);
+ const pend=rows.filter(r=>r.status==='pending').sort(byDate),list=[...pend,...rows.filter(r=>r.status!=='pending').sort(byDate)].slice(0,50);
+ const first=pend[0];
+ host.innerHTML='<section class="card"><div class="yeadm-card-head"><h3>Richieste di coordinate di deposito</h3><span class="tag'+(pend.length?' yeadm-b-wr':'')+'">'+pend.length+' in attesa</span></div>'+
+  (first?'<div class="yeadm-depnf" role="alert"><div style="font-size:22px" aria-hidden="true">🔔</div><div class="grow"><b>Nuova richiesta di deposito</b><small>'+esc(label(first))+' · '+esc(asset(first))+' · '+esc(adminDate(first.created_at))+'</small></div><button type="button" class="primary" data-dep-open="'+esc(first.id)+'">Apri</button></div>':'')+
+  adminTable(list,[['Cliente',r=>{const w=who(r);return yeAdmWho(w.name,w.email,r.user_id)}],['Asset',r=>adminCell(asset(r))],['Ora',r=>adminCell(adminDate(r.created_at))],['Stato',r=>adminStatusTag(r.status)],['Azioni',r=>r.status==='pending'?'<button type="button" class="secondary-btn" data-dep-open="'+esc(r.id)+'">Apri</button>':'']])+
+  '<p class="small yeadm-foot">Apri inserisce IBAN o wallet con le stesse schermate di assegnazione: al salvataggio la richiesta passa a "Inviata" e il cliente vede i dati senza ricaricare la pagina.</p></section>';
+ host.querySelectorAll('[data-dep-open]').forEach(b=>b.onclick=()=>{
+  const r=rows.find(x=>String(x.id)===b.dataset.depOpen);if(!r)return;
+  const opts={clientId:r.user_id,label:label(r),email:who(r).email,opener:b,onDone:async()=>{toast('Dati inviati al cliente.');if(host.isConnected)await yeAdmDepCard(host)}};
+  if(asset(r)==='EUR')yeAdmIbanDialog(opts);else yeAdmWalletDialog({...opts,asset:asset(r)});
+ });
+}
+// Modalità prelievi (ye_get_settings / ye_admin_set_withdraw_mode).
+const yeAdmWdModes={simulated:['Registrazione immediata','Il prelievo viene registrato subito e l\'importo è scalato dal saldo.'],confirm:['Con conferma','Il prelievo resta in attesa con l\'importo riservato finché non viene approvato e completato, oppure rifiutato.']};
+async function yeAdmWdModeCard(host){
+ let mode=null,err='';
+ try{const {data,error}=await sb.rpc('ye_get_settings');if(error)throw error;const o=Array.isArray(data)?data[0]:data;mode=o?.withdraw_mode||null}catch(e){err=e.message||String(e)}
+ if(!host.isConnected)return;
+ host.innerHTML='<section class="card"><div class="yeadm-card-head"><h3>Modalità prelievi</h3><span class="tag">'+esc(yeAdmWdModes[mode]?.[0]||'—')+'</span></div>'+
+  (err?'<div class="yeadm-alert" role="alert">Impostazione non disponibile: '+esc(err)+'</div>':'')+
+  '<div class="tabs" role="group" aria-label="Modalità prelievi" style="max-width:420px;margin:10px 0">'+Object.entries(yeAdmWdModes).map(([k,[l]])=>'<button type="button" data-wd-mode="'+k+'" class="'+(mode===k?'active':'')+'" aria-pressed="'+(mode===k)+'">'+esc(l)+'</button>').join('')+'</div>'+
+  '<p class="small">'+esc(yeAdmWdModes[mode]?.[1]||'Seleziona la modalità dei nuovi prelievi.')+'</p></section>';
+ host.querySelectorAll('[data-wd-mode]').forEach(b=>b.onclick=()=>{
+  const next=b.dataset.wdMode;if(next===mode)return;
+  yeAdmDialog({opener:b,title:'Modalità prelievi: '+yeAdmWdModes[next][0],ok:'Conferma',html:'<p class="small">'+esc(yeAdmWdModes[next][1])+'</p><p class="small">Vale per i nuovi prelievi; quelli già registrati non cambiano.</p>',
+   onOk:async()=>{try{const {error}=await sb.rpc('ye_admin_set_withdraw_mode',{p_mode:next});if(error)throw error}catch(e){toast('Modifica non riuscita: '+(e.message||e));return false}toast('Modalità prelievi aggiornata.');await yeAdmWdModeCard(host)}});
+ });
+}
+// Prezzi delle conversioni: la Edge Function ye-update-prices legge Kraken e aggiorna ye_prices.
+async function yeAdmUpdatePrices(btn,out){
+ btn.disabled=true;out.textContent='Aggiornamento in corso…';
+ try{
+  const {data:auth}=await sb.auth.getSession();if(!auth?.session?.access_token)throw Error('sessione scaduta');
+  const {data,error}=await sb.functions.invoke('ye-update-prices',{body:{},headers:{Authorization:'Bearer '+auth.session.access_token}});
+  if(error||!data?.ok)throw Error(data?.error||error?.message||'risposta non valida');
+  out.textContent='Prezzi aggiornati: '+Object.entries(data.prices||{}).map(([k,v])=>k+' '+fmt(v,k==='EUR'?2:Number(v)<1?6:2)+' €').join(' · ')+(data.failed?.length?' · non aggiornati: '+data.failed.join(', '):'');
+ }catch(e){out.textContent='Aggiornamento non riuscito: '+(e.message||e)+'. Restano i prezzi correnti.'}
+ finally{btn.disabled=false}
 }
 async function adminSelectSection(section){
  const workspace=$('adminWorkspace');if(!workspace||!isAdmin||!adminSections.includes(section))return;
@@ -1711,7 +1805,7 @@ if(section==='users'){await yeAdmUsersSection(workspace);return}
   let existing='';
   if(section==='balances')existing='<p class="small">I saldi aggiornati sono visibili nella sezione Utenti e conti.</p>';
   if(section==='balances')view('Saldi',existing+form);
-  else{if(activeAdminSection!==section||!workspace.isConnected)return;workspace.innerHTML='<div id="yeAdmReqHost"><section class="card yeadm-loading"><span class="yeadm-spin" aria-hidden="true"></span>Caricamento richieste…</section></div><section class="card mt">'+form.replace('<div class="divider"></div>','')+'</section>'}
+  else{if(activeAdminSection!==section||!workspace.isConnected)return;workspace.innerHTML='<div id="yeAdmDepHost" style="margin-bottom:16px"><section class="card yeadm-loading"><span class="yeadm-spin" aria-hidden="true"></span>Caricamento richieste di coordinate…</section></div><div id="yeAdmReqHost"><section class="card yeadm-loading"><span class="yeadm-spin" aria-hidden="true"></span>Caricamento richieste…</section></div><section class="card mt">'+form.replace('<div class="divider"></div>','')+'</section>';yeAdmDepCard(workspace.querySelector('#yeAdmDepHost'))}
   const f=workspace.querySelector('#yeEntryForm');f.onsubmit=adminPostEntry;
   const target=workspace.querySelector('#yeEntries');
   if(section==='deposits'){await yeAdmRequestsCard(workspace.querySelector('#yeAdmReqHost'),section);if(activeAdminSection!==section||!target.isConnected)return}
@@ -1763,7 +1857,7 @@ if(section==='users'){await yeAdmUsersSection(workspace);return}
  }
  if(section==='crypto'){
   const rows=assets.map(a=>({name:a.name,symbol:a.symbol,price:q(a)?.current_price,change:q(a)?.price_change_percentage_24h}));
-  view('Crypto e cambi','<p class="small">Quotazioni indicative CoinGecko. Nessuna conversione o ordine viene eseguito da questa pagina.</p>'+adminTable(rows,[['Asset',a=>adminCell(a.name)+' ('+adminCell(a.symbol)+')'],['Prezzo EUR',a=>a.price==null?'—':eur(a.price)],['Variazione 24h',a=>a.change==null?'—':fmt(a.change)+'%']]));yeAttachQueue(section);return;
+  view('Crypto e cambi','<p class="small">Quotazioni indicative CoinGecko. Nessuna conversione o ordine viene eseguito da questa pagina.</p><div class="yeadm-actions" style="flex-wrap:wrap;align-items:center"><button type="button" class="secondary-btn" id="yeAdmPx">Aggiorna prezzi delle conversioni (Kraken)</button><span class="small" id="yeAdmPxOut" aria-live="polite"></span></div>'+adminTable(rows,[['Asset',a=>adminCell(a.name)+' ('+adminCell(a.symbol)+')'],['Prezzo EUR',a=>a.price==null?'—':eur(a.price)],['Variazione 24h',a=>a.change==null?'—':fmt(a.change)+'%']]));const px=workspace.querySelector('#yeAdmPx');if(px)px.onclick=()=>yeAdmUpdatePrices(px,workspace.querySelector('#yeAdmPxOut'));yeAttachQueue(section);return;
  }
  const [users,operations]=await Promise.all([adminRpc('admin_list_users'),adminRpc('admin_list_all_operations',{p_status:null})]);
  const names=new Map(users.map(u=>[u.user_id,u.email||u.display_name||u.user_id]));
@@ -1773,8 +1867,9 @@ if(section==='users'){await yeAdmUsersSection(workspace);return}
  }
  if(section==='withdrawals'){
   if(activeAdminSection!==section||!workspace.isConnected)return;
-  workspace.innerHTML='<div id="yeAdmReqHost"><section class="card yeadm-loading"><span class="yeadm-spin" aria-hidden="true"></span>Caricamento richieste…</section></div><section class="card mt">'+`<h3>Crea richiesta di prelievo</h3><p class="small">La richiesta prenota il saldo, ma non invia fondi esterni.</p><form id="adminCreateForm"><label for="adminCreateUser">Utente</label><select id="adminCreateUser" required><option value="">— Seleziona —</option>${users.map(u=>`<option value="${esc(u.user_id)}">${esc(u.email||u.user_id)}</option>`).join('')}</select><label for="adminCurrency">Valuta</label><select id="adminCurrency"><option>EUR</option><option>BTC</option><option>ETH</option><option>USDT</option></select><label for="adminAmount">Importo</label><input id="adminAmount" type="number" min="0.000000000001" step="any" required><label for="adminDestinationType">Destinazione</label><select id="adminDestinationType"><option value="bank">IBAN bancario</option><option value="crypto">Indirizzo crypto</option></select><label for="adminDestinationAddress">IBAN / indirizzo</label><input id="adminDestinationAddress" maxlength="256" required><label for="adminDestinationNetwork">Rete crypto (se applicabile)</label><input id="adminDestinationNetwork" maxlength="80"><label for="adminDestinationName">Destinatario</label><input id="adminDestinationName" maxlength="120"><label for="adminOperationDate">Data e ora</label><input id="adminOperationDate" type="datetime-local" required><label for="adminNotes">Note</label><textarea id="adminNotes" maxlength="2000"></textarea><div class="mt"><button class="primary" type="submit">Crea richiesta</button></div></form>`+'</section>';
+  workspace.innerHTML='<div id="yeAdmWdMode" style="margin-bottom:16px"></div><div id="yeAdmReqHost"><section class="card yeadm-loading"><span class="yeadm-spin" aria-hidden="true"></span>Caricamento richieste…</section></div><section class="card mt">'+`<h3>Crea richiesta di prelievo</h3><p class="small">La richiesta prenota il saldo, ma non invia fondi esterni.</p><form id="adminCreateForm"><label for="adminCreateUser">Utente</label><select id="adminCreateUser" required><option value="">— Seleziona —</option>${users.map(u=>`<option value="${esc(u.user_id)}">${esc(u.email||u.user_id)}</option>`).join('')}</select><label for="adminCurrency">Valuta</label><select id="adminCurrency"><option>EUR</option><option>BTC</option><option>ETH</option><option>USDT</option></select><label for="adminAmount">Importo</label><input id="adminAmount" type="number" min="0.000000000001" step="any" required><label for="adminDestinationType">Destinazione</label><select id="adminDestinationType"><option value="bank">IBAN bancario</option><option value="crypto">Indirizzo crypto</option></select><label for="adminDestinationAddress">IBAN / indirizzo</label><input id="adminDestinationAddress" maxlength="256" required><label for="adminDestinationNetwork">Rete crypto (se applicabile)</label><input id="adminDestinationNetwork" maxlength="80"><label for="adminDestinationName">Destinatario</label><input id="adminDestinationName" maxlength="120"><label for="adminOperationDate">Data e ora</label><input id="adminOperationDate" type="datetime-local" required><label for="adminNotes">Note</label><textarea id="adminNotes" maxlength="2000"></textarea><div class="mt"><button class="primary" type="submit">Crea richiesta</button></div></form>`+'</section>';
   workspace.querySelector('#adminCreateForm').addEventListener('submit',adminCreate);workspace.querySelector('#adminOperationDate').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16);
+  yeAdmWdModeCard(workspace.querySelector('#yeAdmWdMode'));
   await yeAdmRequestsCard(workspace.querySelector('#yeAdmReqHost'),section);return;
  }
  if(section==='transactions'){
@@ -1792,7 +1887,7 @@ if(section==='users'){await yeAdmUsersSection(workspace);return}
  finally{if(activeAdminSection===section){workspace.removeAttribute('aria-busy');if(section!=='overview')yeAdmRefreshCounts(true)}}
 }
 document.addEventListener('click',event=>{const button=event.target.closest('[data-admin-section]');if(button){if(button.closest('.yeadm-nav')&&button.dataset.adminSection==='users')adminSelectedUser=null;adminSelectSection(button.dataset.adminSection)}const retry=event.target.closest('[data-admin-retry]');if(retry)adminSelectSection(retry.dataset.adminRetry)});
-async function loadAdmin(){if(!session||!isAdmin||location.hash.slice(1).split('?')[0]!=='admin')return;const requested=new URLSearchParams(location.hash.split('?')[1]||'').get('section');const workspace=$('adminWorkspace');if(workspace)await adminSelectSection(adminSections.includes(requested)?requested:activeAdminSection)}
+async function loadAdmin(){if(!session||!isAdmin||location.hash.slice(1).split('?')[0]!=='admin')return;yeAdmDepBell();const requested=new URLSearchParams(location.hash.split('?')[1]||'').get('section');const workspace=$('adminWorkspace');if(workspace)await adminSelectSection(adminSections.includes(requested)?requested:activeAdminSection)}
 window.adminSelectSection=adminSelectSection;
 async function adminPostEntry(event){
  event.preventDefault();if(!isAdmin||!session)return;
@@ -1831,105 +1926,25 @@ async function adminCreate(e){e.preventDefault();if(!isAdmin)return;const form=e
 const pages={dashboard:['Panoramica',dashboard],markets:['Mercati',markets],wallet:['Portafoglio',walletPage],activity:['Attività',activityPage],security:['Sicurezza',security],admin:['Amministrazione',adminPage]};
 function route(){if(!session)return;let page=location.hash.slice(1).split('?')[0];if(page==='admin'&&adminChecked&&!isAdmin)window.history.replaceState(null,'',location.pathname+location.search+'#dashboard');let openSupport=false;if(page==='support'){/* Assistenza: pannello laterale sopra la pagina corrente, che non viene ridisegnata. */const keep=ycPage&&$('pageContent').childElementCount;window.history.replaceState(null,'',location.pathname+location.search+(keep&&ycHash?ycHash:'#dashboard'));if(keep){ycOpenSupport();return}page='dashboard';openSupport=true}ycCloseDrawer();const key=pages[page]&&(page!=='admin'||isAdmin)?page:'dashboard';ycPage=key;ycHash=location.hash||'#'+key;$('pageTitle').textContent=pages[key][0];$('breadcrumb').textContent=pages[key][0].toUpperCase();ycNavMark(key);if(window.YEChart)YEChart.destroy();$('pageContent').innerHTML=pages[key][1]();bindPage();if(key==='activity')activity();if(key==='admin')loadAdmin();if(key==='dashboard'){if(window.YEChart)YEChart.show('yeTvMain',assets.find(a=>a.id===mainAsset)||assets.find(a=>a.ohlc&&a.kraken));yeTrendLoad();yeTickerInit()}if(key==='markets')ycMktAfter();if(key==='wallet')ycLoadDepositCoords();if(openSupport)ycOpenSupport()}window.addEventListener('hashchange',route);
 function bindPage(){yeBindMarkets();yeBindBadge();yeRenderHeat();document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.action)));document.querySelectorAll('[data-trade]').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.trade;if(location.hash!=='#markets')location.hash='markets';else route()}));$('refreshMarkets')?.addEventListener('click',()=>fetchQuotes(true));$('yeOpenSupport')?.addEventListener('click',()=>yeOpenSupport());$('yeOpenSupportSecondary')?.addEventListener('click',()=>yeOpenSupport());document.querySelectorAll('[data-support-topic]').forEach(b=>b.addEventListener('click',()=>yeOpenSupport(b.dataset.supportTopic)));$('tradeAsset')?.addEventListener('change',e=>{selected=e.target.value;route()});ycBindMarkets();ycBindActivity();document.querySelectorAll('#ycWallet [data-yc-op]').forEach(b=>b.addEventListener('click',()=>ycOp(b.dataset.ycOp,b.dataset.cur)))}
+const YEOps_OPEN={swap:'openConvert',withdraw:'openWithdraw',deposit:'openDeposit'};
+// Saldi per i moduli operativi: balance è il totale del wallet, locked_balance la parte riservata ai prelievi in attesa.
+if(window.YEOps)YEOps.init({sb,toast,balance:s=>balance(s),locked:s=>Number(wallet(s)?.locked_balance||0),available:s=>balance(s)-Number(wallet(s)?.locked_balance||0),
+ refresh:async()=>{await loadPrivate();if(session)route()},goActivity:()=>{if(location.hash==='#activity')route();else location.hash='activity'},
+ profileName:()=>profile?.display_name||'',depositAssets:()=>['EUR',...assets.filter(a=>a.depositi).map(a=>a.symbol)]});
 function action(type){
  if(type==='password'){passwordReset();return}
  if(type==='phone'){phoneVerification();return}
  if(['deposit','withdraw','transfer','swap','buy','sell'].includes(type)){openOperation(type);return}
 }
-function openOperation(type){
+function openOperation(type,preset){
+ // Converti, Preleva e Deposita: moduli automatici di ye-operazioni.js (funzioni del database).
+ // Nessun ritorno al vecchio modulo: se ye-operazioni.js non è caricato si avvisa e basta.
+ if(YEOps_OPEN[type]){if(window.YEOps)YEOps[YEOps_OPEN[type]](preset);else toast('Funzione non disponibile: ricarica la pagina.');return}
  const title={deposit:'Deposito',withdraw:'Prelievo',transfer:'Trasferimento interno',swap:'Conversione',buy:'Acquisto asset',sell:'Vendita asset'}[type];
  const overlay=document.createElement('div');overlay.className='modal-overlay';
  const currencies='<option>EUR</option><option>BTC</option><option>ETH</option><option>USDT</option>';
  const field=(label,html)=>'<label>'+label+html+'</label>';
  const currency=field('Valuta','<select name="currency">'+currencies+'</select>');
- // Il modale Deposito offre solo le monete attive nel catalogo (depositi: true), più l'EUR.
- const depositCurrency=field('Valuta','<select name="currency"><option>EUR</option>'+assets.filter(a=>a.depositi).map(a=>'<option>'+a.symbol+'</option>').join('')+'</select>');
- if(type==='deposit'){
-  overlay.innerHTML='<div class="modal ye-operation" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><button class="modal-close" aria-label="Chiudi">×</button><div class="eyebrow">YOUNGEXCHANGE / OPERAZIONI</div><h3>'+esc(title)+'</h3>'+depositCurrency+'<div class="ye-deposit-zone" id="yeDepositZone" role="status" aria-live="polite"></div><button type="button" class="secondary-btn full mt" id="yeDepositClose">Chiudi</button></div>';
-  document.body.append(overlay);
-  const zone=overlay.querySelector('#yeDepositZone');
-  // loadId invalida le risposte in ritardo: alla chiusura o a un nuovo caricamento, quelle precedenti vengono ignorate.
-  let loadId=0;
-  const close=()=>{loadId++;overlay.remove()};
-  overlay.querySelector('.modal-close').onclick=close;
-  overlay.querySelector('#yeDepositClose').onclick=close;
-  overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
-  const sel=overlay.querySelector('select[name="currency"]');
-  const bindCopy=(btn,text)=>{btn.onclick=async()=>{try{await navigator.clipboard.writeText(text);btn.textContent='Copiato';setTimeout(()=>{btn.textContent='Copia'},2000)}catch(e){toast('Copia non riuscita: copia manualmente.')}}};
-  const walletBox=w=>'<div class="notice" style="border-color:#19e68c"><strong>Il tuo wallet '+esc(w.asset)+'</strong><br>'+
-   'Rete: <strong style="color:#19e68c;font-size:15px;letter-spacing:.5px">'+esc(w.network)+'</strong><br>'+
-   'Indirizzo: <strong class="ye-cw-addr" style="color:#19e68c;font-size:13px;letter-spacing:.3px;word-break:break-all">'+esc(w.address)+'</strong> <button type="button" class="secondary-btn ye-cw-copy" style="padding:6px 12px">Copia</button><br>'+
-   (w.memo?'Memo / tag da indicare: <strong>'+esc(w.memo)+'</strong><br>':'')+
-   '<span class="small">Invia solo '+esc(w.asset)+' sulla rete '+esc(w.network)+'. Un invio su una rete diversa comporta la perdita dei fondi.</span></div>';
-  const loadCoords=async()=>{
-   const myId=++loadId;
-   const cur=sel.value;
-   zone.innerHTML='<div class="ye-deposit-loading"><div class="ye-eur-spinner" aria-hidden="true"></div><p class="small">Stiamo caricando i tuoi dati…</p></div>';
-   const minWait=new Promise(r=>setTimeout(r,800));
-   let data=null,failed=false;
-   try{
-    if(!sb||!session?.user?.id)throw new Error('Sessione non attiva');
-    // RLS restituisce solo le righe attive del cliente autenticato (auth.uid()): nessun ID passato dal browser.
-    if(cur==='EUR'){
-     const res=await sb.from('client_ibans').select('iban,intestatario,banca,causale').eq('active',true).maybeSingle();
-     if(res.error)throw res.error;
-     data=res.data;
-    }else{
-     const res=await sb.from('client_crypto_wallets').select('asset,network,address,memo').eq('asset',cur).eq('active',true);
-     if(res.error)throw res.error;
-     data=res.data||[];
-    }
-   }catch(e){console.warn('Coordinate deposito non disponibili',e);failed=true}
-   await minWait;
-   // Ignora la risposta se il modale è chiuso, se è partito un nuovo caricamento o se la valuta è cambiata.
-   if(myId!==loadId||!zone.isConnected||sel.value!==cur)return;
-   if(failed){
-    zone.innerHTML='<div class="ye-deposit-message ye-fade-in"><p class="small">Non riusciamo a caricare le tue coordinate di pagamento in questo momento. Controlla la connessione e riprova.</p><button type="button" class="secondary-btn" id="yeDepositRetry">Riprova</button></div>';
-    zone.querySelector('#yeDepositRetry').onclick=()=>loadCoords();
-    return;
-   }
-   if(cur!=='EUR'){
-    const rows=(data||[]).filter(w=>w&&w.address);
-    if(!rows.length){
-     zone.innerHTML='<div class="ye-deposit-message ye-fade-in"><p class="small">Nessun wallet '+esc(cur)+' assegnato al tuo conto. Contatta l\'assistenza.</p></div>';
-     return;
-    }
-    const showWallet=w=>{
-     const slot=zone.querySelector('#yeCwWalletSlot');if(!slot)return;
-     slot.innerHTML=walletBox(w);
-     bindCopy(slot.querySelector('.ye-cw-copy'),w.address);
-    };
-    if(rows.length===1){
-     zone.innerHTML='<div class="ye-fade-in" id="yeCwWalletSlot"></div>';
-     showWallet(rows[0]);
-    }else{
-     // Più reti attive (USDT): prima la scelta della rete, poi l'indirizzo di quella rete.
-     zone.innerHTML='<div class="ye-fade-in"><p class="small" style="text-align:center">Hai più reti disponibili per '+esc(cur)+'. Scegli la rete del deposito:</p><div class="btn-row" style="justify-content:center;margin:12px 0 16px">'+rows.map(w=>'<button type="button" class="secondary-btn" data-ye-cw-net="'+esc(w.network)+'">'+esc(w.network)+'</button>').join('')+'</div><div id="yeCwWalletSlot"></div></div>';
-     zone.querySelectorAll('[data-ye-cw-net]').forEach(b=>b.onclick=()=>{
-      zone.querySelectorAll('[data-ye-cw-net]').forEach(x=>x.style.borderColor='');
-      b.style.borderColor='#19e68c';
-      showWallet(rows.find(w=>w.network===b.dataset.yeCwNet));
-     });
-    }
-    return;
-   }
-   if(data&&data.iban){
-    zone.innerHTML='<div class="notice ye-fade-in" id="yeDepositCoords" style="border-color:#19e68c"><strong>Coordinate di pagamento</strong><br>'+
-     'Intestatario: <strong>'+esc(data.intestatario||'')+'</strong><br>'+
-     (data.banca?'Banca: '+esc(data.banca)+'<br>':'')+
-     'IBAN: <strong id="yeDepositIban" style="color:#19e68c;font-size:14px;letter-spacing:.5px">'+esc(ibanGruppi(data.iban))+'</strong> <button type="button" class="secondary-btn" id="yeCopyIban" style="padding:6px 12px">Copia</button><br>'+
-     (data.causale?'Note / causale da indicare: <strong>'+esc(data.causale)+'</strong><br>':'')+
-     '<span class="small">Effettua il bonifico solo da conti a te intestati e indica la causale richiesta.</span></div>';
-    const copy=zone.querySelector('#yeCopyIban');
-    copy.onclick=async()=>{try{await navigator.clipboard.writeText(normalizzaIban(data.iban));copy.textContent='Copiato';setTimeout(()=>{copy.textContent='Copia'},2000)}catch(e){toast('Copia non riuscita: copia l\'IBAN manualmente.')}};
-   }else{
-    zone.innerHTML='<div class="ye-deposit-message ye-fade-in"><p class="small">Nessun IBAN assegnato al tuo conto. Contatta l\'assistenza.</p></div>';
-   }
-  };
-  sel.onchange=()=>loadCoords();
-  loadCoords();
-  return;
- }
  const amount=field('Importo','<input name="amount" type="number" min="0.00000001" step="any" required placeholder="0,00">');
  const common=field('Riferimento / causale','<input name="reference" maxlength="150" placeholder="Riferimento operazione">');
  const destination=type==='transfer'?field('ID destinatario YoungExchange','<input name="recipient" required placeholder="UUID del conto destinatario">'):type==='withdraw'?field('Destinazione del prelievo','<input name="destination" required placeholder="IBAN o indirizzo destinazione">'):'';
