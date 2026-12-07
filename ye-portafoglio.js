@@ -11,8 +11,9 @@
 
   // ---------- Dati statici e funzioni pure ----------
   const DAY = 864e5;
-  // iv = intervallo delle candele Kraken in minuti (massimo 720 candele per richiesta).
-  const PERIODS = { '1G': { ms: DAY, iv: 15 }, '1S': { ms: 7 * DAY, iv: 60 }, '1M': { ms: 30 * DAY, iv: 240 }, '1A': { ms: 365 * DAY, iv: 1440 } };
+  // Periodi accettati da ye_my_portfolio_history (p_range).
+  const PERIODS = ['1G', '1S', '1M', '1A'];
+  const SNAPSHOT_MS = 5 * 60000, HISTORY_TTL = 60000;
   const BASE = ['EUR', 'BTC', 'ETH', 'USDT'];
   const OUTFLOW = /withdraw|swap|convert|sell|buy|transfer|debit|fee/i;
   const EPS = 1e-7;
@@ -45,9 +46,9 @@
     return { total: priced ? total : null, prev: priced && changeOk && prev > 0 ? prev : null };
   }
 
-  // Saldi nel tempo ricostruiti a ritroso dal saldo attuale e dai movimenti del registro.
-  // ok:false se i movimenti non sono interpretabili (portafoglio sconosciuto, importi
-  // senza segno per le uscite, saldo storico negativo): in quel caso nessun grafico.
+  // Coerenza del registro con i saldi attuali (ricostruzione a ritroso): serve a sapere se gli
+  // importi dei movimenti hanno già il segno. ok:false se portafoglio sconosciuto, uscite senza
+  // segno o saldo storico negativo.
   function ledgerHistory(wallets, entries) {
     const cur = new Map((wallets || []).map(w => [w.id, w.currency]));
     const now = {};
@@ -70,53 +71,38 @@
     }
     return { ok: true, now, events };
   }
-  function balancesAt(hist, t) {
-    const b = { ...hist.now };
-    for (const e of hist.events) { if (e.t <= t) break; b[e.c] = (b[e.c] || 0) - e.a; }
-    return b;
-  }
-  // Asset (non EUR) con saldo all'inizio del periodo, oggi o movimentati nel periodo.
-  function neededAssets(hist, start) {
-    const s = new Set();
-    const add = b => { for (const c in b) if (Math.abs(b[c]) > EPS) s.add(c); };
-    add(hist.now); add(balancesAt(hist, start));
-    for (const e of hist.events) { if (e.t <= start) break; s.add(e.c); }
-    s.delete('EUR');
-    return [...s].sort();
-  }
-  // Ultimo prezzo noto all'istante t (serie ordinata per tempo); tol = anticipo ammesso sul primo punto.
-  function priceAt(s, t, tol) {
-    if (!s || !s.length) return null;
-    if (t < s[0].t) return s[0].t - t <= tol ? s[0].v : null;
-    let lo = 0, hi = s.length - 1;
-    while (lo < hi) { const m = (lo + hi + 1) >> 1; if (s[m].t <= t) lo = m; else hi = m - 1; }
-    return s[lo].v;
-  }
-  function gridFor(start, end, step) {
-    const g = [start];
-    for (let t = Math.floor(start / step) * step + step; t < end; t += step) g.push(t);
-    g.push(end);
-    return g;
-  }
-  // Valore del patrimonio in ogni punto: null se manca un prezzo per un asset con saldo.
-  function portfolioSeries(hist, grid, prices, tol) {
-    const b = { ...hist.now }, out = new Array(grid.length);
-    let i = 0;
-    for (let g = grid.length - 1; g >= 0; g--) {
-      const T = grid[g];
-      while (i < hist.events.length && hist.events[i].t > T) { const e = hist.events[i++]; b[e.c] = (b[e.c] || 0) - e.a; }
-      let v = 0;
-      for (const c in b) {
-        const qy = b[c];
-        if (Math.abs(qy) <= EPS) continue;
-        if (c === 'EUR') { v += qy; continue; }
-        const p = priceAt(prices[c], T, tol);
-        if (p == null) return null;
-        v += qy * p;
-      }
-      out[g] = { t: T, v };
+  // Risposta di ye_my_portfolio_history → [{t (ms), v (€)}] in ordine di tempo, solo punti validi.
+  function normHistory(d) {
+    let a = d;
+    if (typeof a === 'string') { try { a = JSON.parse(a); } catch (e) { a = null; } }
+    if (!Array.isArray(a)) return [];
+    const out = [];
+    for (const r of a) {
+      if (!r || r.total_eur == null || r.total_eur === '') continue;
+      const t = typeof r.t === 'number' ? (r.t < 1e12 ? r.t * 1000 : r.t) : Date.parse(r.t), v = Number(r.total_eur);
+      if (Number.isFinite(t) && Number.isFinite(v)) out.push({ t, v });
     }
+    out.sort((x, y) => x.t - y.t);
+    return out.filter((q, i) => i === 0 || q.t !== out[i - 1].t);
+  }
+  // Il punto finale è il patrimonio attuale mostrato in alto (sostituisce eventuali punti non anteriori a "now").
+  function withLive(pts, total, now) {
+    if (total == null || !Number.isFinite(total)) return pts.slice();
+    const out = pts.filter(q => q.t < now);
+    out.push({ t: now, v: total });
     return out;
+  }
+  // Prezzi in euro dal feed per ye_snapshot_my_portfolio; null se nessun prezzo è disponibile.
+  function snapshotPrices(holdings) {
+    const o = {};
+    for (const h of holdings) if (h.c !== 'EUR' && h.price > 0) o[h.c] = h.price;
+    return Object.keys(o).length ? o : null;
+  }
+  // Indice del punto più vicino in orizzontale (xs crescenti).
+  function nearestIndex(xs, x) {
+    let best = 0;
+    for (let i = 1; i < xs.length; i++) if (Math.abs(xs[i] - x) < Math.abs(xs[best] - x)) best = i;
+    return best;
   }
 
   function topMovers(list, n = 4) {
@@ -172,7 +158,7 @@
     return pts.map(p => [(p.t - t0) / tw * w, flat ? h / 2 : h - pad - (p.v - mn) / span * (h - 2 * pad)]);
   }
 
-  const pure = { PERIODS, BASE, pct24, totals, ledgerHistory, balancesAt, neededAssets, priceAt, gridFor, portfolioSeries, topMovers, kindOf, recentActivity, signedAmount, epcPayload, shares, linePoints };
+  const pure = { PERIODS, BASE, pct24, totals, ledgerHistory, normHistory, withLive, snapshotPrices, nearestIndex, topMovers, kindOf, recentActivity, signedAmount, epcPayload, shares, linePoints };
   if (!root.document) return pure;
 
   // ---------- Interfaccia (browser) ----------
@@ -195,8 +181,8 @@
     return '<div class="ywp" id="ywp">' +
       '<div class="ywp-grid"><div class="ywp-col">' +
       '<section class="ywp-card"><div class="ywp-top"><div><div class="ywp-lbl">Patrimonio totale stimato</div><div class="ywp-tot ywp-num" id="ywpTot" aria-live="polite">' + sk('210px', '40px') + '</div><span class="ywp-chg" id="ywpChg" hidden></span></div>' +
-      '<div class="ywp-tabs" id="ywpTabs" role="group">' + Object.keys(PERIODS).map(k => '<button type="button" data-p="' + k + '">' + k + '</button>').join('') + '</div></div>' +
-      '<div class="ywp-chartw" id="ywpChartW"><svg id="ywpChart" viewBox="0 0 600 190" preserveAspectRatio="none" aria-hidden="true"></svg><div class="ywp-chartmsg" id="ywpChartMsg"></div></div>' +
+      '<div class="ywp-tabs" id="ywpTabs" role="group">' + PERIODS.map(k => '<button type="button" data-p="' + k + '">' + k + '</button>').join('') + '</div></div>' +
+      '<div class="ywp-chartw" id="ywpChartW"><svg id="ywpChart" viewBox="0 0 600 190" preserveAspectRatio="none" aria-hidden="true"></svg><span class="ywp-cur" id="ywpCur" hidden></span><span class="ywp-pt" id="ywpPt" hidden></span><div class="ywp-tip ywp-num" id="ywpTip" hidden></div><div class="ywp-chartmsg" id="ywpChartMsg"></div></div>' +
       '<div class="ywp-acts"><button type="button" class="ywp-btn pr" data-action="deposit">Deposita</button><button type="button" class="ywp-btn" data-action="withdraw">Preleva</button><button type="button" class="ywp-btn" data-action="swap">Converti</button><button type="button" class="ywp-btn" data-action="transfer">Trasferisci</button></div></section>' +
       '<section class="ywp-card"><h3>I tuoi asset</h3><div class="ywp-tw"><table class="ywp-t"><thead><tr>' + th + '</tr></thead><tbody id="ywpRows"></tbody></table></div><div class="ywp-note">Prezzi di mercato indicativi.</div></section>' +
       '</div><div class="ywp-col">' +
@@ -300,7 +286,7 @@
       parts.map(p => '<div><span class="ywp-sw" style="background:' + col(p.c) + '"></span><span>' + esc(p.c) + '</span><span class="ywp-num">' + nf(p.share, 1) + '%</span></div>').join('') + '</div>');
   }
 
-  // ---- Grafico del patrimonio ----
+  // ---- Candele Kraken (mini-grafici 7 giorni) ----
   async function krakenOhlc(pair, iv) {
     const key = pair + ':' + iv, ttl = iv <= 15 ? 3e5 : 9e5, c = pxCache.get(key);
     if (c && c.pts && Date.now() - c.at < ttl) return c.pts;
@@ -324,61 +310,76 @@
     pxCache.set(key, Object.assign({}, c || {}, { job }));
     return job;
   }
-  const assetOf = c => (ctx.assets || []).find(x => x.symbol === c) || null;
-
   async function loadPeriod(k) {
-    const my = st, P = PERIODS[k], start = Date.now() - P.ms;
-    const created = Date.parse(ctx.createdAt ? ctx.createdAt() || '' : '');
-    if (!(created <= start)) { st.chart[k] = { state: 'na' }; renderChart(); return; }
-    const need = neededAssets(st.hist, start).map(c => [c, assetOf(c)]);
-    if (need.some(([, a]) => !a || !a.ohlc)) { st.chart[k] = { state: 'na' }; renderChart(); return; }
-    st.chart[k] = { state: 'loading' }; renderChart();
-    try {
-      const series = await Promise.all(need.map(([, a]) => krakenOhlc(a.ohlc, P.iv)));
-      if (my !== st) return;
-      const prices = {};
-      need.forEach(([c], i) => { prices[c] = series[i]; });
-      st.chart[k] = { state: 'ok', prices };
-    } catch (e) {
-      if (my !== st) return;
-      console.warn('Storico prezzi non disponibile', e);
-      st.chart[k] = { state: 'err' };
-    }
+    const my = st, prev = st.chart[k];
+    st.chart[k] = Object.assign({}, prev, { state: prev && prev.pts ? 'ok' : 'loading', busy: true });
+    renderChart();
+    let res;
+    try { res = await ctx.sb.rpc('ye_my_portfolio_history', { p_range: k }); } catch (e) { res = { error: e }; }
+    if (my !== st) return;
+    if (res.error) { console.warn('Storico del patrimonio non disponibile', res.error); st.chart[k] = { state: 'err' }; }
+    else st.chart[k] = { state: 'ok', pts: normHistory(res.data), at: Date.now() };
     renderChart();
   }
-  function computeSeries(k) {
-    const P = PERIODS[k], now = Date.now(), ivMs = P.iv * 60000, prices = {};
-    for (const c in st.chart[k].prices) {
-      const a = assetOf(c), live = a ? Number((ctx.quote(a) || {}).current_price) : NaN;
-      const s = st.chart[k].prices[c].filter(p => p.t <= now);
-      prices[c] = live > 0 ? s.concat([{ t: now, v: live }]) : s;
-    }
-    return portfolioSeries(st.hist, gridFor(now - P.ms, now, ivMs), prices, ivMs);
+  // Salva un punto del patrimonio (il database ne tiene al massimo uno ogni 30 minuti).
+  async function snapshot() {
+    const my = st, prices = snapshotPrices(holdings());
+    let res;
+    try { res = await ctx.sb.rpc('ye_snapshot_my_portfolio', prices ? { p_prices: prices } : {}); } catch (e) { res = { error: e }; }
+    if (my !== st) return;
+    if (res.error) { console.warn('Punto del patrimonio non salvato', res.error); return; }
+    for (const k in st.chart) if (st.chart[k].at) st.chart[k].at = 0;
+    renderChart();
   }
+  function startSnapshots() {
+    const my = st;
+    // All'apertura si attendono i prezzi del feed (al massimo 15 s), poi un punto ogni 5 minuti.
+    const first = () => {
+      if (my !== st) return;
+      if (totals(holdings()).total != null || Date.now() - st.t0 > 15000) snapshot();
+      else st.snapWait = setTimeout(first, 1000);
+    };
+    first();
+    st.snapTimer = setInterval(() => { if (my === st) snapshot(); }, SNAPSHOT_MS);
+  }
+  function hideTip() { ['ywpCur', 'ywpTip'].forEach(id => { const el = $(id); if (el) el.hidden = true; }); }
   function renderChart() {
-    const svg = $('ywpChart'), msg = $('ywpChartMsg'), wrap = $('ywpChartW');
+    const svg = $('ywpChart'), msg = $('ywpChartMsg'), wrap = $('ywpChartW'), pt = $('ywpPt');
     if (!svg) return;
     const k = st.period;
     document.querySelectorAll('#ywpTabs [data-p]').forEach(b => { const on = b.dataset.p === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
-    let state = st.histState;
-    if (state === 'ok') {
-      const c = st.chart[k];
-      if (!c) { loadPeriod(k); return; }
-      state = c.state;
-    }
-    let pts = null;
-    if (state === 'ok') { pts = computeSeries(k); if (!pts || !pts.some(p => Math.abs(p.v) > EPS)) state = 'na'; }
-    wrap.classList.toggle('is-loading', state === 'loading');
-    if (state !== 'ok') {
-      setHtml(svg, '');
-      setHtml(msg, state === 'na' ? 'Storico non ancora disponibile' : state === 'err' ? '— <button type="button" class="ywp-btn sm" data-retry="chart">Riprova</button>' : '');
+    const c = st.chart[k];
+    if (!c || (c.state === 'ok' && !c.busy && Date.now() - c.at > HISTORY_TTL)) { loadPeriod(k); return; }
+    const total = totals(holdings()).total;
+    wrap.classList.toggle('is-loading', c.state === 'loading');
+    if (c.state !== 'ok' || c.pts.length < 2) {
+      st.drawn = null; hideTip(); setHtml(svg, '');
+      setHtml(msg, c.state === 'err' ? '— <button type="button" class="ywp-btn sm" data-retry="chart">Riprova</button>' : c.state === 'ok' ? 'Storico in raccolta: il grafico si riempie con il tempo' : '');
+      pt.hidden = !(c.state === 'ok' && total != null);
       return;
     }
+    pt.hidden = true;
     setHtml(msg, '');
-    const xy = linePoints(pts, 600, 190, 15);
-    const d = xy.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    const pts = withLive(c.pts, total, Date.now()), xy = linePoints(pts, 600, 190, 15);
+    st.drawn = { pts, xy };
+    const d = xy.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ');
     setHtml(svg, '<defs><linearGradient id="ywpGf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#27e59a" stop-opacity=".35"/><stop offset="1" stop-color="#27e59a" stop-opacity="0"/></linearGradient></defs>' +
       '<path d="' + d + ' L600 190 L0 190Z" fill="url(#ywpGf)"/><path d="' + d + '" fill="none" stroke="#27e59a" stroke-width="2.2" vector-effect="non-scaling-stroke"/>');
+    if (st.tipX != null) showTip(st.tipX);
+  }
+  // Tooltip: data/ora e importo del punto reale più vicino al puntatore.
+  function showTip(clientX) {
+    const wrap = $('ywpChartW'), cur = $('ywpCur'), tip = $('ywpTip');
+    if (!wrap || !st.drawn) { hideTip(); return; }
+    const r = wrap.getBoundingClientRect();
+    if (!r.width) return;
+    const i = nearestIndex(st.drawn.xy.map(q => q[0]), (clientX - r.left) / r.width * 600);
+    const [x, y] = st.drawn.xy[i], q = st.drawn.pts[i], left = x / 600 * r.width, top = y / 190 * r.height;
+    cur.style.left = left + 'px'; cur.style.setProperty('--y', top + 'px'); cur.hidden = false;
+    tip.textContent = ctx.date(q.t) + ' · ' + eur(q.v);
+    tip.hidden = false;
+    tip.style.left = Math.max(0, Math.min(r.width - tip.offsetWidth, left - tip.offsetWidth / 2)) + 'px';
+    tip.style.top = Math.max(0, top - tip.offsetHeight - 12) + 'px';
   }
 
   // ---- Mini-grafici 7 giorni (candele orarie Kraken) ----
@@ -421,8 +422,7 @@
       console.warn('Movimenti non disponibili', e);
       st.ledger = null; st.hist = null; st.histState = 'err';
     }
-    st.chart = {};
-    renderChart(); renderActs();
+    renderActs();
   }
   async function loadOps() {
     const my = st;
@@ -538,6 +538,12 @@
   }
 
   function bind(host) {
+    const w = $('ywpChartW');
+    if (w) {
+      w.addEventListener('pointermove', e => { if (st) { st.tipX = e.clientX; showTip(e.clientX); } });
+      w.addEventListener('pointerdown', e => { if (st) { st.tipX = e.clientX; showTip(e.clientX); } });
+      w.addEventListener('pointerleave', () => { if (st) { st.tipX = null; hideTip(); } });
+    }
     host.addEventListener('click', e => {
       const t = e.target.closest('button');
       if (!t || !st) return;
@@ -553,8 +559,8 @@
         return;
       }
       const r = t.dataset.retry;
-      if (r === 'chart') { if (st.histState === 'err') { st.histState = 'loading'; renderChart(); loadLedger(); } else { delete st.chart[st.period]; renderChart(); } }
-      else if (r === 'acts') { st.opsState = st.histState = 'loading'; renderActs(); renderChart(); loadOps(); loadLedger(); }
+      if (r === 'chart') { delete st.chart[st.period]; renderChart(); }
+      else if (r === 'acts') { st.opsState = st.histState = 'loading'; renderActs(); loadOps(); loadLedger(); }
       else if (r === 'dep' && st.dep.asset) depRequest(st.dep.asset);
     });
   }
@@ -582,18 +588,18 @@
     unmount();
     const host = $('ywp');
     if (!host || !ctx || !ctx.sb || !ctx.uid()) return;
-    st = { t0: Date.now(), period: '1S', hist: null, histState: 'loading', ledger: null, ops: null, opsState: 'loading', chart: {}, spark: {}, lastTot: null, late: false,
+    st = { t0: Date.now(), period: '1S', hist: null, histState: 'loading', ledger: null, ops: null, opsState: 'loading', chart: {}, drawn: null, tipX: null, snapWait: 0, snapTimer: 0, spark: {}, lastTot: null, late: false,
       dep: { asset: null, state: null, data: null, opt: 0, seq: 0, qr: false, rows: null, qrText: '', err: '' }, ch: null, rt: false, rtTimer: 0, poll: 0 };
     bind(host);
     onPrices(); renderDep(); renderActs();
-    loadLedger(); loadOps(); loadSparks(); subscribe();
+    loadLedger(); loadOps(); loadSparks(); subscribe(); startSnapshots();
     // Riserva se Realtime non è attivo sui saldi: rilettura ogni 60 s a scheda visibile.
     const my = st;
     st.poll = setInterval(() => { if (my === st && !st.rt && !document.hidden) refreshWallets(); }, 60000);
   }
   function unmount() {
     if (!st) return;
-    clearInterval(st.poll); clearTimeout(st.rtTimer);
+    clearInterval(st.poll); clearTimeout(st.rtTimer); clearTimeout(st.snapWait); clearInterval(st.snapTimer);
     if (st.ch && ctx && ctx.sb) { try { ctx.sb.removeChannel(st.ch); } catch (e) { /* già chiuso */ } }
     st = null;
   }

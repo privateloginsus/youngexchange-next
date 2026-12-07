@@ -25,6 +25,12 @@
 #appScreen .ywp-chartw svg{width:100%;height:100%;display:block}
 #appScreen .ywp-chartmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;color:var(--ywp-m);font-weight:600;text-align:center;pointer-events:none}
 #appScreen .ywp-chartmsg:empty{display:none}
+#appScreen .ywp-chartw{touch-action:pan-y}
+#appScreen .ywp-cur{position:absolute;top:0;bottom:0;width:1px;margin-left:-.5px;background:rgba(39,229,154,.35);pointer-events:none}
+#appScreen .ywp-cur::after{content:"";position:absolute;left:-4.5px;top:calc(var(--y,0px) - 5px);width:10px;height:10px;border-radius:50%;background:var(--ywp-g);box-shadow:0 0 0 3px rgba(39,229,154,.25),0 0 10px var(--ywp-g)}
+#appScreen .ywp-pt{position:absolute;right:0;top:50%;width:10px;height:10px;margin:-5px -5px 0 0;border-radius:50%;background:var(--ywp-g);box-shadow:0 0 0 3px rgba(39,229,154,.25),0 0 10px var(--ywp-g);pointer-events:none}
+#appScreen .ywp-tip{position:absolute;z-index:2;padding:6px 10px;border:1px solid var(--ywp-line);border-radius:10px;background:#0b1c15f2;color:var(--ywp-t);font-size:12px;font-weight:700;box-shadow:0 8px 24px #0008;pointer-events:none}
+#appScreen .ywp-chartw :is(.ywp-cur,.ywp-pt,.ywp-tip)[hidden]{display:none}
 #appScreen .ywp-chartmsg button{pointer-events:auto}
 #appScreen .ywp-chartw.is-loading{background:linear-gradient(90deg,rgba(255,255,255,.03) 25%,rgba(255,255,255,.08) 50%,rgba(255,255,255,.03) 75%);background-size:200% 100%;animation:ywpSh 1.4s linear infinite}
 #appScreen .ywp-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}

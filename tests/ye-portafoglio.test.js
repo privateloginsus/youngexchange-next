@@ -21,30 +21,29 @@ eq(W.totals([...H, { c: 'ETH', qty: 1, price: 2000, pct: null }]).prev, null, 'v
 eq(W.totals([...H, { c: 'ETH', qty: 1, price: null, pct: 1 }]).total, null, 'totale non calcolabile senza prezzo');
 eq(W.totals([...H, { c: 'ETH', qty: 0, price: null, pct: null }]).total, 20100, 'asset a saldo zero ignorato');
 
-// Storico saldi dal registro
+// Coerenza del registro (segno degli importi nelle attività)
 const wallets = [{ id: 'w1', currency: 'EUR', balance: 50 }, { id: 'w2', currency: 'BTC', balance: 0.1 }];
 const ledger = [
   { wallet_id: 'w1', amount: 100, operation_type: 'deposit', created_at: '2026-01-01T00:00:00Z' },
   { wallet_id: 'w1', amount: -50, operation_type: 'swap', created_at: '2026-01-02T00:00:00Z' },
   { wallet_id: 'w2', amount: 0.1, operation_type: 'swap', created_at: '2026-01-02T00:00:00Z' }
 ];
-const h = W.ledgerHistory(wallets, ledger);
-eq(h.ok, true, 'registro coerente');
-eq(W.balancesAt(h, Date.parse('2026-01-01T12:00:00Z')), { EUR: 100, BTC: 0 }, 'saldi a metà periodo');
-eq(W.balancesAt(h, Date.parse('2025-12-31T00:00:00Z')), { EUR: 0, BTC: 0 }, 'saldi prima del primo movimento');
-eq(W.ledgerHistory(wallets, [{ wallet_id: 'w1', amount: 50, operation_type: 'withdrawal', created_at: '2026-01-01T00:00:00Z' }]).ok, false, 'uscite senza segno: storico non affidabile');
-eq(W.ledgerHistory(wallets, [{ wallet_id: 'w1', amount: 80, operation_type: 'deposit', created_at: '2026-01-01T00:00:00Z' }]).ok, false, 'saldo storico negativo: storico non affidabile');
-eq(W.ledgerHistory(wallets, [{ wallet_id: 'zz', amount: 1, operation_type: 'deposit', created_at: '2026-01-01T00:00:00Z' }]).ok, false, 'portafoglio sconosciuto');
-eq(W.neededAssets(h, Date.parse('2025-12-01T00:00:00Z')), ['BTC'], 'asset da prezzare nel periodo');
+eq(W.ledgerHistory(wallets, ledger).ok, true, 'registro coerente');
+eq(W.ledgerHistory(wallets, [{ wallet_id: 'w1', amount: 50, operation_type: 'withdrawal', created_at: '2026-01-01T00:00:00Z' }]).ok, false, 'uscite senza segno');
+eq(W.ledgerHistory(wallets, [{ wallet_id: 'w1', amount: 80, operation_type: 'deposit', created_at: '2026-01-01T00:00:00Z' }]).ok, false, 'saldo storico negativo');
 
-// Serie del patrimonio con prezzi reali
-const T0 = Date.parse('2026-01-01T12:00:00Z'), T1 = Date.parse('2026-01-02T12:00:00Z');
-const prices = { BTC: [{ t: Date.parse('2026-01-01T00:00:00Z'), v: 400 }, { t: Date.parse('2026-01-02T06:00:00Z'), v: 500 }] };
-eq(W.portfolioSeries(h, [T0, T1], prices, 0), [{ t: T0, v: 100 }, { t: T1, v: 100 }], 'valore = saldi × prezzi in ogni punto');
-eq(W.portfolioSeries(h, [T0, T1], {}, 0), null, 'nessuna serie senza prezzi per un asset con saldo');
-eq(W.priceAt(prices.BTC, Date.parse('2025-12-31T23:30:00Z'), 3600e3), 400, 'primo prezzo entro la tolleranza');
-eq(W.priceAt(prices.BTC, Date.parse('2025-12-31T00:00:00Z'), 3600e3), null, 'prezzo assente prima della serie');
-eq(W.gridFor(0, 250, 100), [0, 100, 200, 250], 'griglia regolare fino ad adesso');
+// Storico del patrimonio (ye_my_portfolio_history)
+const T1 = Date.parse('2026-01-01T10:00:00Z'), T2 = Date.parse('2026-01-01T10:30:00Z');
+eq(W.normHistory([{ t: '2026-01-01T10:30:00Z', total_eur: '120.5' }, { t: '2026-01-01T10:00:00Z', total_eur: 100 }, { t: 'x', total_eur: 1 }, { t: '2026-01-01T11:00:00Z', total_eur: null }]),
+  [{ t: T1, v: 100 }, { t: T2, v: 120.5 }], 'punti validi in ordine di tempo');
+eq(W.normHistory(JSON.stringify([{ t: T1 / 1000, total_eur: 7 }])), [{ t: T1, v: 7 }], 'risposta JSON e tempo in secondi');
+eq(W.normHistory(null), [], 'risposta vuota');
+eq(W.withLive([{ t: T1, v: 100 }, { t: T2, v: 120 }], 130, T2 + 60000).slice(-1)[0], { t: T2 + 60000, v: 130 }, 'il punto finale è il patrimonio attuale');
+eq(W.withLive([{ t: T1, v: 100 }, { t: T2, v: 120 }], 130, T2), [{ t: T1, v: 100 }, { t: T2, v: 130 }], 'punto non anteriore ad adesso sostituito dal valore attuale');
+eq(W.withLive([{ t: T1, v: 100 }], null, T2), [{ t: T1, v: 100 }], 'senza totale nessun punto aggiunto');
+eq(W.snapshotPrices([{ c: 'EUR', price: 1 }, { c: 'BTC', price: 43848.5 }, { c: 'ETH', price: null }, { c: 'USDT', price: 0.92 }]), { BTC: 43848.5, USDT: 0.92 }, 'prezzi del feed per lo snapshot');
+eq(W.snapshotPrices([{ c: 'EUR', price: 1 }, { c: 'BTC', price: null }]), null, 'nessun prezzo: parametro omesso');
+eq(W.nearestIndex([0, 100, 300, 600], 190), 1, 'punto più vicino al puntatore');
 
 // Mercati in movimento
 eq(W.topMovers([{ sym: 'A', pct: 1 }, { sym: 'B', pct: -9 }, { sym: 'C', pct: null }, { sym: 'D', pct: 5 }, { sym: 'E', pct: 0.5 }, { sym: 'F', pct: 2 }]).map(x => x.sym), ['B', 'D', 'F', 'A'], 'prime 4 per variazione assoluta');
