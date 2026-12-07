@@ -1,0 +1,101 @@
+/* Pagina Portafoglio — stessa grafica di anteprima-portafoglio.html, limitata a #appScreen .ywp */
+#appScreen .ywp{--ywp-p:#08140f;--ywp-p2:#0b1c15;--ywp-line:rgba(60,200,140,.16);--ywp-t:#eafaf2;--ywp-m:#8fb3a2;--ywp-g:#27e59a;--ywp-g2:#14b87a;--ywp-r:#ff6b6b;color:var(--ywp-t);font:14px/1.4 "DM Sans",system-ui,sans-serif;max-width:1280px;margin:0 auto;min-width:0}
+#appScreen .ywp *{box-sizing:border-box}
+#appScreen .ywp-grid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:14px}
+#appScreen .ywp-col{display:grid;gap:14px;min-width:0;align-content:start}
+@media(max-width:900px){#appScreen .ywp-grid{grid-template-columns:minmax(0,1fr)}}
+#appScreen .ywp-card{background:linear-gradient(160deg,var(--ywp-p2),var(--ywp-p));border:1px solid var(--ywp-line);border-radius:18px;padding:18px;min-width:0}
+#appScreen .ywp h3{margin:0 0 12px;font:700 16px/1.3 "DM Sans",system-ui,sans-serif;color:var(--ywp-t);letter-spacing:0}
+#appScreen .ywp-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+#appScreen .ywp-h a{color:var(--ywp-g);font-weight:700;font-size:13px;text-decoration:none}
+#appScreen .ywp-h a:hover{text-decoration:underline}
+#appScreen .ywp-lbl{color:var(--ywp-m);font-size:12px}
+#appScreen .ywp-tot{font-size:38px;font-weight:800;letter-spacing:-.02em;margin:2px 0;border-radius:10px;min-height:46px}
+#appScreen .ywp-num{font-variant-numeric:tabular-nums;white-space:nowrap}
+#appScreen .ywp-chg{display:inline-flex;gap:6px;align-items:center;font-weight:700;font-size:13px;padding:3px 9px;border-radius:99px}
+#appScreen .ywp-chg.up{color:var(--ywp-g);background:rgba(39,229,154,.10)}
+#appScreen .ywp-chg.dn{color:var(--ywp-r);background:rgba(255,107,107,.10)}
+#appScreen .ywp .up{color:var(--ywp-g)}
+#appScreen .ywp .dn{color:var(--ywp-r)}
+#appScreen .ywp-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-start}
+#appScreen .ywp-tabs{display:flex;gap:4px;background:rgba(255,255,255,.04);padding:3px;border-radius:10px;margin:0;border:0}
+#appScreen .ywp-tabs button{border:0;background:none;color:var(--ywp-m);padding:5px 11px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer;box-shadow:none}
+#appScreen .ywp-tabs button.on{background:rgba(39,229,154,.16);color:var(--ywp-g)}
+#appScreen .ywp-chartw{position:relative;margin-top:10px;height:230px;border-radius:12px}
+#appScreen .ywp-chartw svg{width:100%;height:100%;display:block}
+#appScreen .ywp-chartmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;color:var(--ywp-m);font-weight:600;text-align:center;pointer-events:none}
+#appScreen .ywp-chartmsg:empty{display:none}
+#appScreen .ywp-chartmsg button{pointer-events:auto}
+#appScreen .ywp-chartw.is-loading{background:linear-gradient(90deg,rgba(255,255,255,.03) 25%,rgba(255,255,255,.08) 50%,rgba(255,255,255,.03) 75%);background-size:200% 100%;animation:ywpSh 1.4s linear infinite}
+#appScreen .ywp-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+#appScreen .ywp-btn{border:1px solid var(--ywp-line);background:rgba(255,255,255,.03);color:var(--ywp-t);padding:9px 16px;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;transition:border-color .15s,transform .15s;box-shadow:none;width:auto;margin:0}
+#appScreen .ywp-btn:hover{border-color:var(--ywp-g);transform:translateY(-1px)}
+#appScreen .ywp-btn.pr{background:linear-gradient(135deg,var(--ywp-g),var(--ywp-g2));color:#03140d;border:0}
+#appScreen .ywp-btn.sm{padding:6px 11px;border-radius:10px;font-size:13px}
+#appScreen .ywp :is(button,a):focus-visible{outline:2px solid #80ffd0;outline-offset:2px}
+#appScreen .ywp-tw{overflow-x:auto;-webkit-overflow-scrolling:touch}
+#appScreen .ywp-t{width:100%;min-width:640px;border-collapse:collapse}
+#appScreen .ywp-t th{font-size:11px;letter-spacing:.1em;color:var(--ywp-m);text-align:right;padding:6px 8px;font-weight:700;border:0}
+#appScreen .ywp-t td{padding:12px 8px;border:0;border-top:1px solid rgba(255,255,255,.05);text-align:right;vertical-align:middle;font-size:14px;color:var(--ywp-t)}
+#appScreen .ywp-t th:first-child,#appScreen .ywp-t td:first-child{text-align:left}
+#appScreen .ywp-as{display:flex;align-items:center;gap:10px}
+#appScreen .ywp-as small{display:block;color:var(--ywp-m);font-size:12px}
+#appScreen .ywp-ic{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;font-size:13px;flex:none}
+#appScreen .ywp-pc{font-weight:700}
+#appScreen .ywp-share{min-width:90px}
+#appScreen .ywp-bar{height:5px;background:rgba(255,255,255,.06);border-radius:9px;overflow:hidden;min-width:70px;margin-top:5px}
+#appScreen .ywp-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--ywp-g2),var(--ywp-g));transition:width .3s}
+#appScreen .ywp-mini{width:86px;height:30px;display:block;margin-left:auto}
+#appScreen .ywp-rb{white-space:nowrap}
+#appScreen .ywp-note{font-size:11px;color:var(--ywp-m);margin-top:12px}
+#appScreen .ywp-donutw{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+#appScreen .ywp-donut{flex:none}
+#appScreen .ywp-leg{flex:1;min-width:150px;display:grid;gap:8px}
+#appScreen .ywp-leg div{display:flex;align-items:center;gap:8px}
+#appScreen .ywp-leg span:last-child{margin-left:auto;font-weight:700}
+#appScreen .ywp-sw{width:10px;height:10px;border-radius:3px;flex:none}
+#appScreen .ywp-act{display:flex;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,.05);align-items:center}
+#appScreen .ywp-act:first-child{border-top:0}
+#appScreen .ywp-ai{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:rgba(39,229,154,.10);color:var(--ywp-g);flex:none}
+#appScreen .ywp-grow{min-width:0;flex:1}
+#appScreen .ywp-act b{display:block}
+#appScreen .ywp-act small{color:var(--ywp-m)}
+#appScreen .ywp-v{margin-left:auto;text-align:right;font-weight:700}
+#appScreen .ywp-dep{display:grid;gap:10px}
+#appScreen .ywp-sel{display:flex;gap:6px;flex-wrap:wrap}
+#appScreen .ywp-sel button{border:1px solid var(--ywp-line);background:none;color:var(--ywp-m);padding:6px 12px;border-radius:99px;font:inherit;font-weight:700;cursor:pointer;width:auto;margin:0;box-shadow:none}
+#appScreen .ywp-sel button.on{color:var(--ywp-g);border-color:var(--ywp-g);background:rgba(39,229,154,.08)}
+#appScreen .ywp-nets{margin-bottom:4px}
+#appScreen .ywp-nets button{padding:4px 10px;font-size:12px}
+#appScreen .ywp-box{border:1px dashed var(--ywp-line);border-radius:14px;padding:14px;min-height:92px;display:flex;flex-direction:column;justify-content:center;gap:10px;min-width:0}
+#appScreen .ywp-box[hidden]{display:none}
+#appScreen .ywp-kv{display:grid;gap:4px;min-width:0}
+#appScreen .ywp-kvv{display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-width:0}
+#appScreen .ywp-kvv .ywp-addr{flex:1 1 180px;min-width:0}
+#appScreen .ywp-kvv .ywp-row{flex:none;flex-wrap:nowrap}
+#appScreen .ywp-row{display:flex;gap:8px;flex-wrap:wrap}
+#appScreen .ywp-addr{font-family:ui-monospace,monospace;word-break:break-all;background:rgba(255,255,255,.04);padding:9px;border-radius:10px;font-size:13px}
+#appScreen .ywp-pend{display:flex;gap:12px;align-items:center}
+#appScreen .ywp-spin{width:26px;height:26px;border:3px solid rgba(39,229,154,.2);border-top-color:var(--ywp-g);border-radius:50%;animation:ywpSp 1s linear infinite;flex:none}
+@keyframes ywpSp{to{transform:rotate(360deg)}}
+#appScreen .ywp-qr{background:#fff;border-radius:12px;padding:8px;width:min(220px,100%);align-self:center}
+#appScreen .ywp-qr[hidden]{display:none}
+#appScreen .ywp-qr svg{display:block;width:100%;height:auto}
+#appScreen .ywp-mv{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-top:1px solid rgba(255,255,255,.05)}
+#appScreen .ywp-mv:first-child{border-top:0}
+#appScreen .ywp-mv span.up,#appScreen .ywp-mv span.dn{font-weight:700}
+#appScreen .ywp-empty{color:var(--ywp-m);margin:0;display:flex;align-items:center;gap:10px}
+#appScreen .ywp-sk{display:inline-block;vertical-align:middle;border-radius:8px;background:linear-gradient(90deg,rgba(255,255,255,.04) 25%,rgba(255,255,255,.10) 50%,rgba(255,255,255,.04) 75%);background-size:200% 100%;animation:ywpSh 1.4s linear infinite;max-width:100%}
+#appScreen .ywp-leg .ywp-sk{display:block}
+#appScreen .ywp-skc{width:150px;height:150px;border-radius:50%;flex:none}
+@keyframes ywpSh{to{background-position:-200% 0}}
+#appScreen .ywp-flash{animation:ywpFl .6s}
+@keyframes ywpFl{from{background:rgba(39,229,154,.25)}}
+@media(max-width:600px){
+ #appScreen .ywp-card{padding:14px;border-radius:16px}
+ #appScreen .ywp-tot{font-size:30px}
+ #appScreen .ywp-chartw{height:180px}
+ #appScreen .ywp-acts .ywp-btn{flex:1 1 calc(50% - 8px)}
+ #appScreen .ywp-donut{width:120px;height:120px}
+}
+@media(prefers-reduced-motion:reduce){#appScreen .ywp :is(.ywp-sk,.ywp-spin,.ywp-flash,.ywp-chartw){animation:none}}
