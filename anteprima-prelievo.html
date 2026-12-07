@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anteprima Prelievo</title>
+<style>
+:root{color-scheme:dark;--em:#19e68c;--ink:#eafff4;--mut:rgba(210,238,225,.64);--line:rgba(70,255,170,.22);--red:#ff6b6f;--amb:#f3c25b}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}
+body{background:radial-gradient(1000px 520px at 70% -10%,#06301f,transparent 60%),#020b08;color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;padding:20px}
+button,input,select{font:inherit;color:inherit}
+.m{width:min(460px,100%);background:linear-gradient(160deg,#07241a,#04130d);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.6),0 0 40px rgba(25,230,140,.08);position:relative;overflow:hidden}
+.m:before{content:"";position:absolute;inset:0;background:radial-gradient(300px 140px at 90% 0,rgba(25,230,140,.14),transparent);pointer-events:none}
+.hd{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px}
+.cr{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--em)}.hd h2{margin:2px 0 0;font-size:22px;letter-spacing:-.02em}
+.x{background:none;border:0;color:var(--mut);font-size:24px;cursor:pointer;line-height:1}
+.box{border:1px solid var(--line);border-radius:16px;padding:12px 14px;background:rgba(0,10,7,.5);transition:.15s}
+.box:focus-within{border-color:var(--em);box-shadow:0 0 0 3px rgba(25,230,140,.14)}
+.box.er{border-color:rgba(255,107,111,.6)}
+.tp{display:flex;justify-content:space-between;color:var(--mut);font-size:12px;margin-bottom:6px}
+.tp button{background:none;border:0;color:var(--em);cursor:pointer;padding:0;font-size:12px}
+.rw{display:flex;gap:10px;align-items:center}
+.rw input{flex:1;min-width:0;background:none;border:0;outline:none;font-size:26px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.rw input::placeholder{color:rgba(210,238,225,.3)}
+.as{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:rgba(25,230,140,.08);border-radius:999px;padding:6px 10px 6px 6px;cursor:pointer;position:relative}
+.as select{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.as i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font:700 9px Inter;font-style:normal;color:#fff}
+.as b{font-weight:600}
+.pc{display:flex;gap:6px;margin-top:10px}.pc button{flex:1;border:1px solid var(--line);background:none;border-radius:9px;padding:5px 0;color:var(--mut);cursor:pointer;font-size:12px}.pc button:hover{color:#fff;border-color:rgba(70,255,170,.5);background:rgba(25,230,140,.08)}
+.sw{display:grid;place-items:center;margin:-10px 0;position:relative;z-index:2}
+.sw button{width:38px;height:38px;border-radius:12px;border:1px solid var(--line);background:#06281c;cursor:pointer;color:var(--em);font-size:17px;transition:.25s}.sw button:hover{background:#0a3a28;transform:rotate(180deg)}
+.er-t{color:var(--red);font-size:12px;min-height:16px;margin:6px 2px 0}
+.info{display:grid;gap:7px;margin:12px 2px;font-size:12.5px;color:var(--mut)}.info div{display:flex;justify-content:space-between;gap:10px}.info b{color:var(--ink);font-weight:500}
+.cd{display:flex;align-items:center;gap:8px}.ring{width:18px;height:18px;transform:rotate(-90deg)}.ring circle{fill:none;stroke-width:3}
+.btn{width:100%;border:0;border-radius:14px;padding:14px;font-weight:700;font-size:15px;cursor:pointer;background:linear-gradient(180deg,#46f0aa,#14c97c 55%,#0c9a5c);color:#021a10;box-shadow:0 0 22px rgba(25,230,140,.3);transition:.15s}
+.btn:hover{filter:brightness(1.06)}.btn:disabled{opacity:.4;cursor:not-allowed;box-shadow:none;filter:none}
+.sec{background:none;border:1px solid var(--line);color:var(--ink);box-shadow:none;margin-top:10px;font-weight:500}
+.sp{width:16px;height:16px;border:2px solid rgba(2,26,16,.3);border-top-color:#021a10;border-radius:50%;display:inline-block;vertical-align:-3px;margin-right:8px;animation:r .7s linear infinite}@keyframes r{to{transform:rotate(360deg)}}
+.ok{text-align:center;padding:8px 0}
+.ck{width:64px;height:64px;border-radius:50%;margin:6px auto 12px;display:grid;place-items:center;border:2px solid var(--em);background:rgba(25,230,140,.12);box-shadow:0 0 30px rgba(25,230,140,.35);animation:pop .5s cubic-bezier(.2,1.4,.4,1)}@keyframes pop{from{transform:scale(.4);opacity:0}}
+.ok h3{margin:0 0 4px;font-size:20px}.ok p{margin:0;color:var(--mut)}
+.rc{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:16px 0;text-align:left;background:rgba(0,10,7,.45)}
+.rc .info{margin:0}
+.pill{font-size:11.5px;color:var(--mut);margin-top:10px;text-align:center}
+.prev{position:fixed;right:12px;bottom:12px;font-size:11px;color:var(--mut);background:rgba(0,0,0,.5);border:1px solid var(--line);border-radius:8px;padding:5px 9px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.fld{margin-top:12px}.fld label{display:block;font-size:12px;color:var(--mut);margin:0 2px 6px}
+.in{width:100%;background:rgba(0,10,7,.5);border:1px solid var(--line);border-radius:14px;padding:12px 14px;outline:none}
+.in:focus{border-color:var(--em);box-shadow:0 0 0 3px rgba(25,230,140,.14)}.in.bad{border-color:rgba(255,107,111,.6)}
+.nets{display:flex;gap:6px;flex-wrap:wrap}.nets button{border:1px solid var(--line);background:none;border-radius:999px;padding:6px 12px;cursor:pointer;color:var(--mut);font-size:12.5px}.nets button.on{background:rgba(25,230,140,.16);color:#fff;border-color:rgba(70,255,170,.55)}
+.warn{border:1px solid rgba(243,194,91,.4);background:rgba(243,194,91,.08);border-radius:12px;padding:9px 12px;font-size:12.5px;color:#f3d58b;margin-top:12px}
+.rv{border:1px solid var(--line);border-radius:14px;padding:6px 14px;margin:14px 0;background:rgba(0,10,7,.45)}
+.rv div{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid rgba(70,255,170,.1)}.rv div:last-child{border:0}.rv span{color:var(--mut)}.rv b{font-weight:500;text-align:right;word-break:break-all}
+.badge{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;border:1px solid rgba(25,230,140,.45);color:var(--em);background:rgba(25,230,140,.1)}
+</style>
+</head>
+<body>
+<div class="m" id="m" role="dialog" aria-modal="true" aria-labelledby="t"></div>
+<div class="prev">Anteprima con dati di esempio</div>
+<script>
+/* DATI DI ESEMPIO (solo anteprima). Sul sito: saldi reali, regole e commissioni dal server. */
+var A={EUR:["Euro","#1c8f66",2],BTC:["Bitcoin","#F7931A",8],ETH:["Ethereum","#627EEA",6],USDT:["Tether","#26A17B",2]};
+var NET={EUR:["SEPA"],BTC:["Bitcoin"],ETH:["Ethereum (ERC-20)"],USDT:["Tron (TRC-20)","Ethereum (ERC-20)","BNB Chain (BEP-20)"]};
+var FEE={EUR:0,BTC:.00005,ETH:.0007,USDT:1}, MIN={EUR:10,BTC:.0002,ETH:.005,USDT:10};
+var BAL={EUR:1250.40,BTC:.0185,ETH:.42,USDT:300};
+var st={c:"EUR",a:"",d:"",n:0,phase:"form",rcp:null};
+var $=function(i){return document.getElementById(i)};
+var nf=function(v,d){return v.toLocaleString("it-IT",{minimumFractionDigits:d===2?2:0,maximumFractionDigits:d})};
+var amt=function(){return parseFloat(String(st.a).replace(",","."))||0};
+function ibanOk(raw){var s=String(raw||"").replace(/\s+/g,"").toUpperCase();if(!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s))return false;if(s.slice(0,2)==="IT"&&s.length!==27)return false;var r=s.slice(4)+s.slice(0,4),rem=0;for(var i=0;i<r.length;i++){var c=r.charCodeAt(i),v=c>=65?String(c-55):r[i];for(var j=0;j<v.length;j++)rem=(rem*10+Number(v[j]))%97}return rem===1}
+function addrOk(){var d=st.d.trim(),n=NET[st.c][st.n];if(st.c==="EUR")return ibanOk(d);if(st.c==="BTC")return /^(bc1[a-z0-9]{25,60}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/.test(d);if(/TRC/.test(n))return /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(d);return /^0x[0-9a-fA-F]{40}$/.test(d)}
+function aerr(){var a=amt();if(!a)return"";if(a<MIN[st.c])return"Importo minimo: "+nf(MIN[st.c],A[st.c][2])+" "+st.c+".";if(a+FEE[st.c]>BAL[st.c]+1e-12)return"Saldo insufficiente: disponibile "+nf(BAL[st.c],A[st.c][2])+" "+st.c+" (commissione inclusa).";return""}
+function derr(){return st.d.trim()&&!addrOk()?(st.c==="EUR"?"IBAN non valido: controlla le cifre.":"Indirizzo non valido per la rete scelta."):""}
+function chip(s){return'<i style="background:'+A[s][1]+'">'+s.slice(0,3)+'</i>'}
+function render(){var m=$("m"),c=st.c,dc=A[c][2];
+ if(st.phase==="ok"){var r=st.rcp;m.innerHTML='<div class="ok"><div class="ck"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#19e68c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></div><h3 id="t">Prelievo registrato</h3><p>'+nf(r.a,A[r.c][2])+' '+r.c+' <span class="badge">'+r.status+'</span></p><div class="rv"><div><span>Destinazione</span><b>'+r.d+'</b></div><div><span>Nuovo saldo '+r.c+'</span><b>'+nf(BAL[r.c],A[r.c][2])+'</b></div><div><span>Riferimento</span><b>PR-'+r.id+'</b></div></div><button class="btn" onclick="alert(\'Anteprima: apre Attività\')">Vai ad Attività</button><button class="btn sec" id="nw">Nuovo prelievo</button></div>';$("nw").onclick=function(){st={c:"EUR",a:"",d:"",n:0,phase:"form"};render()};return}
+ if(st.phase==="review"||st.phase==="busy"){var a=amt(),busy=st.phase==="busy";m.innerHTML='<div class="hd"><div><div class="cr">YoungExchange / Operazioni</div><h2 id="t">Controlla e conferma</h2></div></div><div class="rv"><div><span>Importo</span><b>'+nf(a,dc)+' '+c+'</b></div><div><span>Commissione</span><b>'+(FEE[c]?nf(FEE[c],dc)+" "+c:"Nessuna")+'</b></div><div><span>Totale addebitato</span><b>'+nf(a+FEE[c],dc)+' '+c+'</b></div><div><span>Rete</span><b>'+NET[c][st.n]+'</b></div><div><span>Destinazione</span><b>'+st.d.trim()+'</b></div><div><span>Saldo dopo il prelievo</span><b>'+nf(BAL[c]-a-FEE[c],dc)+' '+c+'</b></div></div><div class="warn">I prelievi non si possono annullare. Controlla bene la destinazione.</div><button class="btn" id="cf" style="margin-top:14px" '+(busy?"disabled":"")+'>'+(busy?'<span class="sp"></span>Elaborazione in corso…':'Conferma prelievo')+'</button><button class="btn sec" id="bk" '+(busy?"disabled":"")+'>Indietro</button>';
+  $("bk").onclick=function(){st.phase="form";render()};$("cf").onclick=function(){st.phase="busy";render();setTimeout(function(){BAL[c]-=a+FEE[c];st.rcp={c:c,a:a,d:st.d.trim(),status:"Completato",id:String(100000+Math.floor(Math.random()*899999))};st.phase="ok";render()},1100)};return}
+ var e1=aerr(),e2=derr(),a=amt(),ok=a&&!e1&&st.d.trim()&&!e2;
+ m.innerHTML='<div class="hd"><div><div class="cr">YoungExchange / Operazioni</div><h2 id="t">Preleva</h2></div><button class="x" aria-label="Chiudi" onclick="alert(\'Anteprima: chiude il modulo\')">×</button></div>'+
+ '<div class="box'+(e1?" er":"")+'"><div class="tp"><span>Importo</span><span>Disponibile: <button id="mx" type="button">'+nf(BAL[c],dc)+' '+c+'</button></span></div><div class="rw"><input id="am" inputmode="decimal" placeholder="0" value="'+st.a+'" autocomplete="off"><label class="as">'+chip(c)+'<b>'+c+'</b> ▾<select id="sc" aria-label="Valuta">'+Object.keys(A).map(function(k){return'<option'+(k===c?" selected":"")+'>'+k+'</option>'}).join("")+'</select></label></div><div class="pc">'+[25,50,75,100].map(function(p){return'<button type="button" data-p="'+p+'">'+(p===100?"Max":p+"%")+'</button>'}).join("")+'</div></div><div class="er-t" role="alert">'+e1+'</div>'+
+ (NET[c].length>1?'<div class="fld"><label>Rete</label><div class="nets">'+NET[c].map(function(n,i){return'<button type="button" data-n="'+i+'" class="'+(i===st.n?"on":"")+'">'+n+'</button>'}).join("")+'</div></div>':'')+
+ '<div class="fld"><label for="ds">'+(c==="EUR"?"IBAN di destinazione":"Indirizzo di destinazione ("+NET[c][st.n]+")")+'</label><input class="in'+(e2?" bad":"")+'" id="ds" value="'+st.d.replace(/"/g,"&quot;")+'" placeholder="'+(c==="EUR"?"IT00 X000 0000 0000 0000 0000 000":"Incolla l\'indirizzo")+'" autocomplete="off" spellcheck="false"><div class="er-t" role="alert">'+e2+'</div></div>'+
+ (c!=="EUR"?'<div class="warn">Invia solo sulla rete «'+NET[c][st.n]+'»: un indirizzo di una rete diversa può far perdere i fondi.</div>':'')+
+ '<div class="info"><div>Commissione<b>'+(FEE[c]?nf(FEE[c],dc)+" "+c:"Nessuna")+'</b></div><div>Riceverai<b>'+(a&&!e1?nf(a,dc)+" "+c:"—")+'</b></div></div><button class="btn" id="rv" '+(ok?"":"disabled")+'>Continua</button>';
+ $("am").oninput=function(){st.a=this.value.replace(/[^0-9.,]/g,"");var p=this.selectionStart;render();var n=$("am");n.focus();n.setSelectionRange(p,p)};
+ $("ds").oninput=function(){st.d=this.value;var p=this.selectionStart;render();var n=$("ds");n.focus();n.setSelectionRange(p,p)};
+ $("sc").onchange=function(){st.c=this.value;st.a="";st.d="";st.n=0;render()};
+ $("mx").onclick=function(){st.a=String(Math.max(0,BAL[c]-FEE[c])).replace(".",",");render()};
+ [].forEach.call(m.querySelectorAll("[data-p]"),function(b){b.onclick=function(){var v=Math.max(0,(BAL[c]-FEE[c])*(+b.dataset.p)/100);st.a=String(+v.toFixed(dc)).replace(".",",");render()}});
+ [].forEach.call(m.querySelectorAll("[data-n]"),function(b){b.onclick=function(){st.n=+b.dataset.n;st.d="";render()}});
+ $("rv").onclick=function(){st.phase="review";render()}}
+render();
+</script>
+</body>
+</html>
