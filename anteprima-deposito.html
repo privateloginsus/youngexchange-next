@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Anteprima Deposito</title>
+<style>
+:root{color-scheme:dark;--em:#19e68c;--ink:#eafff4;--mut:rgba(210,238,225,.64);--line:rgba(70,255,170,.22);--red:#ff6b6f;--amb:#f3c25b}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}
+body{background:radial-gradient(1000px 520px at 70% -10%,#06301f,transparent 60%),#020b08;color:var(--ink);font:14px/1.45 Inter,system-ui,sans-serif;padding:20px clamp(12px,3vw,32px) 50px}
+button,input,select{font:inherit;color:inherit}
+h1{margin:0 0 4px;font-size:22px;letter-spacing:-.02em}.lead{color:var(--mut);margin:0 0 16px;max-width:860px}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start}
+.pane{border:1px dashed var(--line);border-radius:20px;padding:14px;min-width:0}
+.tag{display:inline-block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--em);margin:0 0 10px}
+.m{background:linear-gradient(160deg,#07241a,#04130d);border:1px solid var(--line);border-radius:20px;padding:20px;position:relative;overflow:hidden;min-height:430px}
+.m:before{content:"";position:absolute;inset:0;background:radial-gradient(260px 120px at 90% 0,rgba(25,230,140,.14),transparent);pointer-events:none}
+.cr{font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:var(--em)}h2{margin:2px 0 12px;font-size:21px;letter-spacing:-.02em}
+.mut{color:var(--mut)}
+.as{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ab{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:rgba(0,10,7,.5);border-radius:14px;padding:12px;cursor:pointer;text-align:left;transition:.15s}
+.ab:hover{border-color:rgba(70,255,170,.6);background:rgba(25,230,140,.08)}
+.ab i{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font:700 10px Inter;font-style:normal;color:#fff;flex:none}.ab small{display:block;color:var(--mut);font-size:11.5px}
+.ld{display:grid;place-items:center;text-align:center;padding:26px 6px}
+.sp{width:72px;height:72px;border-radius:50%;border:3px solid rgba(70,255,170,.15);border-top-color:var(--em);border-right-color:rgba(25,230,140,.5);animation:r 1s linear infinite;box-shadow:0 0 28px rgba(25,230,140,.25)}@keyframes r{to{transform:rotate(360deg)}}
+.ld h3{margin:18px 0 4px;font-size:17px}.ld p{margin:0;color:var(--mut);font-size:13px}
+.btn{border:1px solid var(--line);background:rgba(25,230,140,.07);border-radius:11px;padding:10px 14px;cursor:pointer;transition:.15s}.btn:hover{background:rgba(25,230,140,.16)}
+.btn.pri{width:100%;border:0;background:linear-gradient(180deg,#46f0aa,#14c97c 55%,#0c9a5c);color:#021a10;font-weight:700;box-shadow:0 0 20px rgba(25,230,140,.28);padding:13px}.btn.pri:disabled{opacity:.4;cursor:not-allowed;box-shadow:none}
+.btn.sm{padding:6px 11px;font-size:12.5px}
+.dt{border:1px solid var(--line);border-radius:14px;padding:4px 14px;margin:6px 0 12px;background:rgba(0,10,7,.45)}
+.dt div{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(70,255,170,.1)}.dt div:last-child{border:0}.dt span{color:var(--mut);flex:none}.dt b{font-weight:500;text-align:right;word-break:break-all;font-size:13px}
+.warn{border:1px solid rgba(243,194,91,.4);background:rgba(243,194,91,.08);border-radius:12px;padding:9px 12px;font-size:12.5px;color:#f3d58b;margin:10px 0}
+.fade{animation:fi .5s}@keyframes fi{from{opacity:0;transform:translateY(8px)}}
+/* admin */
+.adm{background:rgba(1,10,7,.6);border:1px solid var(--line);border-radius:20px;min-height:430px;overflow:hidden;position:relative}
+.ab2{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}.ab2 b{flex:1}
+.bell{position:relative;width:34px;height:34px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px}
+.bell.on{border-color:var(--amb);animation:bl 1s infinite}@keyframes bl{50%{box-shadow:0 0 0 6px rgba(243,194,91,.25);background:rgba(243,194,91,.18)}}
+.cnt{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#1a0a0b;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px}
+.nf{margin:12px 14px 0;border:1px solid var(--amb);border-radius:14px;padding:11px 14px;background:rgba(243,194,91,.1);display:flex;gap:12px;align-items:center;animation:bl 1.2s infinite}
+.nf b{display:block}.nf small{color:var(--mut)}.nf .sp2{flex:1}
+.ab3{padding:16px}
+.tb{width:100%;border-collapse:collapse}.tb th{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}.tb td{padding:10px 6px;border-bottom:1px solid rgba(70,255,170,.09)}
+.b{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;border:1px solid}.b.wr{color:var(--amb);border-color:rgba(243,194,91,.4);background:rgba(243,194,91,.1)}.b.ok{color:var(--em);border-color:rgba(25,230,140,.4);background:rgba(25,230,140,.1)}
+.f{margin-bottom:11px}.f label{display:block;font-size:12px;color:var(--mut);margin-bottom:5px}
+.in{width:100%;background:rgba(0,10,7,.5);border:1px solid var(--line);border-radius:11px;padding:10px 12px;outline:none}.in:focus{border-color:var(--em);box-shadow:0 0 0 3px rgba(25,230,140,.14)}.in.bad{border-color:rgba(255,107,111,.6)}
+.er{color:var(--red);font-size:12px;min-height:15px}
+.hint{font-size:12px;color:var(--mut);margin-top:12px}
+.reset{background:none;border:0;color:var(--mut);text-decoration:underline;cursor:pointer;font-size:12px}
+@media(max-width:900px){.split{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<h1>Deposito: cliente e amministrazione a confronto</h1>
+<p class="lead">A sinistra il cliente tocca <b>Deposita</b>; a destra l'amministratore vede arrivare la richiesta, inserisce i dati e il cliente li vede comparire da solo. Dati di esempio.</p>
+<div class="split">
+  <div class="pane"><div class="tag">Il cliente (Marco Bianchi)</div><div class="m" id="cl"></div></div>
+  <div class="pane"><div class="tag">L'amministratore</div><div class="adm" id="ad"></div></div>
+</div>
+<p class="hint">Provalo: a sinistra scegli EUR, ETH o USDT (BTC è già assegnato, quindi compare subito). Poi a destra premi Apri e inserisci i dati. <button class="reset" onclick="reset()">Ricomincia</button></p>
+<script>
+/* DATI DI ESEMPIO (solo anteprima) */
+var AS={EUR:["Euro","#1c8f66"],BTC:["Bitcoin","#F7931A"],ETH:["Ethereum","#627EEA"],USDT:["Tether","#26A17B"]};
+var NETS={BTC:["Bitcoin"],ETH:["Ethereum (ERC-20)"],USDT:["Tron (TRC-20)","Ethereum (ERC-20)","BNB Chain (BEP-20)"]};
+var S;function init(){S={view:"pick",asset:null,req:[],data:{BTC:{rete:"Bitcoin",ind:"bc1qesempio0000000000000000000000000"}},open:null,copied:""}}init();
+var $=function(i){return document.getElementById(i)};
+function ibanOk(raw){var s=String(raw||"").replace(/\s+/g,"").toUpperCase();if(!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(s))return false;if(s.slice(0,2)==="IT"&&s.length!==27)return false;var r=s.slice(4)+s.slice(0,4),rem=0;for(var i=0;i<r.length;i++){var c=r.charCodeAt(i),v=c>=65?String(c-55):r[i];for(var j=0;j<v.length;j++)rem=(rem*10+Number(v[j]))%97}return rem===1}
+function addrOk(a,n,d){d=d.trim();if(a==="BTC")return /^(bc1[a-z0-9]{25,60}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/.test(d);if(/TRC/.test(n))return /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(d);return /^0x[0-9a-fA-F]{40}$/.test(d)}
+var ic=function(a){return'<i style="background:'+AS[a][1]+'">'+a.slice(0,3)+'</i>'};
+var time=function(){return new Date().toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})};
+var pendReq=function(){return S.req.filter(function(r){return r.s==="In attesa"})};
+/* ---- cliente ---- */
+function cl(){var m=$("cl"),a=S.asset;
+ if(S.view==="pick"){m.innerHTML='<div class="cr">YoungExchange / Operazioni</div><h2>Deposita</h2><p class="mut" style="margin:0 0 14px">Scegli cosa vuoi depositare.</p><div class="as">'+Object.keys(AS).map(function(k){return'<button class="ab" data-a="'+k+'">'+ic(k)+'<span><b>'+k+'</b><small>'+AS[k][0]+'</small></span></button>'}).join("")+'</div>';
+  [].forEach.call(m.querySelectorAll("[data-a]"),function(b){b.onclick=function(){pick(b.dataset.a)}});return}
+ if(S.view==="wait"){m.innerHTML='<div class="cr">YoungExchange / Operazioni</div><h2>Deposita '+a+'</h2><div class="ld fade"><div class="sp" role="status" aria-label="Caricamento"></div><h3>I tuoi dati sono in caricamento…</h3><p>Stiamo preparando le coordinate per il tuo deposito.<br>Di solito richiede pochi minuti.</p></div><div style="text-align:center"><button class="btn sm" id="cx">Chiudi: ti avvisiamo quando sono pronte</button></div>';
+  $("cx").onclick=function(){alert("Anteprima: si chiude il modulo e, quando i dati sono pronti, il cliente riceve un avviso nell'app.")};return}
+ var d=S.data[a],isE=a==="EUR",rows=isE?[["IBAN",d.iban],["Intestatario",d.int],["Banca",d.banca],["Causale",d.cau]]:[["Valuta",a],["Rete",d.rete],["Indirizzo",d.ind]];
+ m.innerHTML='<div class="cr">YoungExchange / Operazioni</div><h2>Deposita '+a+'</h2><div class="fade"><div class="dt">'+rows.map(function(r,i){return'<div><span>'+r[0]+'</span><b>'+r[1]+'</b><button class="btn sm" data-c="'+i+'">'+(S.copied===r[0]?"Copiato ✓":"Copia")+'</button></div>'}).join("")+'</div>'+
+  (isE?'<div class="warn">Effettua il bonifico solo da conti a te intestati e indica la causale.</div>':'<div class="warn">Invia solo '+a+' sulla rete «'+d.rete+'». Un invio sulla rete sbagliata può far perdere i fondi.</div>')+'<button class="btn pri" id="bk">Fatto</button></div>';
+ [].forEach.call(m.querySelectorAll("[data-c]"),function(b){b.onclick=function(){S.copied=rows[+b.dataset.c][0];cl();setTimeout(function(){S.copied="";cl()},1400)}});$("bk").onclick=function(){S.view="pick";cl()}}
+function pick(a){S.asset=a;if(S.data[a]){S.view="data"}else{S.view="wait";if(!S.req.some(function(r){return r.a===a&&r.s==="In attesa"}))S.req.unshift({id:1000+S.req.length,a:a,c:"Marco Bianchi",t:time(),s:"In attesa"})}render()}
+/* ---- admin ---- */
+function ad(){var p=pendReq(),h='<div class="ab2"><b>Amministrazione · Depositi</b><div class="bell'+(p.length?" on":"")+'" aria-label="Notifiche">🔔'+(p.length?'<span class="cnt">'+p.length+'</span>':'')+'</div></div>';
+ if(S.open){var r=S.open,isE=r.a==="EUR",n=NETS[r.a]?NETS[r.a][r.n||0]:"";
+  h+='<div class="ab3"><button class="reset" id="bk2">‹ Torna alle richieste</button><h2 style="margin-top:8px;font-size:18px">Richiesta di deposito · '+r.a+'</h2><p class="mut" style="margin:0 0 14px">Cliente: '+r.c+' · ricevuta alle '+r.t+'</p>'+
+  (isE?'<div class="f"><label>IBAN</label><input class="in" id="f1" placeholder="IT00 X000 0000 0000 0000 0000 000"><div class="er" id="e1"></div></div><div class="f"><label>Intestatario</label><input class="in" id="f2"></div><div class="f"><label>Banca</label><input class="in" id="f3"></div><div class="f"><label>Causale</label><input class="in" id="f4" value="DEP-'+r.id+'"></div>'
+  :(NETS[r.a].length>1?'<div class="f"><label>Rete</label><select class="in" id="fn">'+NETS[r.a].map(function(x,i){return'<option value="'+i+'"'+(i===(r.n||0)?" selected":"")+'>'+x+'</option>'}).join("")+'</select></div>':'')+'<div class="f"><label>Indirizzo ('+n+')</label><input class="in" id="f1" placeholder="Incolla l\'indirizzo"><div class="er" id="e1"></div></div>')+
+  '<button class="btn pri" id="sv" disabled>Invia al cliente</button></div>';
+  $("ad").innerHTML=h;$("bk2").onclick=function(){S.open=null;ad()};
+  var chk=function(){var v=$("f1").value,ok=isE?(ibanOk(v)&&$("f2").value.trim()&&$("f3").value.trim()):addrOk(r.a,n,v);$("e1").textContent=v&&!(isE?ibanOk(v):addrOk(r.a,n,v))?(isE?"IBAN non valido.":"Indirizzo non valido per la rete scelta."):"";$("f1").classList.toggle("bad",!!$("e1").textContent);$("sv").disabled=!ok};
+  ["f1","f2","f3","f4"].forEach(function(i){if($(i))$(i).oninput=chk});if($("fn"))$("fn").onchange=function(){r.n=+this.value;ad()};
+  $("sv").onclick=function(){S.data[r.a]=isE?{iban:$("f1").value.replace(/\s+/g,"").replace(/(.{4})/g,"$1 ").trim().toUpperCase(),int:$("f2").value.trim(),banca:$("f3").value.trim(),cau:$("f4").value.trim()}:{rete:n,ind:$("f1").value.trim()};r.s="Inviata";S.open=null;if(S.view==="wait"&&S.asset===r.a)S.view="data";render()};return}
+ if(p.length){var q=p[0];h+='<div class="nf" role="alert"><div style="font-size:22px">🔔</div><div><b>Nuova richiesta di deposito</b><small>'+q.c+' · '+q.a+' · alle '+q.t+'</small></div><div class="sp2"></div><button class="btn sm pri" style="width:auto" id="op">Apri</button></div>'}
+ h+='<div class="ab3"><table class="tb"><thead><tr><th>Cliente</th><th>Asset</th><th>Ora</th><th>Stato</th><th></th></tr></thead><tbody>'+(S.req.length?S.req.map(function(r,i){return'<tr><td>'+r.c+'</td><td>'+r.a+'</td><td>'+r.t+'</td><td><span class="b '+(r.s==="In attesa"?"wr":"ok")+'">'+r.s+'</span></td><td>'+(r.s==="In attesa"?'<button class="btn sm" data-o="'+i+'">Apri</button>':'')+'</td></tr>'}).join(""):'<tr><td colspan="5" class="mut" style="padding:24px 6px">Nessuna richiesta. Quando un cliente chiede le coordinate di deposito, compare qui con una notifica.</td></tr>')+'</tbody></table></div>';
+ $("ad").innerHTML=h;var op=$("op");if(op)op.onclick=function(){S.open=pendReq()[0];ad()};[].forEach.call($("ad").querySelectorAll("[data-o]"),function(b){b.onclick=function(){S.open=S.req[+b.dataset.o];ad()}})}
+function render(){cl();if(!S.open||true)ad()}
+function reset(){init();render()}
+render();
+</script>
+</body>
+</html>
