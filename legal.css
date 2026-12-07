@@ -1,0 +1,22 @@
+/* Dati societari (legal-info.js): pagina Termini e condizioni, footer e casella di accettazione. */
+.ye-legal-empty{color:#7f8f88;font-style:italic}
+.ye-legal-dl{display:grid;grid-template-columns:minmax(150px,240px) 1fr;gap:10px 18px;margin:0}
+.ye-legal-dl dt{color:var(--muted,#9fb5aa);font-size:13px}
+.ye-legal-dl dd{margin:0;word-break:break-word}
+.legal .ye-legal-box{border-color:rgba(25,230,140,.35)}
+@media (max-width:560px){.ye-legal-dl{grid-template-columns:1fr;gap:2px}.ye-legal-dl dd{margin-bottom:10px}}
+/* Footer */
+.ye-legal-foot{font-size:11px}
+.ye-legal-foot summary{cursor:pointer;color:inherit;list-style:none}
+.ye-legal-foot summary::-webkit-details-marker{display:none}
+.ye-legal-foot summary::after{content:" ▾"}
+.ye-legal-foot[open] summary::after{content:" ▴"}
+.ye-legal-foot .ye-legal-dl{grid-template-columns:auto 1fr;gap:4px 12px;margin-top:8px;text-align:left;font-size:11px}
+.ye-legal-foot .ye-legal-dl dt{font-size:11px}
+.lg-foot{flex-wrap:wrap;height:auto}
+.lg-foot a{color:rgba(235,255,245,.9);text-decoration:none;border-bottom:1px solid rgba(25,230,140,.5)}
+.lg-foot .ye-legal-foot{max-width:min(520px,100%)}
+/* Registrazione */
+.lg-terms{display:flex;gap:9px;align-items:flex-start;margin:2px 0 12px;font-size:12.5px;line-height:1.45;color:rgba(220,245,232,.78);cursor:pointer;text-align:left}
+.lg-terms input{flex:none;width:16px;height:16px;margin:1px 0 0;accent-color:#19e68c;cursor:pointer}
+.lg-terms a{color:rgba(235,255,245,.95);border-bottom:1px solid rgba(25,230,140,.5);text-decoration:none}
