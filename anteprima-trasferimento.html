@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YoungExchange – Trasferimento (anteprima)</title>
+<style>
+:root{--bg:#030b09;--p:#08140f;--p2:#0b1c15;--line:rgba(60,200,140,.18);--t:#eafaf2;--m:#8fb3a2;--g:#27e59a;--g2:#14b87a;--r:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 70% -10%,rgba(39,229,154,.12),transparent),var(--bg);color:var(--t);font:14px/1.45 "DM Sans",system-ui,sans-serif;display:grid;place-items:center;padding:16px}
+.side{position:fixed;top:12px;right:12px;display:flex;gap:8px;align-items:center;z-index:5}
+.bell{position:relative;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:var(--p2);display:grid;place-items:center;cursor:pointer}
+.bell.on::after{content:"";position:absolute;top:7px;right:8px;width:9px;height:9px;border-radius:50%;background:var(--g);box-shadow:0 0 10px var(--g);animation:pl 1.1s infinite}
+@keyframes pl{50%{opacity:.3}}
+.sw{border:1px solid var(--line);background:var(--p2);color:var(--m);border-radius:10px;padding:8px 12px;font:inherit;font-weight:700;cursor:pointer}
+.m{width:100%;max-width:440px;background:linear-gradient(160deg,var(--p2),var(--p));border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.kick{font-size:11px;letter-spacing:.14em;color:var(--g);font-weight:700}h2{margin:2px 0 4px;font-size:24px}.sub{color:var(--m);margin-bottom:14px}
+.steps{display:flex;gap:6px;margin:10px 0 16px}.steps i{flex:1;height:4px;border-radius:9px;background:rgba(255,255,255,.08)}.steps i.on{background:var(--g)}
+label{display:block;font-size:12px;color:var(--m);font-weight:700;margin:12px 0 6px}
+input,select{width:100%;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:13px;color:var(--t);padding:12px 14px;font:inherit}input:focus{outline:0;border-color:var(--g)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.chip{border:1px solid var(--line);border-radius:99px;padding:5px 11px;font-size:12px;cursor:pointer;color:var(--m);background:none;font-family:inherit;font-weight:700}.chip:hover{border-color:var(--g);color:var(--g)}
+.who{display:flex;gap:12px;align-items:center;border:1px solid var(--g);background:rgba(39,229,154,.07);border-radius:14px;padding:12px;margin-top:10px}
+.av{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--g),var(--g2));color:#03140d;display:grid;place-items:center;font-weight:800;flex:none}
+.err{color:var(--r);font-size:13px;margin-top:8px;min-height:18px}
+.btn{width:100%;border:0;border-radius:14px;padding:14px;font:inherit;font-weight:800;cursor:pointer;margin-top:16px;background:linear-gradient(135deg,var(--g),var(--g2));color:#03140d}.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.g{background:rgba(255,255,255,.05);color:var(--t);border:1px solid var(--line)}
+.amt{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:12px;background:rgba(255,255,255,.03)}
+.amt input{border:0;background:none;font-size:28px;font-weight:800;padding:0;width:100%}.amt select{width:auto;font-weight:800;padding:8px 10px}
+.pc{display:flex;gap:6px;margin-top:8px}.pc button{flex:1;border:1px solid var(--line);background:none;color:var(--t);border-radius:10px;padding:7px;font:inherit;font-weight:700;cursor:pointer}
+.av2{display:flex;justify-content:space-between;color:var(--m);font-size:12px;margin-top:6px}
+.rv{border:1px solid var(--line);border-radius:16px;padding:6px 14px;margin-top:6px}.rv div{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid rgba(255,255,255,.06)}.rv div:first-child{border-top:0}.rv span{color:var(--m)}
+.ok{text-align:center;padding:10px 0}.ck{width:64px;height:64px;border-radius:50%;margin:6px auto 10px;display:grid;place-items:center;font-size:30px;background:rgba(39,229,154,.12);color:var(--g);border:2px solid var(--g);animation:pop .4s}@keyframes pop{from{transform:scale(.4);opacity:0}}
+.toast{position:fixed;top:64px;right:12px;width:290px;background:#0b2a1e;border:1px solid var(--g);border-radius:14px;padding:12px 14px;box-shadow:0 14px 40px rgba(0,0,0,.5);transform:translateY(-12px);opacity:0;transition:.3s;pointer-events:none;z-index:6}.toast.on{transform:none;opacity:1}
+.hint{margin-top:14px;font-size:11px;color:var(--m);text-align:center}
+.pane{display:none}.pane.on{display:block}
+</style></head><body>
+<div class="side"><button class="sw" id="vw">Vista destinatario</button><div class="bell" id="bell" title="Notifiche">🔔</div></div>
+<div class="toast" id="toast"><b>Hai ricevuto un trasferimento</b><br><span id="tb" style="color:var(--m)"></span></div>
+
+<div class="m" id="mod">
+ <div class="kick">YOUNGEXCHANGE / OPERAZIONI</div><h2>Trasferimento interno</h2><div class="sub" id="sub">Invia fondi a un altro conto YoungExchange, in modo istantaneo.</div>
+ <div class="steps"><i class="on" id="s1"></i><i id="s2"></i><i id="s3"></i></div>
+
+ <div class="pane on" id="p1">
+  <label>Email del destinatario</label><input id="em" type="email" placeholder="nome@esempio.it" autocomplete="off">
+  <div class="chips" id="rc"><span style="color:var(--m);font-size:12px;align-self:center">Recenti:</span><button class="chip" data-e="lucia@y.com">l****@y.com</button><button class="chip" data-e="marco@z.it">m****@z.it</button></div>
+  <div id="who"></div><div class="err" id="e1"></div>
+  <button class="btn" id="n1">Cerca destinatario</button>
+ </div>
+
+ <div class="pane" id="p2">
+  <div class="who" style="margin-top:0"><div class="av" id="av">L</div><div><b id="wn">l****@y.com</b><br><small style="color:var(--m)">Conto YoungExchange verificato</small></div></div>
+  <label>Importo e asset</label>
+  <div class="amt"><input id="am" inputmode="decimal" placeholder="0,00"><select id="as"></select></div>
+  <div class="av2"><span id="avl"></span><span id="eq"></span></div>
+  <div class="pc"><button data-p=".25">25%</button><button data-p=".5">50%</button><button data-p=".75">75%</button><button data-p="1">Max</button></div>
+  <label>Riferimento (facoltativo)</label><input id="rf" maxlength="140" placeholder="Es. Cena di sabato">
+  <div class="err" id="e2"></div>
+  <button class="btn" id="n2">Continua</button><button class="btn g" id="b2">Indietro</button>
+ </div>
+
+ <div class="pane" id="p3">
+  <div class="rv" id="rv"></div><div class="err" id="e3"></div>
+  <button class="btn" id="n3">Conferma trasferimento</button><button class="btn g" id="b3">Indietro</button>
+  <div class="hint">Il trasferimento è istantaneo e non si può annullare.</div>
+ </div>
+
+ <div class="pane" id="p4"><div class="ok"><div class="ck">✓</div><h2>Trasferimento inviato</h2><div class="sub" id="okt"></div></div>
+  <div class="rv" id="rc2"></div><button class="btn" id="nw">Nuovo trasferimento</button></div>
+</div>
+<script>
+const BAL={EUR:1250.40,BTC:.0185,ETH:.42,USDT:300,XRP:150};
+const P={EUR:1,BTC:60000,ETH:2500,USDT:.92,XRP:.5};
+const DEC={EUR:2,USDT:2};const nf=(n,d)=>n.toLocaleString('it-IT',{minimumFractionDigits:d,maximumFractionDigits:d,useGrouping:'always'});
+const dec=k=>DEC[k]??8;const fa=(v,k)=>{let t=nf(v,dec(k));return t.includes(',')&&dec(k)>2?t.replace(/0+$/,'').replace(/,$/,''):t};const $=i=>document.getElementById(i);
+const USERS={'lucia@y.com':'l****@y.com','marco@z.it':'m****@z.it','anna@gmail.com':'a****@gmail.com'};
+let to=null,st=1;
+function go(n){st=n;[1,2,3,4].forEach(i=>$('p'+i).classList.toggle('on',i===n));[1,2,3].forEach(i=>$('s'+i).classList.toggle('on',i<=Math.min(n,3)));$('sub').style.display=n===4?'none':''}
+$('rc').onclick=e=>{const c=e.target.closest('.chip');if(c){$('em').value=c.dataset.e;find()}};
+$('as').innerHTML=Object.keys(BAL).map(k=>`<option>${k}</option>`).join('');
+function find(){const e=$('em').value.trim().toLowerCase(),r=$('e1');r.textContent='';$('who').innerHTML='';
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)){r.textContent='Inserisci un indirizzo email valido.';return}
+ if(e==='tu@esempio.it'){r.textContent='Non puoi inviare fondi a te stesso.';return}
+ if(!USERS[e]){r.textContent='Nessun conto YoungExchange verificato con questa email.';return}
+ to={e,m:USERS[e]};$('wn').textContent=to.m;$('av').textContent=to.m[0].toUpperCase();go(2);upd()}
+$('n1').onclick=find;$('em').onkeydown=e=>e.key==='Enter'&&find();
+function upd(){const k=$('as').value,v=parseFloat($('am').value.replace(',','.'))||0;$('avl').textContent='Disponibile: '+nf(BAL[k],dec(k))+' '+k;$('eq').textContent=v?'≈ € '+nf(v*P[k],2):''}
+$('as').onchange=upd;$('am').oninput=upd;
+document.querySelector('.pc').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=$('as').value;$('am').value=nf(BAL[k]*parseFloat(b.dataset.p),dec(k)).replace(/\./g,'');upd()};
+$('b2').onclick=()=>go(1);$('b3').onclick=()=>go(2);
+$('n2').onclick=()=>{const k=$('as').value,v=parseFloat($('am').value.replace(',','.'));$('e2').textContent='';
+ if(!v||v<=0){$('e2').textContent='Inserisci un importo.';return}if(v>BAL[k]){$('e2').textContent='Saldo disponibile insufficiente.';return}
+ if(v*P[k]<1){$('e2').textContent='Importo minimo: 1 € di controvalore.';return}
+ $('rv').innerHTML=`<div><span>A</span><b>${to.m}</b></div><div><span>Importo</span><b>${fa(v,k)} ${k}</b></div><div><span>Controvalore</span><b>€ ${nf(v*P[k],2)}</b></div><div><span>Commissione</span><b>Nessuna</b></div><div><span>Riferimento</span><b>${$('rf').value||'—'}</b></div><div><span>Saldo dopo</span><b>${nf(BAL[k]-v,dec(k))} ${k}</b></div>`;go(3)};
+$('n3').onclick=function(){this.disabled=true;this.textContent='Invio in corso…';setTimeout(()=>{const k=$('as').value,v=parseFloat($('am').value.replace(',','.'));BAL[k]-=v;
+ $('okt').textContent=fa(v,k)+' '+k+' inviati a '+to.m;$('rc2').innerHTML=`<div><span>Codice operazione</span><b>TR-${Math.random().toString(36).slice(2,8).toUpperCase()}</b></div><div><span>Data</span><b>${new Date().toLocaleString('it-IT')}</b></div>`;
+ window._last={v,k};this.disabled=false;this.textContent='Conferma trasferimento';go(4)},900)};
+$('nw').onclick=()=>{$('am').value='';$('rf').value='';$('em').value='';to=null;go(1);upd()};
+$('vw').onclick=()=>{const l=window._last||{v:120,k:'EUR'};$('tb').textContent=fa(l.v,l.k)+' '+l.k+' da m****@x.it';$('toast').classList.add('on');$('bell').classList.add('on');setTimeout(()=>$('toast').classList.remove('on'),4200)};
+$('bell').onclick=()=>$('bell').classList.remove('on');
+upd();
+</script></body></html>
