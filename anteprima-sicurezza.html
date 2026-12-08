@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YoungExchange – Sicurezza e impostazioni (anteprima)</title>
+<style>
+:root{--bg:#030b09;--p:#08140f;--p2:#0b1c15;--line:rgba(60,200,140,.16);--t:#eafaf2;--m:#8fb3a2;--g:#27e59a;--g2:#14b87a;--r:#ff6b6b;--y:#f5c451}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,rgba(39,229,154,.10),transparent),var(--bg);color:var(--t);font:14px/1.45 "DM Sans",system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 50px}
+.kick{font-size:11px;letter-spacing:.14em;color:var(--m);font-weight:700}.kick b{color:var(--g)}h1{margin:2px 0 14px;font-size:26px}
+.nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.nav button{border:0;background:none;color:var(--m);font:inherit;font-weight:700;padding:8px 14px;border-radius:10px;cursor:pointer}.nav button.on{background:rgba(39,229,154,.12);color:var(--g)}
+.grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.col{display:grid;gap:14px;align-content:start;min-width:0}
+.card{background:linear-gradient(160deg,var(--p2),var(--p));border:1px solid var(--line);border-radius:18px;padding:18px;min-width:0}
+h3{margin:0 0 4px;font-size:16px}.sub{color:var(--m);font-size:12px;margin-bottom:10px}
+.row{display:flex;gap:12px;align-items:center;padding:13px 0;border-top:1px solid rgba(255,255,255,.06)}.row:first-of-type{border-top:0}
+.ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:rgba(39,229,154,.10);color:var(--g);flex:none;font-size:16px}
+.ic.w{background:rgba(245,196,81,.12);color:var(--y)}
+.row .tx{flex:1;min-width:0}.row b{display:block}.row small{color:var(--m)}
+.btn{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--t);padding:8px 14px;border-radius:11px;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}.btn:hover{border-color:var(--g)}
+.btn.pr{background:linear-gradient(135deg,var(--g),var(--g2));color:#03140d;border:0}.btn.dg{color:var(--r);border-color:rgba(255,107,107,.3)}
+.pill{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap}.ok{color:var(--g);background:rgba(39,229,154,.10);border:1px solid var(--line)}.wa{color:var(--y);background:rgba(245,196,81,.10);border:1px solid rgba(245,196,81,.3)}
+.sw{width:42px;height:24px;border-radius:99px;background:rgba(255,255,255,.12);position:relative;cursor:pointer;flex:none;transition:.2s;border:0}.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}.sw.on{background:var(--g2)}.sw.on::after{left:21px}
+.score{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.ring{position:relative;width:128px;height:128px;flex:none}.ring svg{transform:rotate(-90deg)}.ring .n{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:28px;font-weight:800}.ring small{display:block;font-size:11px;color:var(--m);font-weight:600}
+.tips{flex:1;min-width:200px;display:grid;gap:8px}.tip{display:flex;gap:8px;align-items:center;font-size:13px}.tip i{font-style:normal;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;flex:none}.tip.d i{background:var(--g);color:#03140d}.tip.t i{border:1.5px solid var(--y);color:var(--y)}
+.pane{display:none}.pane.on{display:grid;gap:14px}
+label{display:block;font-size:12px;color:var(--m);margin-bottom:5px;font-weight:600}
+input,select{width:100%;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:11px;color:var(--t);padding:10px 12px;font:inherit}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:560px){.f2{grid-template-columns:1fr}}
+.ev{display:flex;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,.06);align-items:center}.ev:first-of-type{border-top:0}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--g);flex:none}.dot.o{background:var(--m)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:9}.modal.on{display:flex}
+.mb{background:var(--p2);border:1px solid var(--line);border-radius:18px;padding:22px;max-width:380px;width:100%}
+.qr{width:150px;height:150px;margin:12px auto;background:repeating-conic-gradient(#eafaf2 0 25%,#04110c 0 50%) 0 0/30px 30px;border-radius:10px;border:6px solid #eafaf2}
+.code{font-family:ui-monospace,monospace;letter-spacing:.3em;text-align:center;font-size:20px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#0e2a1f;border:1px solid var(--g);padding:10px 16px;border-radius:12px;display:none;z-index:10;font-weight:600}
+.note{font-size:11px;color:var(--m);text-align:center;margin-top:18px}
+</style></head><body><div class="wrap">
+<div class="kick">YOUNGEXCHANGE / <b>SICUREZZA E IMPOSTAZIONI</b></div><h1>Sicurezza e impostazioni</h1>
+<div class="nav" id="nav"><button class="on" data-p="sec">Sicurezza</button><button data-p="pro">Profilo</button><button data-p="pre">Preferenze e notifiche</button><button data-p="pri">Privacy e dati</button></div>
+
+<div class="pane on" id="sec"><div class="grid">
+ <div class="col">
+  <div class="card"><div class="score"><div class="ring"><svg width="128" height="128" viewBox="0 0 42 42"><circle cx="21" cy="21" r="16" fill="none" stroke="rgba(255,255,255,.07)" stroke-width="4"/><circle id="rg" cx="21" cy="21" r="16" fill="none" stroke="#27e59a" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 100.5"/></svg><div class="n"><div><span id="sc">0</span><small>su 100</small></div></div></div>
+   <div class="tips"><h3 style="margin:0">Livello di sicurezza: <span id="lv"></span></h3><div id="tips"></div></div></div></div>
+  <div class="card"><h3>Accesso</h3><div class="sub">Come entri nel tuo conto</div>
+   <div class="row"><div class="ic">🔒</div><div class="tx"><b>Password</b><small>Ultima modifica: 12/11/2026. Ti invieremo un link via email.</small></div><button class="btn" data-t="Link inviato alla tua email">Cambia password</button></div>
+   <div class="row"><div class="ic">🗝</div><div class="tx"><b>Passkey</b><small id="pkd">Nessuna passkey registrata</small></div><button class="btn pr" id="pkb">Aggiungi passkey</button></div>
+   <div class="row"><div class="ic">📱</div><div class="tx"><b>Verifica in due passaggi (app)</b><small id="tfd">Codice a 6 cifre da Google Authenticator, Authy o simili</small></div><button class="btn pr" id="tfb">Attiva</button></div>
+  </div>
+  <div class="card"><h3>Verifica del conto</h3><div class="sub">Necessaria per depositi, prelievi e conversioni</div>
+   <div class="row"><div class="ic">✉</div><div class="tx"><b>Email</b><small>dott.riva1@tuta.com</small></div><span class="pill ok">Verificata</span></div>
+   <div class="row"><div class="ic w">☎</div><div class="tx"><b>Telefono</b><small id="phd">Non collegato</small></div><span class="pill wa" id="php">Non verificato</span><button class="btn" id="phb">Verifica</button></div>
+  </div>
+ </div>
+ <div class="col">
+  <div class="card"><h3>Dispositivi e sessioni</h3><div class="sub">Dove il tuo conto è attualmente aperto</div>
+   <div class="ev"><span class="dot"></span><div style="flex:1"><b>Questo dispositivo</b><br><small style="color:var(--m)">Chrome · Windows · adesso</small></div><span class="pill ok">Attuale</span></div>
+   <div class="ev"><span class="dot o"></span><div style="flex:1"><b>iPhone</b><br><small style="color:var(--m)">Safari · ieri 21:14</small></div></div>
+   <div style="margin-top:12px"><button class="btn dg" data-t="Disconnesso da tutti gli altri dispositivi">Esci da tutti gli altri dispositivi</button></div></div>
+  <div class="card"><h3>Accessi recenti</h3><div class="sub">Controlla che li riconosci tutti</div>
+   <div class="ev"><div class="ic" style="width:30px;height:30px">✓</div><div style="flex:1"><b>Accesso riuscito</b><br><small style="color:var(--m)">Chrome · Windows</small></div><small style="color:var(--m)">oggi 11:58</small></div>
+   <div class="ev"><div class="ic" style="width:30px;height:30px">✓</div><div style="flex:1"><b>Accesso riuscito</b><br><small style="color:var(--m)">Safari · iPhone</small></div><small style="color:var(--m)">ieri 21:14</small></div>
+   <div class="ev"><div class="ic w" style="width:30px;height:30px">!</div><div style="flex:1"><b>Tentativo non riuscito</b><br><small style="color:var(--m)">Password errata</small></div><small style="color:var(--m)">03/12 11:40</small></div></div>
+  <div class="card"><h3>Protezione dei prelievi</h3><div class="sub">Più controllo sui movimenti in uscita</div>
+   <div class="row"><div class="tx"><b>Email di conferma per ogni prelievo</b><small>Ricevi un avviso a ogni richiesta</small></div><button class="sw on" data-sw></button></div>
+   <div class="row"><div class="tx"><b>Blocco prelievi per 24 ore dopo un cambio password</b><small>Protegge dal furto dell'account</small></div><button class="sw on" data-sw></button></div></div>
+ </div></div></div>
+
+<div class="pane" id="pro"><div class="grid"><div class="col"><div class="card"><h3>Dati personali</h3><div class="sub">Questi dati compaiono nel tuo profilo</div>
+ <div class="f2"><div><label>Nome visualizzato</label><input value="Dott. Riva"></div><div><label>Email di accesso</label><input value="dott.riva1@tuta.com" disabled></div>
+ <div><label>Telefono</label><input placeholder="+39 ..."></div><div><label>Paese</label><select><option>Italia</option><option>Germania</option></select></div></div>
+ <div style="margin-top:14px"><button class="btn pr" data-t="Profilo salvato">Salva modifiche</button></div></div></div>
+ <div class="col"><div class="card"><h3>Il tuo conto</h3><div class="row"><div class="tx"><b>Registrato dal</b><small>12/11/2026</small></div></div><div class="row"><div class="tx"><b>ID cliente</b><small>•••• 4F2A</small></div><button class="btn" data-t="ID copiato">Copia</button></div></div></div></div></div>
+
+<div class="pane" id="pre"><div class="grid"><div class="col"><div class="card"><h3>Notifiche email</h3><div class="sub">Scegli cosa ricevere</div>
+ <div class="row"><div class="tx"><b>Operazioni completate</b><small>Conversioni, prelievi, depositi</small></div><button class="sw on" data-sw></button></div>
+ <div class="row"><div class="tx"><b>Dati di deposito pronti</b><small>Quando l'amministrazione assegna IBAN o indirizzo</small></div><button class="sw on" data-sw></button></div>
+ <div class="row"><div class="tx"><b>Nuovo accesso al conto</b><small>Avviso da un dispositivo mai usato</small></div><button class="sw on" data-sw></button></div>
+ <div class="row"><div class="tx"><b>Novità e aggiornamenti</b><small>Funzioni nuove della piattaforma</small></div><button class="sw" data-sw></button></div></div></div>
+ <div class="col"><div class="card"><h3>Preferenze</h3><div class="sub">Come vuoi vedere il sito</div>
+ <div style="display:grid;gap:12px"><div><label>Lingua</label><select><option>Italiano</option><option>English</option></select></div><div><label>Valuta di riferimento</label><select><option>EUR – Euro</option><option>USD – Dollaro</option></select></div>
+ <div><label>Aggiornamento prezzi</label><select><option>Tempo reale</option><option>Ogni 30 secondi</option></select></div></div>
+ <div style="margin-top:14px"><button class="btn pr" data-t="Preferenze salvate">Salva</button></div></div></div></div></div>
+
+<div class="pane" id="pri"><div class="grid"><div class="col"><div class="card"><h3>I tuoi dati</h3><div class="sub">Gestisci le informazioni che abbiamo su di te</div>
+ <div class="row"><div class="ic">⬇</div><div class="tx"><b>Scarica i tuoi dati</b><small>Profilo, saldi e operazioni in un file</small></div><button class="btn" data-t="Richiesta inviata: riceverai il file via email">Richiedi</button></div>
+ <div class="row"><div class="ic">📄</div><div class="tx"><b>Termini e condizioni</b><small>Consulta i documenti legali</small></div><button class="btn">Apri</button></div>
+ <div class="row"><div class="ic">🛡</div><div class="tx"><b>Informativa privacy</b><small>Come trattiamo i tuoi dati</small></div><button class="btn">Apri</button></div></div></div>
+ <div class="col"><div class="card"><h3>Zona sensibile</h3><div class="sub">Azioni che non si possono annullare</div>
+ <div class="row"><div class="tx"><b>Chiudi il conto</b><small>Richiede saldo a zero e verifica dell'identità</small></div><button class="btn dg" data-t="Richiesta di chiusura inviata all'assistenza">Richiedi chiusura</button></div></div></div></div></div>
+
+<div class="note">Anteprima: dati e interazioni di esempio. Le funzioni reali usano l'account Supabase dell'utente.</div></div>
+
+<div class="modal" id="m2"><div class="mb"><h3>Attiva la verifica in due passaggi</h3><div class="sub">1. Scansiona il codice con la tua app. 2. Inserisci il codice a 6 cifre.</div><div class="qr"></div>
+ <input class="code" id="cd" maxlength="6" placeholder="••••••" inputmode="numeric"><div style="display:flex;gap:8px;margin-top:14px;justify-content:flex-end"><button class="btn" id="mc">Annulla</button><button class="btn pr" id="mk">Conferma</button></div></div></div>
+<div class="toast" id="ts"></div>
+<script>
+const st={pk:false,tf:false,ph:false,pw:true,em:true};
+function score(){let s=40,t=[];
+ const it=[['Email verificata',st.em,0],['Password impostata',st.pw,0],['Passkey registrata',st.pk,20],['Verifica in due passaggi',st.tf,25],['Telefono verificato',st.ph,15]];
+ it.forEach(i=>{if(i[1])s+=i[2]});
+ document.getElementById('tips').innerHTML=it.map(i=>`<div class="tip ${i[1]?'d':'t'}"><i>${i[1]?'✓':'!'}</i>${i[0]}${i[1]||!i[2]?'':' <small style="color:var(--m)">+'+i[2]+' punti</small>'}</div>`).join('');
+ document.getElementById('sc').textContent=s;document.getElementById('rg').setAttribute('stroke-dasharray',(s*1.005)+' 100.5');
+ document.getElementById('lv').textContent=s>=85?'Alto':s>=60?'Buono':'Da migliorare';document.getElementById('lv').style.color=s>=60?'var(--g)':'var(--y)'}
+function toast(m){const t=document.getElementById('ts');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2200)}
+document.getElementById('nav').onclick=e=>{const b=e.target.closest('button');if(!b)return;[...b.parentNode.children].forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on',p.id===b.dataset.p))};
+document.addEventListener('click',e=>{const s=e.target.closest('[data-sw]');if(s)s.classList.toggle('on');const t=e.target.closest('[data-t]');if(t)toast(t.dataset.t)});
+document.getElementById('pkb').onclick=function(){st.pk=!st.pk;document.getElementById('pkd').textContent=st.pk?'1 passkey: Chrome su Windows · aggiunta oggi':'Nessuna passkey registrata';this.textContent=st.pk?'Rimuovi':'Aggiungi passkey';this.className=st.pk?'btn dg':'btn pr';toast(st.pk?'Passkey aggiunta':'Passkey rimossa');score()};
+document.getElementById('tfb').onclick=function(){if(st.tf){st.tf=false;this.textContent='Attiva';this.className='btn pr';document.getElementById('tfd').textContent='Codice a 6 cifre da Google Authenticator, Authy o simili';toast('Verifica in due passaggi disattivata');score()}else document.getElementById('m2').classList.add('on')};
+document.getElementById('mc').onclick=()=>document.getElementById('m2').classList.remove('on');
+document.getElementById('mk').onclick=()=>{if(document.getElementById('cd').value.length<6){toast('Inserisci il codice a 6 cifre');return}st.tf=true;document.getElementById('m2').classList.remove('on');const b=document.getElementById('tfb');b.textContent='Disattiva';b.className='btn dg';document.getElementById('tfd').textContent='Attiva · ti verrà chiesto un codice a ogni accesso';toast('Verifica in due passaggi attiva');score()};
+document.getElementById('phb').onclick=function(){st.ph=true;this.style.display='none';const p=document.getElementById('php');p.className='pill ok';p.textContent='Verificato';document.getElementById('phd').textContent='+39 ••• ••• 4821';toast('Telefono verificato');score()};
+score();
+</script></body></html>
