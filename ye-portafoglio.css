@@ -21,17 +21,33 @@
 #appScreen .ywp-tabs{display:flex;gap:4px;background:rgba(255,255,255,.04);padding:3px;border-radius:10px;margin:0;border:0}
 #appScreen .ywp-tabs button{border:0;background:none;color:var(--ywp-m);padding:5px 11px;border-radius:8px;font:inherit;font-weight:600;cursor:pointer;box-shadow:none}
 #appScreen .ywp-tabs button.on{background:rgba(39,229,154,.16);color:var(--ywp-g)}
-#appScreen .ywp-chartw{position:relative;margin-top:10px;height:230px;border-radius:12px}
+#appScreen .ywp-vw{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
+#appScreen .ywp-vw button{border:1px solid var(--ywp-line);background:none;color:var(--ywp-m);padding:6px 12px;border-radius:99px;font:inherit;font-weight:700;font-size:13px;cursor:pointer;box-shadow:none;width:auto;margin:0}
+#appScreen .ywp-vw button.on{color:var(--ywp-g);border-color:var(--ywp-g);background:rgba(39,229,154,.08)}
+#appScreen .ywp-sub{font-size:12px;color:var(--ywp-m);margin-top:8px;min-height:17px}
+#appScreen .ywp-sub b{font-weight:700;white-space:nowrap}
+#appScreen .ywp-chartw{position:relative;margin-top:6px;height:230px;border-radius:12px}
 #appScreen .ywp-chartw svg{width:100%;height:100%;display:block}
-#appScreen .ywp-chartmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;color:var(--ywp-m);font-weight:600;text-align:center;pointer-events:none}
+#appScreen .ywp-chartmsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:10px;color:var(--ywp-m);font-weight:600;text-align:center;padding:20px;pointer-events:none}
 #appScreen .ywp-chartmsg:empty{display:none}
+#appScreen .ywp-cta{display:flex;flex-direction:column;align-items:center;gap:10px}
+#appScreen .ywp-cta .ywp-row{justify-content:center}
 #appScreen .ywp-chartw{touch-action:pan-y}
-#appScreen .ywp-cur{position:absolute;top:0;bottom:0;width:1px;margin-left:-.5px;background:rgba(39,229,154,.35);pointer-events:none}
-#appScreen .ywp-cur::after{content:"";position:absolute;left:-4.5px;top:calc(var(--y,0px) - 5px);width:10px;height:10px;border-radius:50%;background:var(--ywp-g);box-shadow:0 0 0 3px rgba(39,229,154,.25),0 0 10px var(--ywp-g)}
-#appScreen .ywp-pt{position:absolute;right:0;top:50%;width:10px;height:10px;margin:-5px -5px 0 0;border-radius:50%;background:var(--ywp-g);box-shadow:0 0 0 3px rgba(39,229,154,.25),0 0 10px var(--ywp-g);pointer-events:none}
-#appScreen .ywp-tip{position:absolute;z-index:2;padding:6px 10px;border:1px solid var(--ywp-line);border-radius:10px;background:#0b1c15f2;color:var(--ywp-t);font-size:12px;font-weight:700;box-shadow:0 8px 24px #0008;pointer-events:none}
-#appScreen .ywp-chartw :is(.ywp-cur,.ywp-pt,.ywp-tip)[hidden]{display:none}
+#appScreen .ywp-pd{position:absolute;left:calc(100% - 2px);width:12px;height:12px;border-radius:50%;background:var(--ywp-g);transform:translate(-50%,-50%);box-shadow:0 0 0 0 rgba(39,229,154,.6);animation:ywpPu 1.8s infinite;pointer-events:none;--pu:rgba(39,229,154,0)}
+#appScreen .ywp-pd.dn{background:var(--ywp-r);box-shadow:0 0 0 0 rgba(255,107,107,.6);--pu:rgba(255,107,107,0)}
+@keyframes ywpPu{70%{box-shadow:0 0 0 12px var(--pu)}100%{box-shadow:0 0 0 0 var(--pu)}}
+#appScreen .ywp-cur{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.25);pointer-events:none}
+#appScreen .ywp-tip{position:absolute;top:0;z-index:2;background:#04110c;border:1px solid var(--ywp-line);border-radius:10px;padding:6px 10px;font-size:12px;color:var(--ywp-t);white-space:nowrap;pointer-events:none}
+#appScreen .ywp-tip span{color:var(--ywp-m)}
+#appScreen .ywp-chartw :is(.ywp-cur,.ywp-pd,.ywp-tip)[hidden],#appScreen .ywp-ctr[hidden]{display:none}
 #appScreen .ywp-chartmsg button{pointer-events:auto}
+#appScreen .ywp-ch{font-weight:700;margin:14px 0 8px}
+#appScreen .ywp-cr{display:grid;grid-template-columns:54px 1fr 96px;align-items:center;gap:10px;margin:7px 0}
+#appScreen .ywp-cr>.ywp-num{text-align:right;font-weight:700}
+#appScreen .ywp-cb{height:10px;background:rgba(255,255,255,.05);border-radius:9px;position:relative}
+#appScreen .ywp-cb i{position:absolute;top:0;bottom:0;border-radius:9px}
+#appScreen .ywp-cb i.up{background:var(--ywp-g)}
+#appScreen .ywp-cb i.dn{background:var(--ywp-r)}
 #appScreen .ywp-chartw.is-loading{background:linear-gradient(90deg,rgba(255,255,255,.03) 25%,rgba(255,255,255,.08) 50%,rgba(255,255,255,.03) 75%);background-size:200% 100%;animation:ywpSh 1.4s linear infinite}
 #appScreen .ywp-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 #appScreen .ywp-btn{border:1px solid var(--ywp-line);background:rgba(255,255,255,.03);color:var(--ywp-t);padding:9px 16px;border-radius:12px;font:inherit;font-weight:700;cursor:pointer;transition:border-color .15s,transform .15s;box-shadow:none;width:auto;margin:0}
@@ -101,7 +117,9 @@
  #appScreen .ywp-card{padding:14px;border-radius:16px}
  #appScreen .ywp-tot{font-size:30px}
  #appScreen .ywp-chartw{height:180px}
+ #appScreen .ywp-cr{grid-template-columns:44px 1fr 88px;gap:8px}
+ #appScreen .ywp-vw button{flex:1 1 auto}
  #appScreen .ywp-acts .ywp-btn{flex:1 1 calc(50% - 8px)}
  #appScreen .ywp-donut{width:120px;height:120px}
 }
-@media(prefers-reduced-motion:reduce){#appScreen .ywp :is(.ywp-sk,.ywp-spin,.ywp-flash,.ywp-chartw){animation:none}}
+@media(prefers-reduced-motion:reduce){#appScreen .ywp :is(.ywp-sk,.ywp-spin,.ywp-flash,.ywp-chartw,.ywp-pd){animation:none}}

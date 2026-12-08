@@ -45,6 +45,20 @@ eq(W.snapshotPrices([{ c: 'EUR', price: 1 }, { c: 'BTC', price: 43848.5 }, { c: 
 eq(W.snapshotPrices([{ c: 'EUR', price: 1 }, { c: 'BTC', price: null }]), null, 'nessun prezzo: parametro omesso');
 eq(W.nearestIndex([0, 100, 300, 600], 190), 1, 'punto più vicino al puntatore');
 
+// Andamento delle posizioni (quantità attuali × prezzi reali del periodo)
+const s = [{ t: 100, v: 10 }, { t: 200, v: 20 }, { t: 300, v: 30 }];
+eq([W.priceAt(s, 50), W.priceAt(s, 100), W.priceAt(s, 250), W.priceAt(s, 999)], [null, 10, 20, 30], 'prezzo all\'istante');
+const ps = W.positionSeries({ EUR: 100, BTC: 2, ETH: 1, USDT: 0 },
+  { BTC: [{ t: 50, v: 1 }, { t: 100, v: 10 }, { t: 200, v: 12 }], ETH: [{ t: 150, v: 5 }, { t: 250, v: 4 }] },
+  { BTC: 11, ETH: 3, USDT: 0.9 }, 400, 80);
+eq(ps.pts, [{ t: 150, v: 125 }, { t: 200, v: 129 }, { t: 250, v: 128 }, { t: 400, v: 125 }], 'serie dal primo istante comune, ultimo punto ai prezzi attuali');
+eq([ps.changeCents, ps.contrib.map(o => [o.c, o.cents])], [0, [['BTC', 200], ['ETH', -200]]], 'contributi ordinati, somma = variazione');
+const pr = W.positionSeries({ BTC: 1, ETH: 1, USDT: 1 }, { BTC: [{ t: 0, v: 1 }], ETH: [{ t: 0, v: 1 }], USDT: [{ t: 0, v: 1 }] }, { BTC: 1.00333, ETH: 1.00333, USDT: 1.00334 }, 10, 0);
+eq(pr.contrib.reduce((a, o) => a + o.cents, 0), pr.changeCents, 'centesimi dei contributi sommano alla variazione');
+eq(W.positionSeries({ EUR: 50 }, {}, {}, 10, 0), null, 'solo EUR: nessuna curva');
+eq(W.positionSeries({ BTC: 1 }, { BTC: [{ t: 5, v: 1 }] }, { BTC: null }, 10, 0), null, 'senza prezzo attuale nessuna curva');
+eq(W.positionSeries({ BTC: 1 }, { BTC: [{ t: 5, v: 1 }] }, { BTC: 2 }, 10, 6), null, 'nessuna candela nel periodo');
+
 // Mercati in movimento
 eq(W.topMovers([{ sym: 'A', pct: 1 }, { sym: 'B', pct: -9 }, { sym: 'C', pct: null }, { sym: 'D', pct: 5 }, { sym: 'E', pct: 0.5 }, { sym: 'F', pct: 2 }]).map(x => x.sym), ['B', 'D', 'F', 'A'], 'prime 4 per variazione assoluta');
 

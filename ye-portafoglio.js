@@ -1,4 +1,4 @@
-// Pagina Portafoglio (grafica: anteprima-portafoglio.html).
+// Pagina Portafoglio (grafica: anteprima-portafoglio.html; grafico principale: anteprima-portafoglio-v2.html).
 // Solo dati reali: saldi (wallets), movimenti (ledger_entries), richieste (operation_requests),
 // prezzi dal feed mercati di app.js e storico prezzi Kraken OHLC. Nessun valore simulato.
 // Le funzioni pure sono testate in tests/ye-portafoglio.test.js.
@@ -158,7 +158,51 @@
     return pts.map(p => [(p.t - t0) / tw * w, flat ? h / 2 : h - pad - (p.v - mn) / span * (h - 2 * pad)]);
   }
 
-  const pure = { PERIODS, BASE, pct24, totals, ledgerHistory, normHistory, withLive, snapshotPrices, nearestIndex, topMovers, kindOf, recentActivity, signedAmount, epcPayload, shares, linePoints };
+  // Coordinate del grafico principale (come anteprima-portafoglio-v2.html): x nel tempo su 600,
+  // y fra 175 e 15 su 190 con margine del 12% sopra e sotto.
+  function chartXY(pts) {
+    const vs = pts.map(p => p.v), mn = Math.min(...vs), mx = Math.max(...vs), pad = (mx - mn) * .12 || 1;
+    const lo = mn - pad, span = (mx + pad) - lo, t0 = pts[0].t, tw = (pts[pts.length - 1].t - t0) || 1;
+    return pts.map(p => [(p.t - t0) / tw * 600, 175 - (p.v - lo) / span * 160]);
+  }
+
+  // Periodi dell'andamento delle posizioni: intervallo candele Kraken (minuti) e giorni CoinGecko.
+  const POS = { '1G': { ms: DAY, kr: 15, cg: 1 }, '1S': { ms: 7 * DAY, kr: 60, cg: 7 }, '1M': { ms: 30 * DAY, kr: 240, cg: 30 }, '1A': { ms: 365 * DAY, kr: 1440, cg: 365 } };
+  // Prezzo dell'ultimo punto non successivo a t (serie ordinata); null se t precede la serie.
+  function priceAt(s, t) {
+    let lo = 0, hi = s.length - 1, r = -1;
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (s[m].t <= t) { r = m; lo = m + 1; } else hi = m - 1; }
+    return r < 0 ? null : s[r].v;
+  }
+  // Valore delle quantità attuali ai prezzi reali del periodo.
+  // qty {EUR: q, BTC: q, ...}; series {BTC: [{t, v}]} candele in €; live {BTC: prezzo attuale}.
+  // Punti dal primo istante coperto da tutte le serie; l'ultimo (now) usa i prezzi attuali = patrimonio totale.
+  // contrib: quantità × (prezzo attuale − prezzo iniziale), in centesimi la cui somma è la variazione mostrata.
+  // null se manca un dato (nessuna curva inventata).
+  function positionSeries(qty, series, live, now, from) {
+    const cs = Object.keys(qty).filter(c => c !== 'EUR' && qty[c] > 0);
+    if (!cs.length) return null;
+    const eurQ = qty.EUR > 0 ? qty.EUR : 0, ss = {};
+    for (const c of cs) {
+      if (!(live[c] > 0)) return null;
+      const s = (series[c] || []).filter(p => p && Number.isFinite(p.t) && p.v > 0 && p.t >= from && p.t < now).sort((a, b) => a.t - b.t);
+      if (!s.length) return null;
+      ss[c] = s;
+    }
+    const t0 = Math.max(...cs.map(c => ss[c][0].t));
+    const ts = [...new Set(cs.flatMap(c => ss[c].map(p => p.t)))].filter(t => t >= t0).sort((a, b) => a - b);
+    const pts = ts.map(t => ({ t, v: eurQ + cs.reduce((a, c) => a + qty[c] * priceAt(ss[c], t), 0) }));
+    pts.push({ t: now, v: eurQ + cs.reduce((a, c) => a + qty[c] * live[c], 0) });
+    const change = pts[pts.length - 1].v - pts[0].v;
+    const contrib = cs.map(c => ({ c, v: qty[c] * (live[c] - priceAt(ss[c], t0)) }))
+      .sort((a, b) => Math.abs(b.v) - Math.abs(a.v) || a.c.localeCompare(b.c));
+    contrib.forEach(o => { o.cents = Math.round(o.v * 100); });
+    const changeCents = Math.round(change * 100), diff = changeCents - contrib.reduce((a, o) => a + o.cents, 0);
+    if (diff) contrib[0].cents += diff;
+    return { pts, contrib, change, changeCents, pct: pts[0].v > 0 ? change / pts[0].v * 100 : null };
+  }
+
+  const pure = { PERIODS, BASE, POS, pct24, totals, ledgerHistory, normHistory, withLive, snapshotPrices, nearestIndex, topMovers, kindOf, recentActivity, signedAmount, epcPayload, shares, linePoints, chartXY, priceAt, positionSeries };
   if (!root.document) return pure;
 
   // ---------- Interfaccia (browser) ----------
@@ -182,7 +226,10 @@
       '<div class="ywp-grid"><div class="ywp-col">' +
       '<section class="ywp-card"><div class="ywp-top"><div><div class="ywp-lbl">Patrimonio totale stimato</div><div class="ywp-tot ywp-num" id="ywpTot" aria-live="polite">' + sk('210px', '40px') + '</div><span class="ywp-chg" id="ywpChg" hidden></span></div>' +
       '<div class="ywp-tabs" id="ywpTabs" role="group">' + PERIODS.map(k => '<button type="button" data-p="' + k + '">' + k + '</button>').join('') + '</div></div>' +
-      '<div class="ywp-chartw" id="ywpChartW"><svg id="ywpChart" viewBox="0 0 600 190" preserveAspectRatio="none" aria-hidden="true"></svg><span class="ywp-cur" id="ywpCur" hidden></span><span class="ywp-pt" id="ywpPt" hidden></span><div class="ywp-tip ywp-num" id="ywpTip" hidden></div><div class="ywp-chartmsg" id="ywpChartMsg"></div></div>' +
+      '<div class="ywp-vw" id="ywpViews" role="group"><button type="button" class="on" aria-pressed="true" data-v="pos">Andamento delle tue posizioni</button><button type="button" aria-pressed="false" data-v="acc">Storico del conto</button></div>' +
+      '<div class="ywp-sub" id="ywpSub"></div>' +
+      '<div class="ywp-chartw" id="ywpChartW"><svg id="ywpChart" viewBox="0 0 600 190" preserveAspectRatio="none" aria-hidden="true"></svg><span class="ywp-pd" id="ywpPd" hidden></span><span class="ywp-cur" id="ywpCur" hidden></span><div class="ywp-tip" id="ywpTip" hidden></div><div class="ywp-chartmsg" id="ywpChartMsg"></div></div>' +
+      '<div class="ywp-ctr" id="ywpCtr" hidden><div class="ywp-ch">Chi ha mosso il tuo portafoglio</div><div id="ywpCtb"></div></div>' +
       '<div class="ywp-acts"><button type="button" class="ywp-btn pr" data-action="deposit">Deposita</button><button type="button" class="ywp-btn" data-action="withdraw">Preleva</button><button type="button" class="ywp-btn" data-action="swap">Converti</button><button type="button" class="ywp-btn" data-action="transfer">Trasferisci</button></div></section>' +
       '<section class="ywp-card"><h3>I tuoi asset</h3><div class="ywp-tw"><table class="ywp-t"><thead><tr>' + th + '</tr></thead><tbody id="ywpRows"></tbody></table></div><div class="ywp-note">Prezzi di mercato indicativi.</div></section>' +
       '</div><div class="ywp-col">' +
@@ -336,37 +383,141 @@
     // All'apertura si attendono i prezzi del feed (al massimo 15 s), poi un punto ogni 5 minuti.
     const first = () => {
       if (my !== st) return;
-      if (totals(holdings()).total != null || Date.now() - st.t0 > 15000) snapshot();
+      const hs = holdings();
+      if ((totals(hs).total != null && snapshotPrices(hs)) || Date.now() - st.t0 > 15000) snapshot();
       else st.snapWait = setTimeout(first, 1000);
     };
     first();
     st.snapTimer = setInterval(() => { if (my === st) snapshot(); }, SNAPSHOT_MS);
   }
-  function hideTip() { ['ywpCur', 'ywpTip'].forEach(id => { const el = $(id); if (el) el.hidden = true; }); }
-  function renderChart() {
-    const svg = $('ywpChart'), msg = $('ywpChartMsg'), wrap = $('ywpChartW'), pt = $('ywpPt');
-    if (!svg) return;
-    const k = st.period;
-    document.querySelectorAll('#ywpTabs [data-p]').forEach(b => { const on = b.dataset.p === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
-    const c = st.chart[k];
-    if (!c || (c.state === 'ok' && !c.busy && Date.now() - c.at > HISTORY_TTL)) { loadPeriod(k); return; }
-    const total = totals(holdings()).total;
-    wrap.classList.toggle('is-loading', c.state === 'loading');
-    if (c.state !== 'ok' || c.pts.length < 2) {
-      st.drawn = null; hideTip(); setHtml(svg, '');
-      setHtml(msg, c.state === 'err' ? '— <button type="button" class="ywp-btn sm" data-retry="chart">Riprova</button>' : c.state === 'ok' ? 'Storico in raccolta: il grafico si riempie con il tempo' : '');
-      pt.hidden = !(c.state === 'ok' && total != null);
-      return;
+  // ---- Andamento delle posizioni: candele reali (Kraken OHLC, ripiego CoinGecko) ----
+  function cgSeries(id, days) {
+    const key = 'cg:' + id + ':' + days, c = pxCache.get(key);
+    if (c && c.pts && Date.now() - c.at < 9e5) return Promise.resolve(c.pts);
+    if (c && c.job) return c.job;
+    const job = (async () => {
+      const ctrl = new AbortController(), tm = setTimeout(() => ctrl.abort(), 12000);
+      try {
+        const r = await fetch('https://api.coingecko.com/api/v3/coins/' + encodeURIComponent(id) + '/market_chart?vs_currency=eur&days=' + days, { signal: ctrl.signal, headers: { accept: 'application/json' } });
+        if (!r.ok) throw Error('HTTP ' + r.status);
+        const j = await r.json();
+        const pts = (j.prices || []).map(x => ({ t: Number(x[0]), v: Number(x[1]) })).filter(p => Number.isFinite(p.t) && p.v > 0);
+        if (pts.length < 2) throw Error('Serie CoinGecko assente');
+        pxCache.set(key, { at: Date.now(), pts });
+        return pts;
+      } catch (e) { pxCache.delete(key); throw e; }
+      finally { clearTimeout(tm); }
+    })();
+    pxCache.set(key, { job });
+    return job;
+  }
+  async function assetSeries(a, k) {
+    const p = POS[k];
+    if (a.ohlc) {
+      try {
+        const pts = await krakenOhlc(a.ohlc, p.kr), from = Date.now() - p.ms;
+        if (pts.filter(q => q.t >= from && q.t < Date.now()).length >= 2) return pts;
+      } catch (e) { /* ripiego CoinGecko */ }
     }
-    pt.hidden = true;
-    setHtml(msg, '');
-    const pts = withLive(c.pts, total, Date.now()), xy = linePoints(pts, 600, 190, 15);
+    if (!a.id) throw Error('Storico non disponibile per ' + a.symbol);
+    return cgSeries(a.id, p.cg);
+  }
+  const posTtl = k => POS[k].kr <= 15 ? 3e5 : 9e5;
+  function loadPos(k, held, key) {
+    const my = st, prev = st.pos[k], keep = prev && prev.key === key && prev.state === 'ok';
+    st.pos[k] = Object.assign({}, keep ? prev : { state: 'loading' }, { key, busy: true });
+    Promise.all(held.map(async h => { if (!h.a) throw Error('Asset sconosciuto ' + h.c); return assetSeries(h.a, k); }))
+      .then(arr => {
+        if (my !== st || !st.pos[k] || st.pos[k].key !== key) return;
+        st.pos[k] = { state: 'ok', key, at: Date.now(), series: Object.fromEntries(held.map((h, i) => [h.c, arr[i]])) };
+        renderChart();
+      })
+      .catch(e => {
+        if (my !== st || !st.pos[k] || st.pos[k].key !== key) return;
+        console.warn('Storico prezzi non disponibile', e);
+        st.pos[k] = keep ? Object.assign({}, prev, { busy: false, at: Date.now() }) : { state: 'err', key };
+        renderChart();
+      });
+  }
+
+  // ---- Grafico principale (due viste, grafica anteprima-portafoglio-v2.html) ----
+  const RETRY = '<button type="button" class="ywp-btn sm" data-retry="chart">Riprova</button>';
+  function hideTip() { ['ywpCur', 'ywpTip'].forEach(id => { const el = $(id); if (el) el.hidden = true; }); }
+  function clearChart(msg) {
+    st.drawn = null; hideTip();
+    setHtml($('ywpChart'), '');
+    $('ywpPd').hidden = true;
+    setHtml($('ywpChartMsg'), msg || '');
+  }
+  // Linea con area sfumata: verde se il periodo è positivo, rossa se negativo.
+  function draw(pts, up, dot) {
+    const xy = chartXY(pts), col = up ? '#27e59a' : '#ff6b6b', pd = $('ywpPd');
     st.drawn = { pts, xy };
+    setHtml($('ywpChartMsg'), '');
     const d = xy.map((q, i) => (i ? 'L' : 'M') + q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join(' ');
-    setHtml(svg, '<defs><linearGradient id="ywpGf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#27e59a" stop-opacity=".35"/><stop offset="1" stop-color="#27e59a" stop-opacity="0"/></linearGradient></defs>' +
-      '<path d="' + d + ' L600 190 L0 190Z" fill="url(#ywpGf)"/><path d="' + d + '" fill="none" stroke="#27e59a" stroke-width="2.2" vector-effect="non-scaling-stroke"/>');
+    setHtml($('ywpChart'), '<defs><linearGradient id="ywpGf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + col + '" stop-opacity=".35"/><stop offset="1" stop-color="' + col + '" stop-opacity="0"/></linearGradient></defs>' +
+      '<path d="' + d + ' L600 190 L0 190Z" fill="url(#ywpGf)"/><path d="' + d + '" fill="none" stroke="' + col + '" stroke-width="2.2" vector-effect="non-scaling-stroke"/>');
+    pd.hidden = !dot;
+    if (dot) { pd.style.top = (xy[xy.length - 1][1] / 190 * 100) + '%'; pd.classList.toggle('dn', !up); }
     if (st.tipX != null) showTip(st.tipX);
   }
+  function renderChart() {
+    if (!$('ywpChart')) return;
+    const k = st.period;
+    document.querySelectorAll('#ywpTabs [data-p]').forEach(b => { const on = b.dataset.p === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    document.querySelectorAll('#ywpViews [data-v]').forEach(b => { const on = b.dataset.v === st.view; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    if (st.view === 'acc') renderAcc(k); else renderPos(k);
+  }
+  // Vista 1: valore delle quantità attuali ai prezzi reali del periodo.
+  function renderPos(k) {
+    const wrap = $('ywpChartW'), sub = $('ywpSub'), ctr = $('ywpCtr'), ctb = $('ywpCtb');
+    const hs = holdings(), held = hs.filter(h => h.c !== 'EUR' && h.qty > 0);
+    if (!held.length) {
+      wrap.classList.remove('is-loading'); ctr.hidden = true; setHtml(sub, '');
+      clearChart('<div class="ywp-cta"><span>Aggiungi un asset per vedere l\'andamento</span><div class="ywp-row"><button type="button" class="ywp-btn sm pr" data-cta="deposit">Deposita</button><button type="button" class="ywp-btn sm" data-cta="swap">Converti</button></div></div>');
+      return;
+    }
+    const key = held.map(h => h.c).join(), c0 = st.pos[k];
+    if (!c0 || c0.key !== key || (c0.state === 'ok' && !c0.busy && Date.now() - c0.at > posTtl(k))) loadPos(k, held, key);
+    const c = st.pos[k], now = Date.now(), qty = {}, live = {};
+    for (const h of hs) if (h.qty > 0) { qty[h.c] = h.qty; live[h.c] = h.price; }
+    const r = c.state === 'ok' ? positionSeries(qty, c.series, live, now, now - POS[k].ms) : null;
+    if (!r) {
+      const noPrice = c.state === 'ok' && held.some(h => !(h.price > 0));
+      const loading = c.state === 'loading' || (noPrice && now - st.posT0 < SKEL_MS);
+      wrap.classList.toggle('is-loading', loading);
+      ctr.hidden = !loading;
+      if (loading) setHtml(ctb, held.map(() => '<div class="ywp-cr">' + sk('40px', '14px') + sk('100%', '10px') + sk('80px', '14px') + '</div>').join(''));
+      setHtml(sub, loading ? sk('280px', '13px') : '');
+      clearChart(loading ? '' : '<div class="ywp-cta"><span>' + (noPrice ? 'Quotazioni non disponibili al momento.' : 'Storico dei prezzi non disponibile al momento.') + '</span>' + RETRY + '</div>');
+      return;
+    }
+    wrap.classList.remove('is-loading');
+    const up = r.changeCents >= 0, cls = up ? 'up' : 'dn';
+    setHtml(sub, 'Valore delle quantità attuali ai prezzi del periodo · <b class="' + cls + '">' + (up ? '▲ +' : '▼ −') + esc(eur(Math.abs(r.changeCents) / 100)) +
+      (r.pct != null ? ' (' + (r.pct >= 0 ? '+' : '') + nf(r.pct) + '%)' : '') + '</b>');
+    const M = Math.max(...r.contrib.map(o => Math.abs(o.cents) / 100), 1);
+    ctr.hidden = false;
+    setHtml(ctb, r.contrib.map(o => {
+      const v = o.cents / 100, p = o.cents >= 0;
+      return '<div class="ywp-cr"><b>' + esc(o.c) + '</b><div class="ywp-cb"><i class="' + (p ? 'up' : 'dn') + '" style="' + (p ? 'left' : 'right') + ':50%;width:' + (Math.abs(v) / M * 50).toFixed(2) + '%"></i></div><span class="ywp-num ' + (p ? 'up' : 'dn') + '">' + (p ? '+' : '−') + esc(eur(Math.abs(v))) + '</span></div>';
+    }).join('') + '<div class="ywp-note">Contributo in euro di ogni asset alla variazione del periodo, in base alle quantità che possiedi ora.</div>');
+    draw(r.pts, up, true);
+  }
+  // Vista 2: patrimonio salvato dal conto (ye_my_portfolio_history).
+  function renderAcc(k) {
+    const wrap = $('ywpChartW');
+    $('ywpCtr').hidden = true;
+    setHtml($('ywpSub'), 'Patrimonio salvato dal conto nel tempo');
+    const c = st.chart[k];
+    if (!c || (c.state === 'ok' && !c.busy && Date.now() - c.at > HISTORY_TTL)) { loadPeriod(k); return; }
+    wrap.classList.toggle('is-loading', c.state === 'loading');
+    if (c.state !== 'ok') { clearChart(c.state === 'err' ? '<div class="ywp-cta"><span>Storico del conto non disponibile al momento.</span>' + RETRY + '</div>' : ''); return; }
+    if (c.pts.length < 2) { clearChart('Storico in raccolta: il grafico si riempie con il tempo'); return; }
+    const pts = withLive(c.pts, totals(holdings()).total, Date.now());
+    draw(pts, pts[pts.length - 1].v >= pts[0].v, false);
+  }
+  const tipDate = t => new Date(t).toLocaleString('it-IT', st.period === '1A' ? { day: '2-digit', month: '2-digit', year: 'numeric' } : { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   // Tooltip: data/ora e importo del punto reale più vicino al puntatore.
   function showTip(clientX) {
     const wrap = $('ywpChartW'), cur = $('ywpCur'), tip = $('ywpTip');
@@ -374,12 +525,12 @@
     const r = wrap.getBoundingClientRect();
     if (!r.width) return;
     const i = nearestIndex(st.drawn.xy.map(q => q[0]), (clientX - r.left) / r.width * 600);
-    const [x, y] = st.drawn.xy[i], q = st.drawn.pts[i], left = x / 600 * r.width, top = y / 190 * r.height;
-    cur.style.left = left + 'px'; cur.style.setProperty('--y', top + 'px'); cur.hidden = false;
-    tip.textContent = ctx.date(q.t) + ' · ' + eur(q.v);
+    const f = st.drawn.xy[i][0] / 600, q = st.drawn.pts[i];
+    cur.style.left = (f * 100) + '%'; cur.hidden = false;
+    tip.innerHTML = '<b class="ywp-num">' + esc(eur(q.v)) + '</b><br><span>' + esc(tipDate(q.t)) + '</span>';
     tip.hidden = false;
-    tip.style.left = Math.max(0, Math.min(r.width - tip.offsetWidth, left - tip.offsetWidth / 2)) + 'px';
-    tip.style.top = Math.max(0, top - tip.offsetHeight - 12) + 'px';
+    tip.style.left = f > .7 ? 'auto' : (f * 100 + 2) + '%';
+    tip.style.right = f > .7 ? ((1 - f) * 100 + 2) + '%' : 'auto';
   }
 
   // ---- Mini-grafici 7 giorni (candele orarie Kraken) ----
@@ -542,12 +693,14 @@
     if (w) {
       w.addEventListener('pointermove', e => { if (st) { st.tipX = e.clientX; showTip(e.clientX); } });
       w.addEventListener('pointerdown', e => { if (st) { st.tipX = e.clientX; showTip(e.clientX); } });
-      w.addEventListener('pointerleave', () => { if (st) { st.tipX = null; hideTip(); } });
+      ['pointerleave', 'pointercancel'].forEach(n => w.addEventListener(n, () => { if (st) { st.tipX = null; hideTip(); } }));
     }
     host.addEventListener('click', e => {
       const t = e.target.closest('button');
       if (!t || !st) return;
       if (t.dataset.p) { st.period = t.dataset.p; renderChart(); return; }
+      if (t.dataset.v) { st.view = t.dataset.v; st.tipX = null; hideTip(); renderChart(); return; }
+      if (t.dataset.cta) { ctx.openOp(t.dataset.cta); return; }
       if (t.dataset.op) { const tr = t.closest('tr'); if (tr) ctx.openOp(t.dataset.op, tr.dataset.c); return; }
       if (t.dataset.dep) { depRequest(t.dataset.dep); return; }
       if (t.dataset.net != null) { st.dep.opt = Number(t.dataset.net); st.dep.qr = false; renderDep(); return; }
@@ -559,7 +712,11 @@
         return;
       }
       const r = t.dataset.retry;
-      if (r === 'chart') { delete st.chart[st.period]; renderChart(); }
+      if (r === 'chart') {
+        if (st.view === 'acc') delete st.chart[st.period];
+        else { delete st.pos[st.period]; st.posT0 = Date.now(); }
+        renderChart();
+      }
       else if (r === 'acts') { st.opsState = st.histState = 'loading'; renderActs(); loadOps(); loadLedger(); }
       else if (r === 'dep' && st.dep.asset) depRequest(st.dep.asset);
     });
@@ -588,7 +745,7 @@
     unmount();
     const host = $('ywp');
     if (!host || !ctx || !ctx.sb || !ctx.uid()) return;
-    st = { t0: Date.now(), period: '1S', hist: null, histState: 'loading', ledger: null, ops: null, opsState: 'loading', chart: {}, drawn: null, tipX: null, snapWait: 0, snapTimer: 0, spark: {}, lastTot: null, late: false,
+    st = { t0: Date.now(), period: '1S', view: 'pos', pos: {}, posT0: Date.now(), hist: null, histState: 'loading', ledger: null, ops: null, opsState: 'loading', chart: {}, drawn: null, tipX: null, snapWait: 0, snapTimer: 0, spark: {}, lastTot: null, late: false,
       dep: { asset: null, state: null, data: null, opt: 0, seq: 0, qr: false, rows: null, qrText: '', err: '' }, ch: null, rt: false, rtTimer: 0, poll: 0 };
     bind(host);
     onPrices(); renderDep(); renderActs();

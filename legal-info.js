@@ -12,6 +12,6 @@ window.YE_LEGAL_INFO = {
   codiceAteco: '',
   dataCostituzione: '',
   emailContatti: '',
-  // Data di ultimo aggiornamento dei Termini e condizioni (es. 07/12/2026)
+  // Data di ultimo aggiornamento dei Termini e condizioni (es. 07/12/2023)
   ultimoAggiornamento: ''
 };

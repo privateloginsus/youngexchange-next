@@ -1,0 +1,85 @@
+/* Pagina "Sicurezza e impostazioni" — stessa grafica di anteprima-sicurezza.html, limitata a #appScreen .yse (modal e toast a livello di body) */
+#appScreen .yse,.yse-modal,.yse-toast{--yse-p:#08140f;--yse-p2:#0b1c15;--yse-line:rgba(60,200,140,.16);--yse-t:#eafaf2;--yse-m:#8fb3a2;--yse-g:#27e59a;--yse-g2:#14b87a;--yse-r:#ff6b6b;--yse-y:#f5c451}
+#appScreen .yse{color:var(--yse-t);font:14px/1.45 "DM Sans",system-ui,sans-serif;max-width:1180px;margin:0 auto;min-width:0}
+#appScreen .yse *,.yse-modal *{box-sizing:border-box}
+#appScreen .yse-nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;border-bottom:1px solid var(--yse-line);padding-bottom:10px}
+#appScreen .yse-nav button{border:0;background:none;color:var(--yse-m);font:inherit;font-weight:700;padding:8px 14px;border-radius:10px;cursor:pointer;box-shadow:none;width:auto;margin:0;min-height:0}
+#appScreen .yse-nav button.on{background:rgba(39,229,154,.12);color:var(--yse-g)}
+#appScreen .yse-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:14px}
+@media(max-width:900px){#appScreen .yse-grid{grid-template-columns:minmax(0,1fr)}}
+#appScreen .yse-col{display:grid;gap:14px;align-content:start;min-width:0}
+#appScreen .yse-card{background:linear-gradient(160deg,var(--yse-p2),var(--yse-p));border:1px solid var(--yse-line);border-radius:18px;padding:18px;min-width:0}
+#appScreen .yse h3,.yse-modal h3{margin:0 0 4px;font:700 16px/1.3 "DM Sans",system-ui,sans-serif;color:var(--yse-t);letter-spacing:0}
+#appScreen .yse-sub,.yse-modal .yse-sub{color:var(--yse-m);font-size:12px;margin-bottom:10px}
+#appScreen .yse-row{display:flex;gap:12px;align-items:center;padding:13px 0;border-top:1px solid rgba(255,255,255,.06)}
+#appScreen .yse-sub+.yse-row,#appScreen .yse-card>.yse-row:first-of-type,#appScreen .yse-card>h3+.yse-row{border-top:0}
+#appScreen .yse-ic{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:rgba(39,229,154,.10);color:var(--yse-g);flex:none;font-size:16px}
+#appScreen .yse-ic.w{background:rgba(245,196,81,.12);color:var(--yse-y)}
+#appScreen .yse-ic.sm{width:30px;height:30px}
+#appScreen .yse-tx{flex:1;min-width:0}
+#appScreen .yse-tx b{display:block}
+#appScreen .yse-tx small,#appScreen .yse-m{color:var(--yse-m);overflow-wrap:anywhere}
+#appScreen .yse-tx small{display:block}
+#appScreen .yse-btn,.yse-modal .yse-btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--yse-line);background:rgba(255,255,255,.03);color:var(--yse-t);padding:8px 14px;border-radius:11px;font:700 14px/1.3 "DM Sans",system-ui,sans-serif;cursor:pointer;white-space:nowrap;text-decoration:none;box-shadow:none;width:auto;margin:0;min-height:0;text-transform:none;letter-spacing:0}
+#appScreen .yse-btn:hover,.yse-modal .yse-btn:hover{border-color:var(--yse-g)}
+#appScreen .yse-btn.pr,.yse-modal .yse-btn.pr{background:linear-gradient(135deg,var(--yse-g),var(--yse-g2));color:#03140d;border:0}
+#appScreen .yse-btn.dg,.yse-modal .yse-btn.dg{color:var(--yse-r);border-color:rgba(255,107,107,.3)}
+#appScreen .yse-btn:disabled,.yse-modal .yse-btn:disabled{opacity:.55;cursor:wait}
+.yse-modal .yse-btn.sm{padding:6px 11px;border-radius:10px;font-size:13px}
+#appScreen .yse-pill{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;white-space:nowrap}
+#appScreen .yse-pill.ok{color:var(--yse-g);background:rgba(39,229,154,.10);border:1px solid var(--yse-line)}
+#appScreen .yse-pill.wa{color:var(--yse-y);background:rgba(245,196,81,.10);border:1px solid rgba(245,196,81,.3)}
+#appScreen .yse-score{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+#appScreen .yse-ring{position:relative;width:128px;height:128px;flex:none}
+#appScreen .yse-ring svg{transform:rotate(-90deg);display:block}
+#appScreen .yse-ring circle+circle{transition:stroke-dasharray .6s ease}
+#appScreen .yse-n{position:absolute;inset:0;display:grid;place-items:center;text-align:center;font-size:28px;font-weight:800}
+#appScreen .yse-n small{display:block;font-size:11px;color:var(--yse-m);font-weight:600}
+#appScreen .yse-tips{flex:1;min-width:200px;display:grid;gap:8px}
+#appScreen .yse-tips h3{margin:0}
+#appScreen .yse-tips h3 .g{color:var(--yse-g)}
+#appScreen .yse-tips h3 .y{color:var(--yse-y)}
+#appScreen .yse-tip{display:flex;gap:8px;align-items:center;font-size:13px;flex-wrap:wrap}
+#appScreen .yse-tip small{color:var(--yse-m)}
+#appScreen .yse-tip i{font-style:normal;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;flex:none}
+#appScreen .yse-tip.d i{background:var(--yse-g);color:#03140d}
+#appScreen .yse-tip.t i{border:1.5px solid var(--yse-y);color:var(--yse-y)}
+#appScreen .yse label{display:block;font-size:12px;color:var(--yse-m);margin:0 0 5px;font-weight:600;text-transform:none;letter-spacing:0}
+#appScreen .yse :is(input,select),.yse-modal input{width:100%;background:rgba(255,255,255,.04);border:1px solid var(--yse-line);border-radius:11px;color:var(--yse-t);padding:10px 12px;font:14px/1.3 "DM Sans",system-ui,sans-serif;margin:0;box-shadow:none;min-height:0}
+#appScreen .yse select option{background:#0b1c15;color:var(--yse-t)}
+#appScreen .yse :is(input,select):focus,.yse-modal input:focus{outline:none;border-color:var(--yse-g)}
+#appScreen .yse input:disabled{opacity:.7;cursor:not-allowed}
+#appScreen .yse-f2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){#appScreen .yse-f2{grid-template-columns:1fr}}
+#appScreen .yse-ev{display:flex;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,.06);align-items:center}
+#appScreen .yse-sub+.yse-ev{border-top:0}
+#appScreen .yse-dot{width:8px;height:8px;border-radius:50%;background:var(--yse-g);flex:none}
+#appScreen .yse-mt,.yse-modal .yse-mt{margin-top:14px}
+#appScreen .yse-sk{display:block;border-radius:8px;margin:4px 0;background:linear-gradient(90deg,rgba(255,255,255,.04) 25%,rgba(255,255,255,.10) 50%,rgba(255,255,255,.04) 75%);background-size:200% 100%;animation:yseSh 1.4s linear infinite;max-width:100%}
+#appScreen .yse-row>.yse-sk{flex:none}
+#appScreen .yse-skr{width:128px;height:128px;border-radius:50%;flex:none}
+@keyframes yseSh{to{background-position:-200% 0}}
+/* Modal e toast */
+.yse-modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;padding:16px;z-index:10000;color:var(--yse-t);font:14px/1.45 "DM Sans",system-ui,sans-serif}
+.yse-modal.on{display:flex}
+.yse-mb{background:var(--yse-p2);border:1px solid var(--yse-line);border-radius:18px;padding:22px;max-width:380px;width:100%;max-height:calc(100vh - 32px);overflow:auto}
+.yse-qr{display:block;width:170px;height:170px;margin:12px auto;background:#fff;border-radius:10px;border:6px solid #eafaf2;image-rendering:pixelated}
+.yse-secret{display:flex;gap:8px;align-items:center;justify-content:center;margin:0 0 12px;flex-wrap:wrap}
+.yse-secret code{font-family:ui-monospace,monospace;font-size:12px;background:rgba(255,255,255,.04);padding:6px 9px;border-radius:9px;word-break:break-all;color:var(--yse-t)}
+.yse-modal .yse-code{font-family:ui-monospace,monospace;letter-spacing:.3em;text-align:center;font-size:20px}
+.yse-err{color:var(--yse-r);font-size:13px;margin:8px 0 0;min-height:1em}
+.yse-err:empty{display:none}
+.yse-mact{display:flex;gap:8px;margin-top:14px;justify-content:flex-end;flex-wrap:wrap}
+.yse-toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#0e2a1f;border:1px solid var(--yse-g);color:var(--yse-t);padding:10px 16px;border-radius:12px;display:none;z-index:10001;font:600 14px/1.4 "DM Sans",system-ui,sans-serif;max-width:calc(100vw - 32px);text-align:center}
+.yse-toast.on{display:block}
+@media(max-width:600px){
+ #appScreen .yse-card{padding:14px;border-radius:16px}
+ #appScreen .yse-nav{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+ #appScreen .yse-nav button{flex:none}
+ #appScreen .yse-row{flex-wrap:wrap}
+ #appScreen .yse-row>.yse-tx{flex:1 1 calc(100% - 50px)}
+ #appScreen .yse-row>.yse-ic+.yse-tx+*{margin-left:50px}
+ #appScreen .yse-ring{width:110px;height:110px}
+ #appScreen .yse-ring svg{width:110px;height:110px}
+}
+@media(prefers-reduced-motion:reduce){#appScreen .yse-sk{animation:none}#appScreen .yse-ring circle+circle{transition:none}}
