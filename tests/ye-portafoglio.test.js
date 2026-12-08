@@ -76,5 +76,14 @@ eq(W.signedAmount({ src: 'op', type: 'swap', amount: 5 }, true), null, 'conversi
 eq(W.epcPayload({ iban: 'IT60 X054 2811 1010 0000 0123 456', holder: 'Mario Rossi', bic: '', reference: 'YE-123' }), 'BCD\n002\n1\nSCT\n\nMario Rossi\nIT60X0542811101000000123456\n\n\n\nYE-123', 'payload EPC');
 eq(W.epcPayload({ iban: 'IT60X0542811101000000123456' }), 'IT60X0542811101000000123456', 'senza intestatario: solo IBAN');
 
+// Asset mostrati e prezzi (feed mercati / eur_rate di ye_list_assets)
+eq(W.walletCodes([{ currency: 'SOL', balance: 2 }, { currency: 'XRP', balance: 0 }, { currency: 'BTC', balance: 0 }, { currency: 'PEPE', balance: '10' }]), ['EUR', 'BTC', 'ETH', 'USDT', 'SOL', 'PEPE'], 'base sempre, altri asset solo con saldo > 0');
+eq(W.assetPrice('EUR', null, null), 1, 'EUR vale 1');
+eq(W.assetPrice('BTC', 60000, 59000), 60000, 'BTC: prezzo dal feed');
+eq(W.assetPrice('BTC', null, 59000), 59000, 'BTC: eur_rate se manca il feed');
+eq(W.assetPrice('SOL', 150, 149), 149, 'altri asset: eur_rate di ye_list_assets');
+eq(W.assetPrice('PEPE', null, null), null, 'nessun prezzo inventato');
+eq(W.totals([{ c: 'EUR', qty: 10, price: 1, pct: 0 }, { c: 'PEPE', qty: 1000, price: W.assetPrice('PEPE', null, 0.002), pct: null }]).total, 12, 'nuovo asset incluso nel totale');
+
 console.log(failed ? failed + ' test falliti' : 'Tutti i test superati');
 process.exit(failed ? 1 : 0);

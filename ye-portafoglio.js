@@ -202,7 +202,21 @@
     return { pts, contrib, change, changeCents, pct: pts[0].v > 0 ? change / pts[0].v * 100 : null };
   }
 
-  const pure = { PERIODS, BASE, POS, pct24, totals, ledgerHistory, normHistory, withLive, snapshotPrices, nearestIndex, topMovers, kindOf, recentActivity, signedAmount, epcPayload, shares, linePoints, chartXY, priceAt, positionSeries };
+  // Asset mostrati: EUR/BTC/ETH/USDT sempre, gli altri solo con saldo > 0.
+  function walletCodes(ws) {
+    const qty = {};
+    for (const w of ws || []) if (w && w.currency) qty[w.currency] = (qty[w.currency] || 0) + (Number(w.balance) || 0);
+    return BASE.concat(Object.keys(qty).filter(c => !BASE.includes(c) && qty[c] > 0));
+  }
+  // Prezzo in € per 1 unità: EUR/BTC/ETH/USDT dal feed mercati (ripiego eur_rate di ye_list_assets),
+  // gli altri asset da eur_rate di ye_list_assets (ripiego feed). null se nessun prezzo.
+  function assetPrice(c, feed, rate) {
+    if (c === 'EUR') return 1;
+    const f = Number(feed) > 0 ? Number(feed) : null, r = Number(rate) > 0 ? Number(rate) : null;
+    return BASE.includes(c) ? (f ?? r) : (r ?? f);
+  }
+
+  const pure = { PERIODS, BASE, POS, walletCodes, assetPrice, pct24, totals, ledgerHistory, normHistory, withLive, snapshotPrices, nearestIndex, topMovers, kindOf, recentActivity, signedAmount, epcPayload, shares, linePoints, chartXY, priceAt, positionSeries };
   if (!root.document) return pure;
 
   // ---------- Interfaccia (browser) ----------
@@ -213,7 +227,7 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const eur = n => '€ ' + nf(n);
-  const eurPrice = v => '€ ' + nf(v, 2, v < 1 ? 4 : 2);
+  const eurPrice = v => '€ ' + nf(v, 2, v < 0.01 ? 8 : v < 1 ? 4 : 2);
   const sk = (w, h) => '<span class="ywp-sk" style="width:' + w + ';height:' + h + '"></span>';
   const pctHtml = v => v == null ? '' : '<span class="' + (v >= 0 ? 'up' : 'dn') + '">' + (v >= 0 ? '▲ +' : '▼ ') + nf(v) + '%</span>';
   const ops = () => root.YEOps || null;
@@ -241,19 +255,19 @@
   }
 
   function holdings() {
-    const ws = ctx.wallets() || [];
-    const cs = [...new Set([...BASE, ...ws.map(w => w.currency).filter(Boolean)])];
-    return cs.map(c => {
+    const ws = ctx.wallets() || [], meta = (st && st.assets) || new Map();
+    return walletCodes(ws).map(c => {
       const a = c === 'EUR' ? null : (ctx.assets || []).find(x => x.symbol === c) || null;
-      const qt = a ? ctx.quote(a) : null;
+      const qt = a ? ctx.quote(a) : null, la = meta.get(c);
       const qty = ws.filter(w => w.currency === c).reduce((s, w) => s + (Number(w.balance) || 0), 0);
-      const price = c === 'EUR' ? 1 : (qt && Number(qt.current_price) > 0 ? Number(qt.current_price) : null);
+      const price = assetPrice(c, qt && qt.current_price, la && la.eur_rate);
       const pct = c === 'EUR' ? 0 : pct24(qt);
-      return { c, a, qty, price, pct, v: qty === 0 ? 0 : price != null ? qty * price : null };
+      const name = c === 'EUR' ? 'Euro' : a ? a.name : la ? la.name : c;
+      return { c, a, name, qty, price, pct, v: qty === 0 ? 0 : price != null ? qty * price : null };
     });
   }
   const timedOut = () => st && Date.now() - st.t0 > SKEL_MS;
-  const colorOf = h => h.c === 'EUR' ? EUR_COLOR : (h.a && h.a.color) || '#1c8f66';
+  const colorOf = h => h.c === 'EUR' ? EUR_COLOR : (h.a && h.a.color) || (ops() && ops().assetColor ? ops().assetColor(h.c) : '#1c8f66');
   const icon = h => h.a && ctx.coinIcon ? ctx.coinIcon(h.a, 34) : '<span class="ywp-ic" style="background:' + colorOf(h) + '">' + (h.c === 'EUR' ? '€' : esc(h.c.charAt(0))) + '</span>';
   const setHtml = (el, h) => { if (el && el._h !== h) { el._h = h; el.innerHTML = h; } };
 
@@ -284,23 +298,27 @@
   function renderRows() {
     const body = $('ywpRows');
     if (!body) return;
-    const hs = holdings(), T = totals(hs).total, key = hs.map(h => h.c).join();
+    const hs = holdings(), T = totals(hs).total, key = hs.map(h => h.c + ':' + h.name).join();
     const wd = (ops() && ops().WITHDRAW_ASSETS) || BASE;
     if (body._key !== key) {
       body._key = key;
       body.innerHTML = hs.map(h => {
-        const name = h.c === 'EUR' ? 'Euro' : h.a ? h.a.name : h.c;
+        const name = h.name;
         const dep = h.c === 'EUR' || (h.a && h.a.depositi);
+        // Depositi e prelievi solo per EUR/BTC/ETH/USDT; per gli altri asset solo Converti.
+        const acts = BASE.includes(h.c)
+          ? (dep ? '<button type="button" class="ywp-btn sm" data-op="deposit" title="Deposita" aria-label="Deposita ' + esc(h.c) + '">＋</button> ' : '') + (wd.includes(h.c) ? '<button type="button" class="ywp-btn sm" data-op="withdraw" title="Preleva" aria-label="Preleva ' + esc(h.c) + '">−</button>' : '')
+          : '<button type="button" class="ywp-btn sm" data-op="swap" aria-label="Converti ' + esc(h.c) + '">Converti</button>';
         return '<tr data-c="' + esc(h.c) + '"><td><div class="ywp-as">' + icon(h) + '<div><b>' + esc(h.c) + '</b><small>' + esc(name) + '</small></div></div></td>' +
           '<td class="ywp-num"><span data-f="price"></span><br><small class="ywp-pc" data-f="pct"></small></td>' +
           '<td class="ywp-num" data-f="qty"></td><td class="ywp-num"><b data-f="val"></b></td>' +
           '<td class="ywp-share"><span class="ywp-num" data-f="sh"></span><div class="ywp-bar"><i data-f="bar"></i></div></td>' +
           '<td data-f="spark"></td>' +
-          '<td class="ywp-rb">' + (dep ? '<button type="button" class="ywp-btn sm" data-op="deposit" title="Deposita" aria-label="Deposita ' + esc(h.c) + '">＋</button> ' : '') + (wd.includes(h.c) ? '<button type="button" class="ywp-btn sm" data-op="withdraw" title="Preleva" aria-label="Preleva ' + esc(h.c) + '">−</button>' : '') + '</td></tr>';
+          '<td class="ywp-rb">' + acts + '</td></tr>';
       }).join('');
     }
     for (const h of hs) {
-      const tr = body.querySelector('tr[data-c="' + h.c + '"]');
+      const tr = [...body.querySelectorAll('tr[data-c]')].find(x => x.dataset.c === h.c);
       if (!tr) continue;
       const f = n => tr.querySelector('[data-f="' + n + '"]');
       const wait = timedOut() ? '—' : sk('70px', '14px');
@@ -471,16 +489,24 @@
   // Vista 1: valore delle quantità attuali ai prezzi reali del periodo.
   function renderPos(k) {
     const wrap = $('ywpChartW'), sub = $('ywpSub'), ctr = $('ywpCtr'), ctb = $('ywpCtb');
-    const hs = holdings(), held = hs.filter(h => h.c !== 'EUR' && h.qty > 0);
-    if (!held.length) {
+    const hs = holdings(), all = hs.filter(h => h.c !== 'EUR' && h.qty > 0);
+    // Asset senza storico prezzi (fuori dal catalogo dei mercati): esclusi dalla curva, mai stimati.
+    const held = all.filter(h => h.a), noHist = all.filter(h => !h.a).map(h => h.c);
+    const skipNote = noHist.length ? ' · <span class="ywp-lbl">Senza storico prezzi, esclusi: ' + esc(noHist.join(', ')) + '</span>' : '';
+    if (!all.length) {
       wrap.classList.remove('is-loading'); ctr.hidden = true; setHtml(sub, '');
       clearChart('<div class="ywp-cta"><span>Aggiungi un asset per vedere l\'andamento</span><div class="ywp-row"><button type="button" class="ywp-btn sm pr" data-cta="deposit">Deposita</button><button type="button" class="ywp-btn sm" data-cta="swap">Converti</button></div></div>');
+      return;
+    }
+    if (!held.length) {
+      wrap.classList.remove('is-loading'); ctr.hidden = true; setHtml(sub, '');
+      clearChart('<div class="ywp-cta"><span>Storico dei prezzi non disponibile per ' + esc(noHist.join(', ')) + '. Usa «Storico del conto».</span></div>');
       return;
     }
     const key = held.map(h => h.c).join(), c0 = st.pos[k];
     if (!c0 || c0.key !== key || (c0.state === 'ok' && !c0.busy && Date.now() - c0.at > posTtl(k))) loadPos(k, held, key);
     const c = st.pos[k], now = Date.now(), qty = {}, live = {};
-    for (const h of hs) if (h.qty > 0) { qty[h.c] = h.qty; live[h.c] = h.price; }
+    for (const h of hs) if (h.qty > 0 && (h.c === 'EUR' || h.a)) { qty[h.c] = h.qty; live[h.c] = h.price; }
     const r = c.state === 'ok' ? positionSeries(qty, c.series, live, now, now - POS[k].ms) : null;
     if (!r) {
       const noPrice = c.state === 'ok' && held.some(h => !(h.price > 0));
@@ -495,7 +521,7 @@
     wrap.classList.remove('is-loading');
     const up = r.changeCents >= 0, cls = up ? 'up' : 'dn';
     setHtml(sub, 'Valore delle quantità attuali ai prezzi del periodo · <b class="' + cls + '">' + (up ? '▲ +' : '▼ −') + esc(eur(Math.abs(r.changeCents) / 100)) +
-      (r.pct != null ? ' (' + (r.pct >= 0 ? '+' : '') + nf(r.pct) + '%)' : '') + '</b>');
+      (r.pct != null ? ' (' + (r.pct >= 0 ? '+' : '') + nf(r.pct) + '%)' : '') + '</b>' + skipNote);
     const M = Math.max(...r.contrib.map(o => Math.abs(o.cents) / 100), 1);
     ctr.hidden = false;
     setHtml(ctb, r.contrib.map(o => {
@@ -738,7 +764,18 @@
     const my = st;
     try { await ctx.reloadWallets(); } catch (e) { console.warn('Saldi non aggiornati', e); }
     if (my !== st) return;
-    onPrices(); loadSparks(); loadLedger(); loadOps();
+    onPrices(); loadSparks(); loadLedger(); loadOps(); loadAssets();
+  }
+  // Prezzi in € (eur_rate) e nomi degli asset da ye_list_assets, condivisi con Converti (YEOps.listAssets).
+  async function loadAssets(force) {
+    const my = st, O = ops();
+    if (!O || !O.listAssets) return;
+    const { list, error } = await O.listAssets(force);
+    if (my !== st) return;
+    if (error) console.warn('Elenco asset non disponibile', error);
+    if (!list.length) return;
+    st.assets = new Map(list.map(a => [a.code, a]));
+    onPrices();
   }
 
   function mount() {
@@ -746,17 +783,18 @@
     const host = $('ywp');
     if (!host || !ctx || !ctx.sb || !ctx.uid()) return;
     st = { t0: Date.now(), period: '1S', view: 'pos', pos: {}, posT0: Date.now(), hist: null, histState: 'loading', ledger: null, ops: null, opsState: 'loading', chart: {}, drawn: null, tipX: null, snapWait: 0, snapTimer: 0, spark: {}, lastTot: null, late: false,
-      dep: { asset: null, state: null, data: null, opt: 0, seq: 0, qr: false, rows: null, qrText: '', err: '' }, ch: null, rt: false, rtTimer: 0, poll: 0 };
+      dep: { asset: null, state: null, data: null, opt: 0, seq: 0, qr: false, rows: null, qrText: '', err: '' }, ch: null, rt: false, rtTimer: 0, poll: 0, assets: new Map(), assetPoll: 0 };
     bind(host);
     onPrices(); renderDep(); renderActs();
-    loadLedger(); loadOps(); loadSparks(); subscribe(); startSnapshots();
+    loadLedger(); loadOps(); loadSparks(); subscribe(); startSnapshots(); loadAssets();
     // Riserva se Realtime non è attivo sui saldi: rilettura ogni 60 s a scheda visibile.
     const my = st;
+    st.assetPoll = setInterval(() => { if (my === st && !document.hidden) loadAssets(true); }, 60000);
     st.poll = setInterval(() => { if (my === st && !st.rt && !document.hidden) refreshWallets(); }, 60000);
   }
   function unmount() {
     if (!st) return;
-    clearInterval(st.poll); clearTimeout(st.rtTimer); clearTimeout(st.snapWait); clearInterval(st.snapTimer);
+    clearInterval(st.poll); clearInterval(st.assetPoll); clearTimeout(st.rtTimer); clearTimeout(st.snapWait); clearInterval(st.snapTimer);
     if (st.ch && ctx && ctx.sb) { try { ctx.sb.removeChannel(st.ch); } catch (e) { /* già chiuso */ } }
     st = null;
   }

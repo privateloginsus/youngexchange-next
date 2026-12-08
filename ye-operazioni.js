@@ -68,9 +68,80 @@
   function normQuote(d) {
     const o = one(d);
     if (!o || typeof o !== 'object') return null;
-    const rate = num(o.rate), out = num(o.out), fee = num(o.fee_pct), ttl = Math.round(num(o.ttl));
+    const rate = num(o.rate), out = num(o.out), fee = num(o.fee_pct), ttl = Math.round(num(o.ttl)), ev = o.eur_value == null ? NaN : num(o.eur_value);
     if (!(rate > 0) || !(out >= 0)) return null;
-    return { rate, out, fee_pct: fee > 0 ? fee : 0, ttl: ttl >= 3 && ttl <= 300 ? ttl : DEFAULT_TTL };
+    return { rate, out, fee_pct: fee > 0 ? fee : 0, ttl: ttl >= 3 && ttl <= 300 ? ttl : DEFAULT_TTL, eur_value: ev >= 0 ? ev : null };
+  }
+
+  // ---- Asset convertibili (ye_list_assets) ----
+  const QUICK = ['EUR', 'BTC', 'ETH', 'USDT'];
+  const MAX_DEC = 8;
+  // Risposta di ye_list_assets → [{code, name, kind, decimals (0..8), eur_rate, price_updated_at, available}]
+  function normAssets(d) {
+    let a = parseMaybeJson(d);
+    if (a && !Array.isArray(a) && Array.isArray(a.assets)) a = a.assets;
+    if (!Array.isArray(a)) return [];
+    const seen = new Set(), out = [];
+    for (const r of a) {
+      const code = r && typeof r === 'object' ? String(r.code ?? '').trim() : '';
+      if (!code || seen.has(code)) continue;
+      seen.add(code);
+      const dc = r.decimals == null || r.decimals === '' ? NaN : Math.round(num(r.decimals)), rate = num(r.eur_rate);
+      out.push({
+        code, name: String(r.name || code), kind: String(r.kind || ''),
+        decimals: dc >= 0 ? Math.min(dc, MAX_DEC) : Math.min(DEC[code] ?? MAX_DEC, MAX_DEC),
+        eur_rate: rate > 0 ? rate : null, price_updated_at: r.price_updated_at || null,
+        available: r.available === true || r.available === 'true'
+      });
+    }
+    return out;
+  }
+  // Campo importo: solo cifre, un solo separatore decimale e al massimo d decimali.
+  function limitDecimals(raw, d) {
+    const s = cleanAmountInput(raw), i = s.search(/[.,]/);
+    if (i < 0) return s;
+    return d > 0 ? s.slice(0, i + 1) + s.slice(i + 1).replace(/[.,]/g, '').slice(0, d) : s.slice(0, i);
+  }
+  // "Da": prima gli asset posseduti (saldo > 0), poi gli altri disponibili, infine quelli senza prezzo.
+  function fromOrder(list, balanceOf) {
+    const rank = a => a.available ? (balanceOf(a.code) > 0 ? 0 : 1) : 2;
+    return list.map((a, i) => [a, i]).sort((x, y) => rank(x[0]) - rank(y[0]) || x[1] - y[1]).map(x => x[0]);
+  }
+  // "A": tutti gli asset disponibili, poi quelli senza prezzo (disattivati).
+  const toOrder = list => list.filter(a => a.available).concat(list.filter(a => !a.available));
+  function searchAssets(list, q) {
+    const s = String(q || '').trim().toLocaleLowerCase();
+    return s ? list.filter(a => a.code.toLocaleLowerCase().includes(s) || a.name.toLocaleLowerCase().includes(s)) : list;
+  }
+  // Importo per il prezzo indicativo quando il campo è vuoto (~10 € al tasso del server): non viene mai inviato come prezzo.
+  function probeAmount(a) {
+    if (!a || !(a.eur_rate > 0)) return 1;
+    const f = Math.pow(10, a.decimals);
+    return Math.ceil(10 / a.eur_rate * f) / f;
+  }
+  const CONVERT_ERRORS = {
+    changed: 'Prezzo cambiato: il prezzo di mercato si è mosso. Controlla il nuovo preventivo e conferma di nuovo.',
+    stale: 'Prezzo non aggiornato: il prezzo di questo asset non è recente. Riprova con un nuovo preventivo tra qualche istante.',
+    unavailable: 'Asset non disponibile: al momento questo asset non si può convertire. Scegline un altro o riprova più tardi.',
+    balance: 'Saldo disponibile insufficiente: riduci l\'importo (gli importi riservati ai prelievi in attesa non sono disponibili).'
+  };
+  // Errori di ye_convert_quote / ye_convert → {kind, text} leggibile; minimi e altri errori mostrano il testo del server.
+  function convertError(e) {
+    const raw = errorMessage(e);
+    const kind = /prezzo[\s\S]{0,20}cambiat|price[ _]changed/i.test(raw) ? 'changed'
+      : /non (è )?aggiornat|stale|obsolet|scadut/i.test(raw) ? 'stale'
+      : /insufficient/i.test(raw) ? 'balance'
+      : /minim/i.test(raw) ? 'min'
+      : /non disponibil|not available|unavailable|non abilitat|sconosciut|unknown/i.test(raw) ? 'unavailable'
+      : 'other';
+    return { kind, text: CONVERT_ERRORS[kind] || raw };
+  }
+  const PALETTE = ['#1c8f66', '#627EEA', '#F7931A', '#9945FF', '#26A17B', '#E84142', '#2A5ADA', '#C2A633', '#FF007A', '#00A3FF'];
+  function assetColor(code) {
+    if (META[code]) return META[code][1];
+    let h = 0;
+    for (const ch of String(code)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return PALETTE[h % PALETTE.length];
   }
 
   function settingsOf(d) {
@@ -143,7 +214,7 @@
     return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
   }
 
-  const pure = { CONVERT_ASSETS, WITHDRAW_ASSETS, DEPOSIT_ASSETS, NETWORKS, parseAmount, cleanAmountInput, amountToInput, normIban, ibanGroups, ibanOk, addressOk, errorMessage, isPriceChanged, normQuote, withdrawMode, withdrawRule, withdrawArgs, normDeposit, depositOptions, depositRows, shortRef, netLabel, uuid };
+  const pure = { CONVERT_ASSETS, QUICK, normAssets, limitDecimals, fromOrder, toOrder, searchAssets, probeAmount, convertError, assetColor, WITHDRAW_ASSETS, DEPOSIT_ASSETS, NETWORKS, parseAmount, cleanAmountInput, amountToInput, normIban, ibanGroups, ibanOk, addressOk, errorMessage, isPriceChanged, normQuote, withdrawMode, withdrawRule, withdrawArgs, normDeposit, depositOptions, depositRows, shortRef, netLabel, uuid };
   if (!root.document) return pure;
 
   // ---------- Interfaccia (browser) ----------
@@ -177,10 +248,10 @@
       ov.remove();
       if (opener && opener.isConnected && opener.focus) opener.focus({ preventScroll: true });
     };
-    const onKey = e => { if (e.key === 'Escape' && !m.querySelector('[data-busy]')) { e.stopPropagation(); close(); } };
+    const onKey = e => { if (e.key === 'Escape' && !m.querySelector('[data-busy]')) { e.stopPropagation(); if (!(m._esc && m._esc())) close(); } };
     document.addEventListener('keydown', onKey, true);
     ov.addEventListener('click', e => { if (e.target === ov && !m.querySelector('[data-busy]')) close(); });
-    m.addEventListener('click', e => { if (e.target.closest('[data-x]')) close(); });
+    m.addEventListener('click', e => { const x = e.target.closest('[data-x]'); if (x && !x.disabled) close(); });
     document.body.append(ov);
     return { m, close, isClosed: () => closed, onClose: fn => hooks.push(fn) };
   }
@@ -190,109 +261,273 @@
     catch (e) { ctx.toast('Copia non riuscita: copia il dato manualmente.'); }
   }
 
-  // ===== Converti =====
+  // ===== Converti: tutti gli asset di ye_list_assets =====
+  // Il browser non calcola né invia prezzi: solo p_expected_rate = rate dell'ultimo preventivo del server.
+  let assetCache = null, priceRefreshJob = null, lastPriceRefresh = -Infinity;
+  const priceError = e => /prezzo non (disponibile|aggiornato)/i.test(errorMessage(e));
+  const needsPriceRefresh = list => list.some(a => a.code !== 'EUR' &&
+    (!(a.eur_rate > 0) || !a.price_updated_at || !Number.isFinite(Date.parse(a.price_updated_at)) || Date.now() - Date.parse(a.price_updated_at) > 120000));
+  const canRefreshPrices = () => ctx && ctx.sb && ctx.uid() && (priceRefreshJob || Date.now() - lastPriceRefresh >= 30000);
+  function refreshPrices() {
+    if (priceRefreshJob) return priceRefreshJob;
+    if (!canRefreshPrices()) return Promise.resolve(false);
+    lastPriceRefresh = Date.now();
+    priceRefreshJob = Promise.resolve().then(() => ctx.sb.functions.invoke('ye-update-prices'))
+      .then(() => true, () => true).finally(() => { priceRefreshJob = null; });
+    return priceRefreshJob;
+  }
+  function readAssets(force) {
+    if (!ctx || !ctx.sb) return Promise.resolve({ list: [], error: new Error('Sessione non disponibile.') });
+    if (assetCache && assetCache.job) return assetCache.job;
+    if (!force && assetCache && assetCache.list && Date.now() - assetCache.at < 30000) return Promise.resolve({ list: assetCache.list, error: null });
+    const prev = assetCache;
+    const job = rpc('ye_list_assets').then(({ data, error }) => {
+      if (error) { assetCache = prev && prev.list ? Object.assign({}, prev, { job: null }) : null; return { list: assetCache ? assetCache.list : [], error }; }
+      assetCache = { at: Date.now(), list: normAssets(data), job: null };
+      return { list: assetCache.list, error: null };
+    });
+    assetCache = Object.assign({}, prev, { job });
+    return job;
+  }
+  async function listAssets(force, onRefreshing) {
+    const result = await readAssets(force);
+    if (!needsPriceRefresh(result.list) || !canRefreshPrices()) return result;
+    if (onRefreshing) onRefreshing();
+    await refreshPrices();
+    return readAssets(true);
+  }
+  const fmtEur = v => '€ ' + Number(v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: v >= 1 ? 2 : v >= 0.01 ? 4 : 8 });
+  // Tassi piccoli con cifre significative (es. 1 PEPE = 0,0000000667 SOL), altrimenti i decimali dell'asset.
+  const fmtRate = (v, d) => v > 0 && v < 1 ? Number(v).toLocaleString('it-IT', { maximumSignificantDigits: 6 }) : nf(v, d);
+  const pctHtml = v => v == null || !Number.isFinite(v) ? '' : ' <span class="' + (v >= 0 ? 'up' : 'dn') + '">' + (v >= 0 ? '▲' : '▼') + ' ' + nf(Math.abs(v), 2) + '%</span>';
+
   function openConvert(preset) {
-    const w = modal('Converti'), m = w.m, avail = s => Math.max(0, ctx.available(s));
-    const fromList = () => { const l = CONVERT_ASSETS.filter(s => avail(s) > 0); return l.length ? l : CONVERT_ASSETS.slice(); };
-    let f = CONVERT_ASSETS.includes(preset) && avail(preset) > 0 ? preset : (avail('BTC') > 0 ? 'BTC' : fromList()[0]);
-    const st = { f, t: f === 'EUR' ? 'BTC' : 'EUR', a: '', ttl: DEFAULT_TTL, left: DEFAULT_TTL, phase: 'form', q: null, qErr: '', seq: 0, msg: '', key: null, keySig: '', rcp: null };
+    const w = modal('Converti'), m = w.m, avail = s => Math.max(0, ctx.available(s)), bal = s => Math.max(0, ctx.balance(s));
+    const st = { list: null, listErr: '', f: '', t: '', a: '', ttl: DEFAULT_TTL, left: DEFAULT_TTL, phase: 'form', q: null, qErr: null, pending: false, updating: false, seq: 0, msg: null, key: null, keySig: '', rcp: null, pk: null };
     let deb = null;
+    const meta = c => (st.list || []).find(x => x.code === c) || null;
+    const dec = c => { const a = meta(c); return a ? a.decimals : Math.min(DEC[c] ?? MAX_DEC, MAX_DEC); };
+    const owned = () => ((ctx.wallets && ctx.wallets()) || []).map(x => x.currency).filter(c => c && avail(c) > 0);
+    st.f = preset || (avail('BTC') > 0 ? 'BTC' : owned()[0] || 'EUR');
+    st.t = st.f === 'EUR' ? 'BTC' : 'EUR';
+
     const amt = () => parseAmount(st.a);
     const sig = () => st.f + '|' + st.t + '|' + amt();
     const pair = () => st.f + '|' + st.t;
-    const localErr = () => { const a = amt(); if (!a) return ''; if (a > avail(st.f) + 1e-12) return 'Saldo insufficiente: disponibile ' + nf(avail(st.f), decOf(st.f)) + ' ' + st.f + '.'; return ''; };
+    const localErr = () => { const a = amt(); if (!a || a <= avail(st.f) + 1e-12) return ''; return 'Saldo disponibile insufficiente: disponibile ' + nf(avail(st.f), dec(st.f)) + ' ' + st.f + '.'; };
     const quoteOk = () => st.q && st.q.sig === sig();
-    const canConfirm = () => st.phase === 'form' && amt() > 0 && !localErr() && !st.qErr && quoteOk();
+    const canConfirm = () => st.phase === 'form' && !st.pending && amt() > 0 && !localErr() && !st.qErr && quoteOk();
+
+    function icon(code, size) {
+      const c = ctx.coin && ctx.coin(code);
+      if (c && ctx.coinIcon) return ctx.coinIcon(c, size);
+      return '<i class="lt" style="background:' + assetColor(code) + ';width:' + size + 'px;height:' + size + 'px">' + esc(code === 'EUR' ? '€' : code.charAt(0).toUpperCase()) + '</i>';
+    }
+    // Prezzo e variazione 24h dal feed mercati; senza feed si mostra eur_rate del server.
+    function priceOf(a) {
+      if (a.code === 'EUR') return { price: 1, pct: null };
+      const mk = ctx.market ? ctx.market(a.code) : null;
+      return { price: mk && mk.price > 0 ? mk.price : a.eur_rate, pct: mk && Number.isFinite(mk.pct) ? mk.pct : null };
+    }
+
+    async function loadList(force, onRefreshing) {
+      st.listErr = '';
+      const { list, error } = await listAssets(force, onRefreshing);
+      if (w.isClosed()) return;
+      if (list.length) st.list = list;
+      else st.listErr = error ? 'Elenco asset non disponibile: ' + errorMessage(error) : 'Nessun asset disponibile.';
+      if (st.phase === 'form') upd(true);
+      if (st.pk) pkRender();
+    }
 
     async function fetchQuote() {
-      const my = ++st.seq, a = amt(), p = pair(), s = sig();
-      if (a && localErr()) { st.qErr = ''; upd(); return; }
-      const probe = a || avail(st.f) || 1;
-      const { data, error } = await rpc('ye_convert_quote', { p_from: st.f, p_to: st.t, p_amount: probe });
-      if (my !== st.seq || w.isClosed()) return;
+      clearTimeout(deb);
+      const my = ++st.seq, a = amt(), p = pair(), s = sig(), from = st.f, to = st.t;
+      let refreshed = false;
+      const obsolete = () => my !== st.seq || w.isClosed();
+      const updating = () => { refreshed = true; if (!obsolete()) { st.updating = true; upd(); if (st.pk) pkRender(); } };
+      st.left = st.ttl;
+      if (a && localErr()) { st.pending = false; st.updating = false; st.qErr = null; upd(); return; }
+      st.pending = true; st.qErr = null; upd();
+      await loadList(true, updating);
+      if (obsolete()) return;
+      const args = { p_from: from, p_to: to, p_amount: a || probeAmount(meta(from)) };
+      let { data, error } = await rpc('ye_convert_quote', args);
+      if (obsolete()) return;
+      if (error && priceError(error) && !refreshed && canRefreshPrices()) {
+        updating();
+        await refreshPrices();
+        if (obsolete()) return;
+        const result = await readAssets(true);
+        if (obsolete()) return;
+        if (result.list.length) st.list = result.list;
+        ({ data, error } = await rpc('ye_convert_quote', args));
+        if (obsolete()) return;
+      }
+      st.pending = false; st.updating = false;
       const q = error ? null : normQuote(data);
       if (q) {
-        st.q = { ...q, pair: p, sig: a ? s : '' };
-        st.qErr = '';
-        st.ttl = q.ttl;
-        st.left = q.ttl;
+        st.q = Object.assign({}, q, { pair: p, sig: a ? s : '' });
+        st.qErr = null; st.ttl = q.ttl; st.left = q.ttl;
       } else {
-        if (!st.q || st.q.pair !== p) st.q = null;
-        else st.q = { ...st.q, sig: '' };
-        st.qErr = a ? (error ? errorMessage(error) : 'Preventivo non disponibile. Riprova tra poco.') : '';
+        st.q = st.q && st.q.pair === p ? Object.assign({}, st.q, { sig: '' }) : null;
+        const ce = error && priceError(error)
+          ? { kind: 'price', text: 'Prezzo temporaneamente non disponibile. Riprova tra poco' }
+          : error ? convertError(error) : { kind: 'other', text: 'Preventivo non disponibile. Riprova tra poco.' };
+        // Senza importo si segnalano solo i problemi dell'asset (prezzo vecchio / asset non disponibile).
+        st.qErr = a || ce.kind === 'price' || ce.kind === 'stale' || ce.kind === 'unavailable' ? ce : null;
       }
       upd();
+      if (st.pk) pkRender();
     }
-    const requote = (delay) => { clearTimeout(deb); st.left = st.ttl; deb = setTimeout(fetchQuote, delay); };
+    const requote = delay => { clearTimeout(deb); st.left = st.ttl; deb = setTimeout(fetchQuote, delay); };
+    const changed = () => { st.seq++; st.pending = true; st.updating = false; st.msg = null; st.qErr = null; upd(true); requote(300); };
 
     function ring() {
       const c = 2 * Math.PI * 7, p = Math.max(0, Math.min(1, st.left / (st.ttl || DEFAULT_TTL)));
       return '<svg class="ring" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="7" stroke="rgba(70,255,170,.2)"/><circle cx="9" cy="9" r="7" stroke="#19e68c" stroke-dasharray="' + c + '" stroke-dashoffset="' + (c * (1 - p)) + '"/></svg>';
     }
-    const opts = (sel, list) => list.map(k => '<option' + (k === sel ? ' selected' : '') + '>' + k + '</option>').join('');
-    const pick = (id, sym, list, label) => chip(sym) + '<b>' + sym + '</b> ▾<select id="' + id + '" aria-label="' + label + '">' + opts(sym, list) + '</select>';
+    const pickBtn = code => icon(code, 26) + '<b>' + esc(code) + '</b> ▾';
 
     function renderForm() {
       st.phase = 'form';
       m.innerHTML = HEAD('yeopCvT', 'Converti') +
-        '<div class="box" id="yeopBf"><div class="tp"><span>Da</span><span>Disponibile: <button id="yeopMx" type="button"></button></span></div><div class="rw"><input id="yeopAm" inputmode="decimal" placeholder="0" autocomplete="off" aria-label="Importo da convertire"><label class="as" id="yeopCf"></label></div><div class="pc">' + [25, 50, 75, 100].map(p => '<button type="button" data-p="' + p + '">' + (p === 100 ? 'Max' : p + '%') + '</button>').join('') + '</div></div>' +
-        '<div class="sw"><button id="yeopSp" type="button" aria-label="Inverti">⇅</button></div>' +
-        '<div class="box"><div class="tp"><span>A (stimato)</span><span id="yeopBt"></span></div><div class="rw"><input id="yeopOut" readonly placeholder="0" aria-label="Importo stimato" tabindex="-1"><label class="as" id="yeopCt"></label></div></div>' +
-        '<div class="er-t" role="alert" id="yeopEr"></div>' +
-        '<div class="info"><div>Prezzo<b id="yeopPr">—</b></div><div>Commissione<b id="yeopFe">—</b></div><div>Prezzo valido per<span class="cd"><span id="yeopRg"></span><b id="yeopLf"></b></span></div></div>' +
+        '<div class="box" id="yeopBf"><div class="tp"><span>Da</span><span>Disponibile: <button id="yeopMx" type="button"></button></span></div><div class="rw"><input id="yeopAm" inputmode="decimal" placeholder="0" autocomplete="off" aria-label="Importo da convertire"><button type="button" class="as" id="yeopCf" aria-haspopup="dialog" aria-label="Scegli l\'asset da convertire"></button></div><div class="pc">' + [25, 50, 75, 100].map(p => '<button type="button" data-p="' + p + '">' + (p === 100 ? 'MAX' : p + '%') + '</button>').join('') + '</div></div>' +
+        '<div class="sw"><button id="yeopSp" type="button" aria-label="Inverti Da e A">⇄</button></div>' +
+        '<div class="box"><div class="tp"><span>A (stimato)</span><span id="yeopBt"></span></div><div class="rw"><input id="yeopOut" readonly placeholder="0" aria-label="Importo stimato" tabindex="-1"><button type="button" class="as" id="yeopCt" aria-haspopup="dialog" aria-label="Scegli l\'asset da ricevere"></button></div></div>' +
+        '<div class="er-w"><div class="er-t" role="alert" id="yeopEr"></div><button type="button" class="sbtn" id="yeopNq" hidden>Nuovo preventivo</button></div>' +
+        '<div class="info"><div>Prezzo<b id="yeopPr">—</b></div><div>Controvalore<b id="yeopEv">—</b></div><div>Commissione<b id="yeopFe">—</b></div><div>Prezzo valido per<span class="cd"><span id="yeopRg"></span><b id="yeopLf"></b></span></div></div>' +
         '<button type="button" class="btn" id="yeopGo">Converti ora</button><div class="pill">Il saldo si aggiorna subito. Il prezzo è quello di mercato al momento della conferma.</div>';
       const am = m.querySelector('#yeopAm');
       am.value = st.a;
       am.oninput = () => {
-        const v = cleanAmountInput(am.value);
+        const v = limitDecimals(am.value, dec(st.f));
         if (v !== am.value) { const p = Math.max(0, am.selectionStart - (am.value.length - v.length)); am.value = v; am.setSelectionRange(p, p); }
-        st.a = v; st.msg = '';
-        upd(); requote(350);
+        st.a = v; changed();
       };
-      const setAmount = v => { st.a = amountToInput(v, decOf(st.f)); am.value = st.a; st.msg = ''; upd(); requote(0); };
+      const setAmount = v => { st.a = amountToInput(v, dec(st.f)); am.value = st.a; changed(); };
       m.querySelector('#yeopMx').onclick = () => setAmount(avail(st.f));
-      m.querySelectorAll('[data-p]').forEach(b => { b.onclick = () => setAmount(avail(st.f) * Number(b.dataset.p) / 100); });
+      m.querySelectorAll('[data-p]').forEach(b => { b.onclick = () => setAmount(Number(b.dataset.p) === 100 ? avail(st.f) : avail(st.f) * Number(b.dataset.p) / 100); });
       m.querySelector('#yeopSp').onclick = () => {
-        if (!(avail(st.t) > 0)) return;
-        const x = st.f; st.f = st.t; st.t = x; st.a = ''; am.value = ''; st.q = null; st.qErr = ''; st.msg = '';
-        upd(true); requote(0);
+        // L'importo stimato dal server diventa il nuovo importo di partenza.
+        const out = quoteOk() && !st.qErr ? st.q.out : 0;
+        const x = st.f; st.f = st.t; st.t = x;
+        st.a = out > 0 ? amountToInput(out, dec(st.f)) : ''; am.value = st.a; st.q = null;
+        changed();
       };
+      m.querySelector('#yeopCf').onclick = () => openPicker('f');
+      m.querySelector('#yeopCt').onclick = () => openPicker('t');
+      m.querySelector('#yeopNq').onclick = () => { st.msg = null; st.qErr = null; st.q = null; upd(); fetchQuote(); };
       m.querySelector('#yeopGo').onclick = confirm;
       upd(true);
       focusFirst(m, '#yeopAm');
     }
-    function bindSelects() {
-      const sf = m.querySelector('#yeopSf'), stt = m.querySelector('#yeopSt');
-      if (sf) sf.onchange = () => { st.f = sf.value; if (st.t === st.f) st.t = st.f === 'EUR' ? 'BTC' : 'EUR'; st.a = ''; m.querySelector('#yeopAm').value = ''; st.q = null; st.qErr = ''; st.msg = ''; upd(true); requote(0); };
-      if (stt) stt.onchange = () => { st.t = stt.value; if (st.t === st.f) st.f = st.t === 'EUR' ? 'BTC' : 'EUR'; st.q = null; st.qErr = ''; st.msg = ''; upd(true); requote(0); };
-    }
-    function upd(rebuildPickers) {
+
+    function upd(rebuild) {
       if (w.isClosed() || st.phase === 'ok') return;
       const $ = id => m.querySelector('#' + id);
       if (!$('yeopAm')) return;
       const busy = st.phase === 'busy';
-      if (rebuildPickers) {
-        $('yeopCf').innerHTML = pick('yeopSf', st.f, fromList().includes(st.f) ? fromList() : [st.f, ...fromList()], 'Valuta da convertire');
-        $('yeopCt').innerHTML = pick('yeopSt', st.t, CONVERT_ASSETS, 'Asset desiderato');
-        bindSelects();
-      }
-      $('yeopMx').textContent = nf(avail(st.f), decOf(st.f)) + ' ' + st.f;
-      $('yeopBt').textContent = 'Saldo: ' + nf(ctx.balance(st.t), decOf(st.t)) + ' ' + st.t;
-      const e = localErr() || st.qErr;
+      if (rebuild) { $('yeopCf').innerHTML = pickBtn(st.f); $('yeopCt').innerHTML = pickBtn(st.t); }
+      $('yeopMx').textContent = nf(avail(st.f), dec(st.f)) + ' ' + st.f;
+      $('yeopBt').textContent = 'Saldo: ' + nf(bal(st.t), dec(st.t)) + ' ' + st.t;
+      const le = localErr(), se = st.msg || st.qErr, e = le || (st.updating ? 'Aggiorno il prezzo…' : se ? se.text : '');
       $('yeopBf').classList.toggle('er', !!e);
-      $('yeopEr').textContent = e || st.msg;
-      $('yeopOut').value = !e && quoteOk() ? nf(st.q.out, decOf(st.t)) : '';
+      $('yeopEr').textContent = e;
+      $('yeopNq').hidden = !!le || !se || busy || st.pending;
+      $('yeopNq').textContent = se && se.kind === 'price' ? 'Riprova' : 'Nuovo preventivo';
+      $('yeopOut').value = !e && quoteOk() ? nf(st.q.out, dec(st.t)) : '';
       const q = st.q && st.q.pair === pair() ? st.q : null;
-      $('yeopPr').textContent = q ? '1 ' + st.f + ' = ' + nf(q.rate, decOf(st.t)) + ' ' + st.t : '—';
+      $('yeopPr').textContent = q ? '1 ' + st.f + ' = ' + fmtRate(q.rate, dec(st.t)) + ' ' + st.t : '—';
+      $('yeopEv').textContent = quoteOk() && st.q.eur_value != null ? '≈ ' + fmtEur(st.q.eur_value) : '—';
       $('yeopFe').textContent = q ? (q.fee_pct ? nf(q.fee_pct, 2) + '%' : 'Nessuna') : '—';
       $('yeopRg').innerHTML = ring();
       $('yeopLf').textContent = st.left + ' s';
       $('yeopAm').disabled = busy;
-      m.querySelectorAll('.pc button,#yeopSp,#yeopMx,#yeopSf,#yeopSt').forEach(b => { b.disabled = busy; });
+      m.querySelectorAll('.pc button,#yeopSp,#yeopMx,#yeopCf,#yeopCt,[data-x]').forEach(b => { b.disabled = busy; });
       const go = $('yeopGo');
       go.disabled = busy || !canConfirm();
       if (busy) go.setAttribute('data-busy', ''); else go.removeAttribute('data-busy');
       go.innerHTML = busy ? '<span class="sp"></span>Conversione in corso…' : 'Converti ora';
+    }
+
+    // ---- Selettore asset (ricerca, chip rapidi, saldo, prezzo e 24h) ----
+    function openPicker(side) {
+      if (st.phase !== 'form') return;
+      closePicker(true);
+      const el = document.createElement('div');
+      el.className = 'pk';
+      el.setAttribute('role', 'dialog');
+      el.setAttribute('aria-label', side === 'f' ? 'Scegli l\'asset da convertire' : 'Scegli l\'asset da ricevere');
+      el.innerHTML = '<div class="hd"><h2>' + (side === 'f' ? 'Converti da' : 'Ricevi') + '</h2><button type="button" class="x" data-pkx aria-label="Chiudi la selezione">×</button></div>' +
+        '<input class="in pk-q" type="search" placeholder="Cerca per nome o sigla" autocomplete="off" spellcheck="false" aria-label="Cerca asset per nome o sigla"><div class="pk-ch" role="group" aria-label="Asset più usati"></div><div class="pk-l" role="listbox"></div>';
+      m.append(el);
+      st.pk = { side, q: '', el };
+      const qi = el.querySelector('.pk-q');
+      qi.oninput = () => { st.pk.q = qi.value; pkRender(); };
+      qi.onkeydown = e => { if (e.key === 'Enter') { const b = el.querySelector('.pk-l [data-pick]:not(:disabled)'); if (b) { e.preventDefault(); choose(b.dataset.pick); } } };
+      el.addEventListener('click', e => {
+        if (e.target.closest('[data-pkx]')) { closePicker(); return; }
+        if (e.target.closest('[data-pkr]')) { loadList(true); pkRender(); return; }
+        const b = e.target.closest('[data-pick]');
+        if (b && !b.disabled) choose(b.dataset.pick);
+      });
+      pkRender();
+      setTimeout(() => { try { qi.focus({ preventScroll: true }); } catch (e) { /* focus facoltativo */ } }, 30);
+      if (!st.list) loadList();
+    }
+    function closePicker(silent) {
+      if (!st.pk) return;
+      const side = st.pk.side;
+      st.pk.el.remove(); st.pk = null;
+      if (!silent) { const b = m.querySelector(side === 'f' ? '#yeopCf' : '#yeopCt'); if (b) b.focus({ preventScroll: true }); }
+    }
+    m._esc = () => { if (!st.pk) return false; closePicker(); return true; };
+    function pkRow(a, side) {
+      const sel = a.code === (side === 'f' ? st.f : st.t), p = priceOf(a), b = bal(a.code);
+      const right = st.updating ? '<span class="pk-p">Aggiorno il prezzo…</span>' : a.available
+        ? '<span class="pk-p">' + (p.price > 0 ? esc(fmtEur(p.price)) : '—') + pctHtml(p.pct) + '</span>'
+        : '<span class="pk-p pk-na">Prezzo non disponibile</span>';
+      return '<button type="button" class="pk-r' + (sel ? ' on' : '') + '" role="option" aria-selected="' + sel + '" data-pick="' + esc(a.code) + '">' +
+        icon(a.code, 30) + '<span class="pk-n"><b>' + esc(a.code) + '</b><small>' + esc(a.name) + '</small></span>' +
+        '<span class="pk-v"><span class="pk-b">' + (b > 0 ? esc(nf(b, a.decimals)) + ' ' + esc(a.code) : '0') + '</span>' + right + '</span></button>';
+    }
+    function pkRender() {
+      if (!st.pk) return;
+      const { side, el } = st.pk, list = el.querySelector('.pk-l'), chips = el.querySelector('.pk-ch');
+      if (!st.list) {
+        chips.innerHTML = '';
+        list.innerHTML = st.listErr
+          ? '<div class="pk-e">' + esc(st.listErr) + ' <button type="button" class="sbtn" data-pkr>Riprova</button></div>'
+          : '<div class="pk-e"><span class="sp sp-l"></span>Caricamento asset…</div>';
+        return;
+      }
+      chips.innerHTML = QUICK.map(c => meta(c)).filter(Boolean).map(a => '<button type="button" class="pk-c' + (a.code === (side === 'f' ? st.f : st.t) ? ' on' : '') + '" data-pick="' + esc(a.code) + '">' + icon(a.code, 18) + esc(a.code) + '</button>').join('');
+      const rows = searchAssets(side === 'f' ? fromOrder(st.list, bal) : toOrder(st.list), st.pk.q);
+      if (!rows.length) { list.innerHTML = '<div class="pk-e">Nessun asset trovato.</div>'; return; }
+      let h = '', grp = '';
+      for (const a of rows) {
+        const g = side === 'f' && bal(a.code) > 0 ? 'I tuoi asset' : a.available ? (side === 'f' ? 'Altri asset' : 'Asset disponibili') : 'Non disponibili';
+        if (g !== grp) { grp = g; h += '<div class="pk-g">' + g + '</div>'; }
+        h += pkRow(a, side);
+      }
+      list.innerHTML = h;
+    }
+    function choose(code) {
+      const side = st.pk ? st.pk.side : 'f';
+      closePicker();
+      if (side === 'f') {
+        if (code === st.f) return;
+        if (code === st.t) st.t = st.f;
+        st.f = code; st.a = '';
+        const am = m.querySelector('#yeopAm'); if (am) am.value = '';
+      } else {
+        if (code === st.t) return;
+        if (code === st.f) { st.f = st.t; st.a = ''; const am = m.querySelector('#yeopAm'); if (am) am.value = ''; }
+        st.t = code;
+      }
+      st.q = null;
+      changed();
     }
 
     async function confirm() {
@@ -300,33 +535,50 @@
       const a = amt(), s = sig(), from = st.f, to = st.t, q = st.q;
       // Stessa chiave per i tentativi ripetuti della stessa conversione: il server non la esegue due volte.
       if (!st.key || st.keySig !== s) { st.key = uuid(); st.keySig = s; }
-      st.phase = 'busy'; st.msg = ''; upd();
+      clearTimeout(deb); st.seq++;
+      st.phase = 'busy'; st.msg = null; upd();
       const { data, error } = await rpc('ye_convert', { p_from: from, p_to: to, p_amount: a, p_key: st.key, p_expected_rate: q.rate });
       if (error) {
-        if (w.isClosed()) return;
         st.phase = 'form';
-        if (isPriceChanged(error)) { st.msg = errorMessage(error); st.q = null; upd(); await fetchQuote(); if (!st.qErr) { st.msg = errorMessage(error) + ' Controlla il nuovo preventivo e conferma.'; upd(); } }
-        else { st.msg = errorMessage(error) + ' Puoi riprovare.'; upd(); }
+        const ce = convertError(error);
+        st.msg = ce;
+        // Rifiuto esplicito del server: il prossimo invio è un nuovo tentativo con un nuovo preventivo.
+        if (ce.kind !== 'other') { st.key = null; st.q = Object.assign({}, st.q, { sig: '' }); }
+        upd();
+        if (ce.kind === 'changed') fetchQuote();
         return;
       }
       const d = one(data) || {};
       st.key = null;
-      await ctx.refresh();
+      try { await ctx.refresh(); } catch (e) { /* la ricevuta resta valida */ }
       if (w.isClosed()) return;
-      st.rcp = { f: from, t: to, a, out: num(d.out) >= 0 ? num(d.out) : q.out, rate: num(d.rate) > 0 ? num(d.rate) : q.rate, fee: q.fee_pct, id: d.id };
+      st.rcp = { f: from, t: to, a, out: num(d.out) >= 0 ? num(d.out) : q.out, rate: num(d.rate) > 0 ? num(d.rate) : q.rate, fee: q.fee_pct, eur: q.eur_value, id: d.id, dup: d.duplicate === true };
       renderOk();
     }
     function renderOk() {
       st.phase = 'ok';
-      const r = st.rcp;
-      m.innerHTML = '<div class="ok">' + CHECK + '<h3 id="yeopCvT">Conversione completata</h3><p>' + esc(nf(r.a, decOf(r.f))) + ' ' + r.f + ' → <b style="color:#fff">' + esc(nf(r.out, decOf(r.t))) + ' ' + r.t + '</b></p><div class="rc"><div class="info"><div>Prezzo applicato<b>1 ' + r.f + ' = ' + esc(nf(r.rate, decOf(r.t))) + ' ' + r.t + '</b></div><div>Commissione<b>' + (r.fee ? esc(nf(r.fee, 2)) + '%' : 'Nessuna') + '</b></div><div>Nuovo saldo ' + r.f + '<b>' + esc(nf(ctx.balance(r.f), decOf(r.f))) + '</b></div><div>Nuovo saldo ' + r.t + '<b>' + esc(nf(ctx.balance(r.t), decOf(r.t))) + '</b></div><div>Riferimento<b>CV-' + esc(shortRef(r.id)) + '</b></div></div></div><button type="button" class="btn" id="yeopAct">Vai ad Attività</button><button type="button" class="btn sec" id="yeopNew">Nuova conversione</button></div>';
+      const r = st.rcp, code = 'CV-' + shortRef(r.id);
+      m.innerHTML = '<div class="ok">' + CHECK + '<h3 id="yeopCvT">Conversione completata</h3><p>' + esc(nf(r.a, dec(r.f))) + ' ' + esc(r.f) + ' → <b style="color:#fff">' + esc(nf(r.out, dec(r.t))) + ' ' + esc(r.t) + '</b></p>' +
+        '<div class="rc"><div class="info"><div>Hai convertito<b>' + esc(nf(r.a, dec(r.f))) + ' ' + esc(r.f) + '</b></div><div>Hai ricevuto<b>' + esc(nf(r.out, dec(r.t))) + ' ' + esc(r.t) + '</b></div>' +
+        '<div>Tasso applicato<b>1 ' + esc(r.f) + ' = ' + esc(fmtRate(r.rate, dec(r.t))) + ' ' + esc(r.t) + '</b></div>' +
+        (r.eur != null ? '<div>Controvalore<b>≈ ' + esc(fmtEur(r.eur)) + '</b></div>' : '') +
+        '<div>Commissione<b>' + (r.fee ? esc(nf(r.fee, 2)) + '%' : 'Nessuna') + '</b></div>' +
+        '<div>Nuovo saldo ' + esc(r.f) + '<b>' + esc(nf(bal(r.f), dec(r.f))) + '</b></div><div>Nuovo saldo ' + esc(r.t) + '<b>' + esc(nf(bal(r.t), dec(r.t))) + '</b></div>' +
+        '<div>Codice operazione<b title="' + esc(r.id) + '">' + esc(code) + '</b></div></div></div>' +
+        (r.dup ? '<div class="warn">Questa conversione era già stata registrata: nessun nuovo addebito.</div>' : '') +
+        '<button type="button" class="btn" id="yeopAct">Vai ad Attività</button><button type="button" class="btn sec" id="yeopNew">Nuova conversione</button></div>';
       m.querySelector('#yeopAct').onclick = () => { w.close(); ctx.goActivity(); };
-      m.querySelector('#yeopNew').onclick = () => { st.a = ''; st.q = null; st.qErr = ''; st.msg = ''; if (!(avail(st.f) > 0)) st.f = fromList()[0]; if (st.t === st.f) st.t = st.f === 'EUR' ? 'BTC' : 'EUR'; renderForm(); requote(0); };
+      m.querySelector('#yeopNew').onclick = () => {
+        st.a = ''; st.q = null; st.qErr = null; st.msg = null; st.key = null;
+        if (!(avail(st.f) > 0)) { const o = owned().filter(c => c !== st.t); if (o.length) st.f = o[0]; }
+        if (st.t === st.f) st.t = st.f === 'EUR' ? 'BTC' : 'EUR';
+        renderForm(); requote(0);
+      };
       focusFirst(m, '#yeopAct');
     }
 
     const tick = setInterval(() => {
-      if (st.phase !== 'form' || document.hidden) return;
+      if (st.phase !== 'form' || st.pending || document.hidden) return;
       st.left = Math.max(0, st.left - 1);
       if (st.left <= 0) { st.left = st.ttl; fetchQuote(); }
       const rg = m.querySelector('#yeopRg'), lf = m.querySelector('#yeopLf');
@@ -547,6 +799,6 @@
 
   return Object.assign({}, pure, {
     init(c) { ctx = c; },
-    openConvert, openWithdraw, openDeposit, startClientRealtime, stopClientRealtime
+    listAssets, openConvert, openWithdraw, openDeposit, startClientRealtime, stopClientRealtime
   });
 });
