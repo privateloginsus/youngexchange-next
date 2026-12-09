@@ -89,16 +89,17 @@ async function priceRefreshTests() {
   const fs = require('node:fs');
   const source = fs.readFileSync(require.resolve('../ye-operazioni.js'), 'utf8');
   const flush = () => new Promise(resolve => setImmediate(resolve));
-  function harness() {
+  function harness(setup) {
     let now = Date.parse('2026-12-08T12:00:00Z');
     const nodes = new Map(), intervals = [], timeouts = new Map();
+    const PICKER = ['.pk-l', '.pk-ch', '.pk-q'];
     function element() {
       return {
         value: '', hidden: false, disabled: false, textContent: '', isConnected: true,
         classList: { toggle() {} }, setAttribute() {}, removeAttribute() {},
         append() {}, remove() {}, focus() {}, addEventListener() {},
         querySelector(selector) {
-          if (!selector.startsWith('#')) return null;
+          if (!selector.startsWith('#') && !PICKER.includes(selector)) return null;
           if (!nodes.has(selector)) nodes.set(selector, element());
           return nodes.get(selector);
         },
@@ -119,7 +120,7 @@ async function priceRefreshTests() {
     };
     vm.runInNewContext(source, sandbox);
     const api = sandbox.YEOps;
-    api.init({
+    const ctx = {
       uid: () => state.authenticated ? 'test-user' : null, available: () => 100, balance: () => 100,
       sb: {
         async rpc(name, args) {
@@ -129,9 +130,12 @@ async function priceRefreshTests() {
         },
         functions: { invoke(name) { eq(name, 'ye-update-prices', 'invocazione della funzione corretta'); state.invokes++; return state.invoke(); } }
       }
-    });
+    };
+    if (setup) setup(ctx, state);
+    api.init(ctx);
     return {
-      api, state, nodes,
+      api, state, nodes, timeouts,
+      fire(delay) { for (const [fn, d] of timeouts) if (d === delay) { timeouts.delete(fn); fn(); } },
       advance(ms) { now += ms; },
       tick() { intervals.forEach(fn => fn()); },
       debounce() { for (const [fn, delay] of timeouts) if (delay === 300) { timeouts.delete(fn); fn(); } }
@@ -221,6 +225,43 @@ async function priceRefreshTests() {
   anonymous.state.assets[1].eur_rate = null;
   await anonymous.api.listAssets();
   eq(anonymous.state.invokes, 0, 'nessun aggiornamento senza utente autenticato');
+
+  // ctx reale di app.js: nessun uid, sessione letta da sb.auth.getSession.
+  const session = (state, uid) => ({ async getSession() { state.sessionReads = (state.sessionReads || 0) + 1; return { data: { session: uid ? { user: { id: uid } } : null }, error: null }; }, async signOut() { state.signedOut = true; return { error: null }; } });
+  const appCtx = (ctx, state) => { delete ctx.uid; ctx.sb.auth = session(state, 'u1'); };
+  const openPicker = async h => { h.api.openConvert('EUR'); await flush(); h.nodes.get('#yeopCt').onclick(); await flush(); return h.nodes.get('.pk-l').innerHTML; };
+
+  const stale = harness(appCtx);
+  stale.state.assets[1].eur_rate = null;
+  stale.state.invoke = () => new Promise(() => {});
+  let html = await openPicker(stale);
+  eq(/data-pick="BTC"/.test(html) && /Prezzo non disponibile/.test(html), true, 'senza ctx.uid la lista appare subito con prezzo mancante');
+  eq(stale.state.invokes, 1, 'senza ctx.uid i prezzi si aggiornano con la sessione verificata');
+
+  const broken = harness(appCtx);
+  broken.api.init({ available: () => 0, balance: c => c === 'ETH' ? 2 : 0, wallets: () => [], sb: {
+    auth: session(broken.state, 'u1'), functions: { invoke() { broken.state.invokes++; return {}; } },
+    async rpc(name) { if (name === 'ye_list_assets') return { data: null, error: { code: '42883', message: 'function ye_list_assets() does not exist' } }; return { error: { message: 'x' } }; }
+  } });
+  html = await openPicker(broken);
+  eq(/Non riesco a caricare gli asset/.test(html) && /data-pkr/.test(html), true, 'errore con Riprova');
+  eq(/42883 · function ye_list_assets\(\) does not exist/.test(html), true, 'motivo tecnico visibile');
+  eq(['EUR', 'BTC', 'ETH', 'USDT'].every(c => html.includes('data-pick="' + c + '"')), true, 'ripiego sugli asset base');
+  eq(/2 ETH/.test(html), true, 'saldo del ripiego dai wallets');
+
+  const hung = harness(appCtx);
+  hung.api.init({ available: () => 0, balance: () => 0, sb: { auth: session(hung.state, 'u1'), functions: { invoke() { return {}; } },
+    rpc(name) { if (name === 'ye_list_assets') { hung.state.reads++; return new Promise(() => {}); } return Promise.resolve({ error: { message: 'x' } }); } } });
+  html = await openPicker(hung);
+  eq(/Caricamento asset/.test(html), true, 'in attesa prima del timeout');
+  hung.fire(8000); await flush(); await flush();
+  html = hung.nodes.get('.pk-l').innerHTML;
+  eq(/Non riesco a caricare gli asset/.test(html) && /Timeout: ye_list_assets non ha risposto entro 8 secondi/.test(html), true, 'timeout di 8 secondi su ye_list_assets');
+
+  const expired = harness((ctx, state) => { appCtx(ctx, state); ctx.sb.auth = session(state, null); });
+  html = await openPicker(expired);
+  eq(expired.state.reads, 0, 'ye_list_assets non chiamata senza sessione');
+  eq(/Sessione scaduta/.test(html) && /data-pklogin/.test(html), true, 'sessione scaduta: invito ad accedere di nuovo');
 }
 
 priceRefreshTests().then(() => {

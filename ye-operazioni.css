@@ -79,6 +79,9 @@
 .yeop .pk-p .up{color:var(--em)}
 .yeop .pk-p .dn{color:var(--red)}
 .yeop .pk-e{color:var(--mut);text-align:center;padding:24px 6px;font-size:13px}
+.yeop .pk-err{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 6px}
+.yeop .pk-err b{color:var(--amb);font-weight:600}
+.yeop .pk-why{display:block;max-width:100%;font-size:11px;line-height:1.35;opacity:.75;overflow-wrap:anywhere}
 .yeop .sp.sp-l{border-color:rgba(70,255,170,.2);border-top-color:var(--em)}
 @media (max-width:520px){
 .yeop-ov{padding:0;place-items:end center}

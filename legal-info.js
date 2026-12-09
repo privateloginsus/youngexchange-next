@@ -5,13 +5,13 @@ window.YE_LEGAL_INFO = {
   ragioneSociale: '',
   partitaIvaCodiceFiscale: '',
   partitaIvaEuropea: '',
-  sedeLegale: '',
+  sedeLegale: 'Torino',
   numeroRea: '',
-  pec: '',
+  pec: 'youngexchange@pec-dev.it',
   codiceLei: '',
   codiceAteco: '',
-  dataCostituzione: '',
+  dataCostituzione: '29 Maggio 2018',
   emailContatti: 'youngexchange@pec-dev.it',
   // Data di ultimo aggiornamento dei Termini e condizioni (es. 07/12/2023)
-  ultimoAggiornamento: ''
+  ultimoAggiornamento: '10/12/2023'
 };

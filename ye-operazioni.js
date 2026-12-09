@@ -96,6 +96,21 @@
     }
     return out;
   }
+  // Ripiego se ye_list_assets non risponde: asset base, saldi dai wallets, prezzo assente (lo decide il preventivo del server).
+  const fallbackAssets = () => QUICK.map(code => ({
+    code, name: META[code] ? META[code][0] : code, kind: '', decimals: Math.min(DEC[code] ?? MAX_DEC, MAX_DEC),
+    eur_rate: null, price_updated_at: null, available: true, fallback: true
+  }));
+  // Motivo tecnico completo (codice, messaggio, dettagli) da mostrare in piccolo sotto l'errore.
+  function techReason(e) {
+    if (e == null) return '';
+    if (typeof e !== 'object') return String(e);
+    const parts = [e.code, e.status, e.message || (e.name !== 'Error' ? e.name : ''), e.details, e.hint]
+      .filter(x => x != null && x !== '').map(String);
+    return [...new Set(parts)].join(' · ') || String(e);
+  }
+  const isAuthError = e => !!e && (e.status === 401 || e.code === 'PGRST301' || e.code === 'PGRST303' ||
+    /jwt (expired|malformed)|invalid jwt|session (expired|missing|not found)|refresh token/i.test(String(e.message || '')));
   // Campo importo: solo cifre, un solo separatore decimale e al massimo d decimali.
   function limitDecimals(raw, d) {
     const s = cleanAmountInput(raw), i = s.search(/[.,]/);
@@ -214,7 +229,7 @@
     return h.slice(0, 8) + '-' + h.slice(8, 12) + '-' + h.slice(12, 16) + '-' + h.slice(16, 20) + '-' + h.slice(20);
   }
 
-  const pure = { CONVERT_ASSETS, QUICK, normAssets, limitDecimals, fromOrder, toOrder, searchAssets, probeAmount, convertError, assetColor, WITHDRAW_ASSETS, DEPOSIT_ASSETS, NETWORKS, parseAmount, cleanAmountInput, amountToInput, normIban, ibanGroups, ibanOk, addressOk, errorMessage, isPriceChanged, normQuote, withdrawMode, withdrawRule, withdrawArgs, normDeposit, depositOptions, depositRows, shortRef, netLabel, uuid };
+  const pure = { CONVERT_ASSETS, QUICK, normAssets, fallbackAssets, techReason, isAuthError, limitDecimals, fromOrder, toOrder, searchAssets, probeAmount, convertError, assetColor, WITHDRAW_ASSETS, DEPOSIT_ASSETS, NETWORKS, parseAmount, cleanAmountInput, amountToInput, normIban, ibanGroups, ibanOk, addressOk, errorMessage, isPriceChanged, normQuote, withdrawMode, withdrawRule, withdrawArgs, normDeposit, depositOptions, depositRows, shortRef, netLabel, uuid };
   if (!root.document) return pure;
 
   // ---------- Interfaccia (browser) ----------
@@ -263,35 +278,83 @@
 
   // ===== Converti: tutti gli asset di ye_list_assets =====
   // Il browser non calcola né invia prezzi: solo p_expected_rate = rate dell'ultimo preventivo del server.
-  let assetCache = null, priceRefreshJob = null, lastPriceRefresh = -Infinity;
+  const CALL_TIMEOUT = 8000;
+  let assetCache = null, priceRefreshJob = null, lastPriceRefresh = -Infinity, authUid = null;
+  const logError = (fn, e) => { if (root.console && root.console.error) root.console.error('[YEOps] ' + fn + ' non riuscita:', e); };
+  // Le chiamate Supabase senza risposta (rete, lock della sessione) falliscono dopo ms invece di bloccare la finestra.
+  function withTimeout(p, fn, ms, onTimeout) {
+    let t;
+    const timer = new Promise((_, reject) => {
+      t = setTimeout(() => {
+        if (onTimeout) onTimeout();
+        const e = new Error('Timeout: ' + fn + ' non ha risposto entro ' + Math.round(ms / 1000) + ' secondi');
+        e.code = 'TIMEOUT';
+        reject(e);
+      }, ms);
+    });
+    return Promise.race([Promise.resolve(p), timer]).finally(() => clearTimeout(t));
+  }
+  // app.js non passa ctx.uid: in quel caso vale l'utente verificato dall'ultima lettura della sessione.
+  const uidNow = () => (ctx && typeof ctx.uid === 'function' ? ctx.uid() : authUid) || null;
+  async function sessionUid() {
+    const auth = ctx.sb.auth;
+    if (!auth || typeof auth.getSession !== 'function') return typeof ctx.uid === 'function' ? ctx.uid() || null : null;
+    const { data, error } = await withTimeout(auth.getSession(), 'auth.getSession', CALL_TIMEOUT);
+    if (error) throw error;
+    const s = data && data.session, exp = s ? Number(s.expires_at) : NaN;
+    return s && s.user && s.user.id && !(exp > 0 && exp * 1000 <= Date.now()) ? s.user.id : null;
+  }
   const priceError = e => /prezzo non (disponibile|aggiornato)/i.test(errorMessage(e));
   const needsPriceRefresh = list => list.some(a => a.code !== 'EUR' &&
     (!(a.eur_rate > 0) || !a.price_updated_at || !Number.isFinite(Date.parse(a.price_updated_at)) || Date.now() - Date.parse(a.price_updated_at) > 120000));
-  const canRefreshPrices = () => ctx && ctx.sb && ctx.uid() && (priceRefreshJob || Date.now() - lastPriceRefresh >= 30000);
+  const canRefreshPrices = () => !!(ctx && ctx.sb && uidNow() && (priceRefreshJob || Date.now() - lastPriceRefresh >= 30000));
   function refreshPrices() {
     if (priceRefreshJob) return priceRefreshJob;
     if (!canRefreshPrices()) return Promise.resolve(false);
     lastPriceRefresh = Date.now();
-    priceRefreshJob = Promise.resolve().then(() => ctx.sb.functions.invoke('ye-update-prices'))
-      .then(() => true, () => true).finally(() => { priceRefreshJob = null; });
+    priceRefreshJob = Promise.resolve().then(() => withTimeout(ctx.sb.functions.invoke('ye-update-prices'), 'ye-update-prices', CALL_TIMEOUT))
+      .then(r => { if (r && r.error) logError('ye-update-prices', r.error); return true; }, e => { logError('ye-update-prices', e); return true; })
+      .finally(() => { priceRefreshJob = null; });
     return priceRefreshJob;
   }
+  // → {list, error, auth}: auth = sessione assente/scaduta (ye_list_assets non viene chiamata).
   function readAssets(force) {
-    if (!ctx || !ctx.sb) return Promise.resolve({ list: [], error: new Error('Sessione non disponibile.') });
+    if (!ctx || !ctx.sb) return Promise.resolve({ list: [], error: new Error('Sessione non disponibile.'), auth: true });
     if (assetCache && assetCache.job) return assetCache.job;
     if (!force && assetCache && assetCache.list && Date.now() - assetCache.at < 30000) return Promise.resolve({ list: assetCache.list, error: null });
     const prev = assetCache;
-    const job = rpc('ye_list_assets').then(({ data, error }) => {
-      if (error) { assetCache = prev && prev.list ? Object.assign({}, prev, { job: null }) : null; return { list: assetCache ? assetCache.list : [], error }; }
-      assetCache = { at: Date.now(), list: normAssets(data), job: null };
+    const done = (fn, error, auth) => {
+      logError(fn, error);
+      if (auth) authUid = null;
+      assetCache = !auth && prev && prev.list ? Object.assign({}, prev, { job: null }) : null;
+      return { list: assetCache ? assetCache.list : [], error, auth: !!auth };
+    };
+    const job = (async () => {
+      let uid;
+      try { uid = await sessionUid(); } catch (e) { return done('auth.getSession', e, isAuthError(e)); }
+      authUid = uid;
+      if (!uid) {
+        const e = new Error('Nessuna sessione valida: accesso scaduto o assente.');
+        e.code = 'NO_SESSION';
+        return done('auth.getSession', e, true);
+      }
+      const ac = typeof root.AbortController === 'function' ? new root.AbortController() : null;
+      let res;
+      try {
+        let q = ctx.sb.rpc('ye_list_assets');
+        if (ac && q && typeof q.abortSignal === 'function') q = q.abortSignal(ac.signal);
+        res = await withTimeout(q, 'ye_list_assets', CALL_TIMEOUT, () => ac && ac.abort());
+      } catch (e) { res = { data: null, error: e }; }
+      if (!res || res.error) return done('ye_list_assets', (res && res.error) || new Error('Risposta vuota'), isAuthError(res && res.error));
+      assetCache = { at: Date.now(), list: normAssets(res.data), job: null };
       return { list: assetCache.list, error: null };
-    });
+    })();
     assetCache = Object.assign({}, prev, { job });
     return job;
   }
   async function listAssets(force, onRefreshing) {
     const result = await readAssets(force);
-    if (!needsPriceRefresh(result.list) || !canRefreshPrices()) return result;
+    if (result.error || !needsPriceRefresh(result.list) || !canRefreshPrices()) return result;
     if (onRefreshing) onRefreshing();
     await refreshPrices();
     return readAssets(true);
@@ -303,7 +366,7 @@
 
   function openConvert(preset) {
     const w = modal('Converti'), m = w.m, avail = s => Math.max(0, ctx.available(s)), bal = s => Math.max(0, ctx.balance(s));
-    const st = { list: null, listErr: '', f: '', t: '', a: '', ttl: DEFAULT_TTL, left: DEFAULT_TTL, phase: 'form', q: null, qErr: null, pending: false, updating: false, seq: 0, msg: null, key: null, keySig: '', rcp: null, pk: null };
+    const st = { list: null, listErr: null, loading: false, f: '', t: '', a: '', ttl: DEFAULT_TTL, left: DEFAULT_TTL, phase: 'form', q: null, qErr: null, pending: false, updating: false, seq: 0, msg: null, key: null, keySig: '', rcp: null, pk: null };
     let deb = null;
     const meta = c => (st.list || []).find(x => x.code === c) || null;
     const dec = c => { const a = meta(c); return a ? a.decimals : Math.min(DEC[c] ?? MAX_DEC, MAX_DEC); };
@@ -330,14 +393,48 @@
       return { price: mk && mk.price > 0 ? mk.price : a.eur_rate, pct: mk && Number.isFinite(mk.pct) ? mk.pct : null };
     }
 
+    // Mostra subito la lista ricevuta (anche con prezzi mancanti); l'aggiornamento prezzi arriva dopo.
     async function loadList(force, onRefreshing) {
-      st.listErr = '';
-      const { list, error } = await listAssets(force, onRefreshing);
-      if (w.isClosed()) return;
-      if (list.length) st.list = list;
-      else st.listErr = error ? 'Elenco asset non disponibile: ' + errorMessage(error) : 'Nessun asset disponibile.';
+      st.loading = true;
+      if (st.pk) pkRender();
+      try {
+        const first = await readAssets(force);
+        if (w.isClosed()) return;
+        applyList(first);
+        if (!first.error && needsPriceRefresh(first.list) && canRefreshPrices()) {
+          if (onRefreshing) onRefreshing();
+          await refreshPrices();
+          if (w.isClosed()) return;
+          applyList(await readAssets(true));
+        }
+      } catch (e) {
+        logError('ye_list_assets', e);
+        if (!w.isClosed()) applyList({ list: [], error: e });
+      }
+    }
+    function applyList({ list, error, auth }) {
+      st.loading = false;
+      if (auth) {
+        st.list = null;
+        st.listErr = { auth: true, text: 'Sessione scaduta: accedi di nuovo per continuare.', reason: techReason(error) };
+      } else if (error) {
+        st.list = list.length ? list : fallbackAssets();
+        st.listErr = { text: 'Non riesco a caricare gli asset', reason: techReason(error) };
+      } else if (list.length) {
+        st.list = list; st.listErr = null;
+      } else {
+        st.list = null; st.listErr = { text: 'Nessun asset disponibile.', reason: '' };
+      }
       if (st.phase === 'form') upd(true);
       if (st.pk) pkRender();
+    }
+    function relogin() {
+      w.close();
+      const auth = ctx.sb && ctx.sb.auth;
+      Promise.resolve()
+        .then(() => withTimeout(auth.signOut({ scope: 'local' }), 'auth.signOut', CALL_TIMEOUT))
+        .then(r => { if (r && r.error) throw r.error; })
+        .catch(e => { logError('auth.signOut', e); if (root.location) root.location.reload(); });
     }
 
     async function fetchQuote() {
@@ -468,7 +565,8 @@
       qi.onkeydown = e => { if (e.key === 'Enter') { const b = el.querySelector('.pk-l [data-pick]:not(:disabled)'); if (b) { e.preventDefault(); choose(b.dataset.pick); } } };
       el.addEventListener('click', e => {
         if (e.target.closest('[data-pkx]')) { closePicker(); return; }
-        if (e.target.closest('[data-pkr]')) { loadList(true); pkRender(); return; }
+        if (e.target.closest('[data-pkr]')) { loadList(true); return; }
+        if (e.target.closest('[data-pklogin]')) { relogin(); return; }
         const b = e.target.closest('[data-pick]');
         if (b && !b.disabled) choose(b.dataset.pick);
       });
@@ -485,27 +583,32 @@
     m._esc = () => { if (!st.pk) return false; closePicker(); return true; };
     function pkRow(a, side) {
       const sel = a.code === (side === 'f' ? st.f : st.t), p = priceOf(a), b = bal(a.code);
-      const right = st.updating ? '<span class="pk-p">Aggiorno il prezzo…</span>' : a.available
-        ? '<span class="pk-p">' + (p.price > 0 ? esc(fmtEur(p.price)) : '—') + pctHtml(p.pct) + '</span>'
+      const right = (a.available || a.fallback) && p.price > 0
+        ? '<span class="pk-p">' + esc(fmtEur(p.price)) + pctHtml(p.pct) + '</span>'
         : '<span class="pk-p pk-na">Prezzo non disponibile</span>';
       return '<button type="button" class="pk-r' + (sel ? ' on' : '') + '" role="option" aria-selected="' + sel + '" data-pick="' + esc(a.code) + '">' +
         icon(a.code, 30) + '<span class="pk-n"><b>' + esc(a.code) + '</b><small>' + esc(a.name) + '</small></span>' +
         '<span class="pk-v"><span class="pk-b">' + (b > 0 ? esc(nf(b, a.decimals)) + ' ' + esc(a.code) : '0') + '</span>' + right + '</span></button>';
+    }
+    const pkSpinner = '<div class="pk-e"><span class="sp sp-l"></span>Caricamento asset…</div>';
+    function pkErr(e) {
+      return '<div class="pk-e pk-err" role="alert"><b>' + esc(e.text) + '</b>' +
+        (e.auth ? '<button type="button" class="sbtn" data-pklogin>Accedi di nuovo</button>' : '<button type="button" class="sbtn" data-pkr>Riprova</button>') +
+        (e.reason ? '<small class="pk-why">Motivo: ' + esc(e.reason) + '</small>' : '') + '</div>';
     }
     function pkRender() {
       if (!st.pk) return;
       const { side, el } = st.pk, list = el.querySelector('.pk-l'), chips = el.querySelector('.pk-ch');
       if (!st.list) {
         chips.innerHTML = '';
-        list.innerHTML = st.listErr
-          ? '<div class="pk-e">' + esc(st.listErr) + ' <button type="button" class="sbtn" data-pkr>Riprova</button></div>'
-          : '<div class="pk-e"><span class="sp sp-l"></span>Caricamento asset…</div>';
+        list.innerHTML = st.listErr && !st.loading ? pkErr(st.listErr) : pkSpinner;
         return;
       }
+      const banner = st.listErr ? (st.loading ? pkSpinner : pkErr(st.listErr)) : '';
       chips.innerHTML = QUICK.map(c => meta(c)).filter(Boolean).map(a => '<button type="button" class="pk-c' + (a.code === (side === 'f' ? st.f : st.t) ? ' on' : '') + '" data-pick="' + esc(a.code) + '">' + icon(a.code, 18) + esc(a.code) + '</button>').join('');
       const rows = searchAssets(side === 'f' ? fromOrder(st.list, bal) : toOrder(st.list), st.pk.q);
-      if (!rows.length) { list.innerHTML = '<div class="pk-e">Nessun asset trovato.</div>'; return; }
-      let h = '', grp = '';
+      if (!rows.length) { list.innerHTML = banner + '<div class="pk-e">Nessun asset trovato.</div>'; return; }
+      let h = banner, grp = '';
       for (const a of rows) {
         const g = side === 'f' && bal(a.code) > 0 ? 'I tuoi asset' : a.available ? (side === 'f' ? 'Altri asset' : 'Asset disponibili') : 'Non disponibili';
         if (g !== grp) { grp = g; h += '<div class="pk-g">' + g + '</div>'; }
