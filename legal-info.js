@@ -11,7 +11,7 @@ window.YE_LEGAL_INFO = {
   codiceLei: '',
   codiceAteco: '',
   dataCostituzione: '',
-  emailContatti: '',
+  emailContatti: 'youngexchange@pec-dev.it',
   // Data di ultimo aggiornamento dei Termini e condizioni (es. 07/12/2023)
   ultimoAggiornamento: ''
 };
