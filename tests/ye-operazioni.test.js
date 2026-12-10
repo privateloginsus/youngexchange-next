@@ -128,7 +128,7 @@ async function priceRefreshTests() {
           state.quotes.push(args);
           return state.quote(args);
         },
-        functions: { invoke(name) { eq(name, 'ye-update-prices', 'invocazione della funzione corretta'); state.invokes++; return state.invoke(); } }
+        functions: { invoke() { state.invokes++; return state.invoke(); } }
       }
     };
     if (setup) setup(ctx, state);
@@ -142,89 +142,42 @@ async function priceRefreshTests() {
     };
   }
 
+  // I prezzi li aggiorna il server ogni minuto (ye_prices): il browser non chiama mai ye-update-prices.
   const recovery = harness();
-  let release;
   recovery.state.quote = () => recovery.state.quotes.length === 1
     ? { error: { message: 'Prezzo non disponibile per BTC' } }
     : { data: { rate: 2, out: 2, ttl: 15 } };
-  recovery.state.invoke = () => new Promise(resolve => { release = resolve; });
   recovery.api.openConvert('EUR');
   await flush();
-  eq(recovery.nodes.get('#yeopEr').textContent, 'Aggiorno il prezzo…', 'stato di attesa mentre la funzione risponde');
-  eq(recovery.state.quotes.length, 1, 'nessun retry prima della risposta della funzione');
-  release({ data: { updated: 1 } });
-  await flush();
-  eq(recovery.state.quotes.length, 2, 'preventivo ripetuto subito dopo aggiornamento');
-  eq(recovery.nodes.get('#yeopEr').textContent, '', 'errore rimosso dopo recupero');
-  recovery.state.quote = () => ({ error: { message: 'Prezzo non aggiornato per BTC' } });
-  recovery.nodes.get('#yeopSp').onclick(); recovery.debounce();
-  await flush();
-  eq(recovery.state.invokes, 1, 'cambio coppia entro 30 secondi non richiama la funzione');
-  eq(recovery.nodes.get('#yeopEr').textContent, 'Prezzo temporaneamente non disponibile. Riprova tra poco', 'messaggio temporaneo dopo mancato recupero');
+  eq(recovery.nodes.get('#yeopEr').textContent, 'Prezzo temporaneamente non disponibile. Riprova tra poco', 'prezzo mancante: messaggio temporaneo');
   eq(recovery.nodes.get('#yeopNq').textContent, 'Riprova', 'pulsante di nuovo tentativo');
   eq(recovery.nodes.get('#yeopNq').hidden, false, 'Riprova visibile');
+  eq(recovery.state.quotes.length, 1, 'nessun nuovo preventivo automatico');
   recovery.nodes.get('#yeopNq').onclick(); await flush();
-  eq(recovery.state.invokes, 1, 'Riprova rispetta il limite');
-  recovery.state.quote = () => ({ data: { rate: 3, out: 3, ttl: 15 } });
-  recovery.nodes.get('#yeopSp').onclick(); recovery.debounce(); await flush();
-  eq(recovery.nodes.get('#yeopEr').textContent, '', 'una coppia funzionante non resta bloccata');
-  recovery.advance(30000);
-  recovery.state.quote = () => ({ error: { message: 'Prezzo non aggiornato' } });
-  recovery.state.invoke = () => Promise.reject(new Error('Fonte non raggiungibile'));
-  recovery.nodes.get('#yeopNq').onclick(); await flush();
-  eq(recovery.state.invokes, 2, 'nuovo aggiornamento consentito dopo 30 secondi');
-  eq(recovery.nodes.get('#yeopEr').textContent, 'Prezzo temporaneamente non disponibile. Riprova tra poco', 'errore di rete gestito senza blocco');
+  eq(recovery.state.quotes.length, 2, 'Riprova richiede un nuovo preventivo al server');
+  eq(recovery.nodes.get('#yeopEr').textContent, '', 'errore rimosso dopo il nuovo preventivo');
+  eq(recovery.state.invokes, 0, 'Converti non chiama ye-update-prices');
 
   const portfolio = harness();
   portfolio.state.assets[1].price_updated_at = '2026-12-08T11:57:59Z';
-  portfolio.state.invoke = () => new Promise(resolve => { release = resolve; });
-  const first = portfolio.api.listAssets(true), second = portfolio.api.listAssets(true);
-  await flush();
-  eq(portfolio.state.invokes, 1, 'letture simultanee Portafoglio condividono un aggiornamento');
-  release({ error: { message: 'Funzione non distribuita' } });
-  const results = await Promise.all([first, second]);
-  eq(results[0].list.length, 2, 'Portafoglio conserva gli asset se la funzione non risponde correttamente');
-  await portfolio.api.listAssets(true);
-  eq(portfolio.state.invokes, 1, 'Portafoglio rispetta il cooldown anche dopo errore');
-  portfolio.api.openConvert('EUR'); await flush();
-  eq(portfolio.state.invokes, 1, 'Converti condivide il limite con Portafoglio');
-  portfolio.advance(30000);
-  portfolio.state.invoke = () => ({ data: { updated: 1 } });
-  portfolio.nodes.get('#yeopNq').onclick(); await flush();
-  eq(portfolio.state.invokes, 2, 'prezzi vecchi aggiornati al preventivo successivo');
+  const results = await Promise.all([portfolio.api.listAssets(true), portfolio.api.listAssets(true)]);
+  eq(results[0].list.length, 2, 'Portafoglio riceve gli asset anche con prezzi vecchi');
+  eq(portfolio.state.reads, 1, 'letture simultanee condividono la stessa chiamata');
+  eq(portfolio.state.invokes, 0, 'prezzi vecchi: nessun aggiornamento dal browser');
 
   const timer = harness();
   timer.api.openConvert('EUR'); await flush();
+  timer.state.assets[1].price_updated_at = '2026-12-08T11:50:00Z';
   timer.advance(15000);
   for (let seconds = 0; seconds < 15; seconds++) timer.tick();
   await flush();
   eq(timer.state.quotes.length, 2, 'timer rinnova ye_convert_quote dopo 15 secondi');
-  eq(timer.state.invokes, 0, 'prezzi recenti non provocano aggiornamenti');
-  timer.state.assets[1].price_updated_at = '2026-12-08T11:58:15Z';
-  timer.nodes.get('#yeopNq').onclick(); await flush();
-  eq(timer.state.invokes, 0, 'prezzi vecchi esattamente due minuti non aggiornati');
-  timer.advance(15000);
-  for (let seconds = 0; seconds < 15; seconds++) timer.tick();
-  await flush();
-  eq(timer.state.invokes, 1, 'timer aggiorna prezzi piu vecchi di due minuti');
-  eq(timer.state.quotes.length, 4, 'timer richiede il preventivo dopo aggiornamento prezzi vecchi');
+  eq(timer.state.invokes, 0, 'il timer non aggiorna i prezzi dal browser');
 
   const missing = harness();
   missing.state.assets[1].eur_rate = null;
   await missing.api.listAssets();
-  eq(missing.state.invokes, 1, 'prezzo assente nel Portafoglio avvia il recupero');
-  const slow = harness();
-  slow.state.assets[1].eur_rate = null;
-  slow.state.invoke = () => { slow.advance(31000); return { error: { message: 'Timeout' } }; };
-  slow.state.quote = () => ({ error: { message: 'Prezzo non disponibile' } });
-  slow.api.openConvert('EUR'); await flush();
-  eq(slow.state.invokes, 1, 'aggiornamento lento non ripetuto nello stesso tentativo');
-  eq(slow.nodes.get('#yeopNq').hidden, false, 'aggiornamento lento fallito lascia disponibile Riprova');
-  const anonymous = harness();
-  anonymous.state.authenticated = false;
-  anonymous.state.assets[1].eur_rate = null;
-  await anonymous.api.listAssets();
-  eq(anonymous.state.invokes, 0, 'nessun aggiornamento senza utente autenticato');
+  eq(missing.state.invokes, 0, 'prezzo assente: nessun aggiornamento dal browser');
 
   // ctx reale di app.js: nessun uid, sessione letta da sb.auth.getSession.
   const session = (state, uid) => ({ async getSession() { state.sessionReads = (state.sessionReads || 0) + 1; return { data: { session: uid ? { user: { id: uid } } : null }, error: null }; }, async signOut() { state.signedOut = true; return { error: null }; } });
@@ -233,10 +186,9 @@ async function priceRefreshTests() {
 
   const stale = harness(appCtx);
   stale.state.assets[1].eur_rate = null;
-  stale.state.invoke = () => new Promise(() => {});
   let html = await openPicker(stale);
   eq(/data-pick="BTC"/.test(html) && /Prezzo non disponibile/.test(html), true, 'senza ctx.uid la lista appare subito con prezzo mancante');
-  eq(stale.state.invokes, 1, 'senza ctx.uid i prezzi si aggiornano con la sessione verificata');
+  eq(stale.state.invokes, 0, 'senza ctx.uid nessun aggiornamento prezzi dal browser');
 
   const broken = harness(appCtx);
   broken.api.init({ available: () => 0, balance: c => c === 'ETH' ? 2 : 0, wallets: () => [], sb: {

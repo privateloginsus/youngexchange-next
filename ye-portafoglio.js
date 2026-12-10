@@ -208,12 +208,11 @@
     for (const w of ws || []) if (w && w.currency) qty[w.currency] = (qty[w.currency] || 0) + (Number(w.balance) || 0);
     return BASE.concat(Object.keys(qty).filter(c => !BASE.includes(c) && qty[c] > 0));
   }
-  // Prezzo in € per 1 unità: EUR/BTC/ETH/USDT dal feed mercati (ripiego eur_rate di ye_list_assets),
-  // gli altri asset da eur_rate di ye_list_assets (ripiego feed). null se nessun prezzo.
-  function assetPrice(c, feed, rate) {
+  // Prezzo in € per 1 unità: solo dallo store dei prezzi del server (ye_prices). null se nessun prezzo.
+  function assetPrice(c, rate) {
     if (c === 'EUR') return 1;
-    const f = Number(feed) > 0 ? Number(feed) : null, r = Number(rate) > 0 ? Number(rate) : null;
-    return BASE.includes(c) ? (f ?? r) : (r ?? f);
+    const r = Number(rate);
+    return r > 0 && Number.isFinite(r) ? r : null;
   }
 
   const pure = { PERIODS, BASE, POS, walletCodes, assetPrice, pct24, totals, ledgerHistory, normHistory, withLive, snapshotPrices, nearestIndex, topMovers, kindOf, recentActivity, signedAmount, epcPayload, shares, linePoints, chartXY, priceAt, positionSeries };
@@ -260,7 +259,7 @@
       const a = c === 'EUR' ? null : (ctx.assets || []).find(x => x.symbol === c) || null;
       const qt = a ? ctx.quote(a) : null, la = meta.get(c);
       const qty = ws.filter(w => w.currency === c).reduce((s, w) => s + (Number(w.balance) || 0), 0);
-      const price = assetPrice(c, qt && qt.current_price, la && la.eur_rate);
+      const price = assetPrice(c, root.YEPrices ? root.YEPrices.rate(c) : null);
       const pct = c === 'EUR' ? 0 : pct24(qt);
       const name = c === 'EUR' ? 'Euro' : a ? a.name : la ? la.name : c;
       return { c, a, name, qty, price, pct, v: qty === 0 ? 0 : price != null ? qty * price : null };
@@ -322,7 +321,13 @@
       if (!tr) continue;
       const f = n => tr.querySelector('[data-f="' + n + '"]');
       const wait = timedOut() ? '—' : sk('70px', '14px');
-      setHtml(f('price'), h.c === 'EUR' ? '—' : h.price != null ? esc(eurPrice(h.price)) : wait);
+      const pe = f('price'), was = Number(pe && pe.dataset.raw);
+      setHtml(pe, h.c === 'EUR' ? '—' : h.price != null ? esc(eurPrice(h.price)) : wait);
+      if (pe && h.price != null && h.c !== 'EUR') {
+        // Lampeggio verde/rosso quando il prezzo del server cambia.
+        if (was > 0 && h.price !== was && root.YEPrices) root.YEPrices.flash(pe, h.price > was ? 1 : -1);
+        pe.dataset.raw = h.price;
+      }
       setHtml(f('pct'), h.c === 'EUR' ? '' : pctHtml(h.pct));
       setHtml(f('qty'), esc(nf(h.qty, h.c === 'EUR' ? 2 : 8)));
       setHtml(f('val'), h.v != null ? esc(eur(h.v)) : wait);
@@ -766,7 +771,7 @@
     if (my !== st) return;
     onPrices(); loadSparks(); loadLedger(); loadOps(); loadAssets();
   }
-  // Prezzi in € (eur_rate) e nomi degli asset da ye_list_assets, condivisi con Converti (YEOps.listAssets).
+  // Nomi degli asset da ye_list_assets, condivisi con Converti (YEOps.listAssets). I prezzi arrivano da YEPrices.
   async function loadAssets(force) {
     const my = st, O = ops();
     if (!O || !O.listAssets) return;

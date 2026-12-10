@@ -58,8 +58,8 @@ img.ye-cicon{object-fit:contain;background:transparent}
 /* Lampeggio breve del prezzo: verde se sale, rosso se scende. */
 @keyframes yeFlashUp{0%{color:#31e5a4;text-shadow:0 0 12px #31e5a466}70%{color:#31e5a4}}
 @keyframes yeFlashDown{0%{color:#ff7185;text-shadow:0 0 12px #ff718566}70%{color:#ff7185}}
-.ye-flash-up{animation:yeFlashUp .7s ease-out}
-.ye-flash-down{animation:yeFlashDown .7s ease-out}
+.ye-flash-up{animation:yeFlashUp .6s ease-out}
+.ye-flash-down{animation:yeFlashDown .6s ease-out}
 @media(prefers-reduced-motion:reduce){.ye-flash-up,.ye-flash-down{animation:none}}
 /* Stella dei preferiti (salvati nel browser). */
 .ye-fav{background:none;border:0;color:#44654f;font-size:15px;padding:4px 2px;cursor:pointer;flex:none;line-height:1}

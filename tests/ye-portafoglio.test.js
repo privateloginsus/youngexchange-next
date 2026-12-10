@@ -78,12 +78,12 @@ eq(W.epcPayload({ iban: 'IT60X0542811101000000123456' }), 'IT60X0542811101000000
 
 // Asset mostrati e prezzi (feed mercati / eur_rate di ye_list_assets)
 eq(W.walletCodes([{ currency: 'SOL', balance: 2 }, { currency: 'XRP', balance: 0 }, { currency: 'BTC', balance: 0 }, { currency: 'PEPE', balance: '10' }]), ['EUR', 'BTC', 'ETH', 'USDT', 'SOL', 'PEPE'], 'base sempre, altri asset solo con saldo > 0');
-eq(W.assetPrice('EUR', null, null), 1, 'EUR vale 1');
-eq(W.assetPrice('BTC', 60000, 59000), 60000, 'BTC: prezzo dal feed');
-eq(W.assetPrice('BTC', null, 59000), 59000, 'BTC: eur_rate se manca il feed');
-eq(W.assetPrice('SOL', 150, 149), 149, 'altri asset: eur_rate di ye_list_assets');
-eq(W.assetPrice('PEPE', null, null), null, 'nessun prezzo inventato');
-eq(W.totals([{ c: 'EUR', qty: 10, price: 1, pct: 0 }, { c: 'PEPE', qty: 1000, price: W.assetPrice('PEPE', null, 0.002), pct: null }]).total, 12, 'nuovo asset incluso nel totale');
+eq(W.assetPrice('EUR', null), 1, 'EUR vale 1');
+eq(W.assetPrice('BTC', 59000), 59000, 'BTC: prezzo del server (ye_prices)');
+eq(W.assetPrice('SOL', '149.5'), 149.5, 'altri asset: prezzo del server');
+eq(W.assetPrice('PEPE', null), null, 'nessun prezzo inventato');
+eq(W.assetPrice('PEPE', 0), null, 'prezzo zero non valido');
+eq(W.totals([{ c: 'EUR', qty: 10, price: 1, pct: 0 }, { c: 'PEPE', qty: 1000, price: W.assetPrice('PEPE', 0.002), pct: null }]).total, 12, 'nuovo asset incluso nel totale');
 
 console.log(failed ? failed + ' test falliti' : 'Tutti i test superati');
 process.exit(failed ? 1 : 0);

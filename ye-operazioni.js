@@ -281,7 +281,7 @@
   // ===== Converti: tutti gli asset di ye_list_assets =====
   // Il browser non calcola né invia prezzi: solo p_expected_rate = rate dell'ultimo preventivo del server.
   const CALL_TIMEOUT = 8000;
-  let assetCache = null, priceRefreshJob = null, lastPriceRefresh = -Infinity, authUid = null;
+  let assetCache = null, authUid = null;
   const logError = (fn, e) => { if (root.console && root.console.error) root.console.error('[YEOps] ' + fn + ' non riuscita:', e); };
   // Le chiamate Supabase senza risposta (rete, lock della sessione) falliscono dopo ms invece di bloccare la finestra.
   function withTimeout(p, fn, ms, onTimeout) {
@@ -307,18 +307,6 @@
     return s && s.user && s.user.id && !(exp > 0 && exp * 1000 <= Date.now()) ? s.user.id : null;
   }
   const priceError = e => /prezzo non (disponibile|aggiornato)/i.test(errorMessage(e));
-  const needsPriceRefresh = list => list.some(a => a.code !== 'EUR' &&
-    (!(a.eur_rate > 0) || !a.price_updated_at || !Number.isFinite(Date.parse(a.price_updated_at)) || Date.now() - Date.parse(a.price_updated_at) > 120000));
-  const canRefreshPrices = () => !!(ctx && ctx.sb && uidNow() && (priceRefreshJob || Date.now() - lastPriceRefresh >= 30000));
-  function refreshPrices() {
-    if (priceRefreshJob) return priceRefreshJob;
-    if (!canRefreshPrices()) return Promise.resolve(false);
-    lastPriceRefresh = Date.now();
-    priceRefreshJob = Promise.resolve().then(() => withTimeout(ctx.sb.functions.invoke('ye-update-prices'), 'ye-update-prices', CALL_TIMEOUT))
-      .then(r => { if (r && r.error) logError('ye-update-prices', r.error); return true; }, e => { logError('ye-update-prices', e); return true; })
-      .finally(() => { priceRefreshJob = null; });
-    return priceRefreshJob;
-  }
   // → {list, error, auth}: auth = sessione assente/scaduta (ye_list_assets non viene chiamata).
   function readAssets(force) {
     if (!ctx || !ctx.sb) return Promise.resolve({ list: [], error: new Error('Sessione non disponibile.'), auth: true });
@@ -354,13 +342,8 @@
     assetCache = Object.assign({}, prev, { job });
     return job;
   }
-  async function listAssets(force, onRefreshing) {
-    const result = await readAssets(force);
-    if (result.error || !needsPriceRefresh(result.list) || !canRefreshPrices()) return result;
-    if (onRefreshing) onRefreshing();
-    await refreshPrices();
-    return readAssets(true);
-  }
+  // I prezzi sono aggiornati dal server ogni minuto (ye_prices): il browser non li aggiorna mai.
+  const listAssets = force => readAssets(force);
   const fmtEur = v => '€ ' + Number(v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: v >= 1 ? 2 : v >= 0.01 ? 4 : 8 });
   // Tassi piccoli con cifre significative (es. 1 PEPE = 0,0000000667 SOL), altrimenti i decimali dell'asset.
   const fmtRate = (v, d) => v > 0 && v < 1 ? Number(v).toLocaleString('it-IT', { maximumSignificantDigits: 6 }) : nf(v, d);
@@ -388,27 +371,21 @@
       if (c && ctx.coinIcon) return ctx.coinIcon(c, size);
       return '<i class="lt" style="background:' + assetColor(code) + ';width:' + size + 'px;height:' + size + 'px">' + esc(code === 'EUR' ? '€' : code.charAt(0).toUpperCase()) + '</i>';
     }
-    // Prezzo e variazione 24h dal feed mercati; senza feed si mostra eur_rate del server.
+    // Prezzo dallo store dei prezzi del server (ye_prices, Realtime), ripiego eur_rate di ye_list_assets; variazione 24h dal feed mercati.
     function priceOf(a) {
       if (a.code === 'EUR') return { price: 1, pct: null };
-      const mk = ctx.market ? ctx.market(a.code) : null;
-      return { price: mk && mk.price > 0 ? mk.price : a.eur_rate, pct: mk && Number.isFinite(mk.pct) ? mk.pct : null };
+      const sp = root.YEPrices ? root.YEPrices.rate(a.code) : null, mk = ctx.market ? ctx.market(a.code) : null;
+      return { price: sp > 0 ? sp : a.eur_rate, pct: mk && Number.isFinite(mk.pct) ? mk.pct : null };
     }
 
     // Mostra subito la lista ricevuta (anche con prezzi mancanti); l'aggiornamento prezzi arriva dopo.
-    async function loadList(force, onRefreshing) {
+    async function loadList(force) {
       st.loading = true;
       if (st.pk) pkRender();
       try {
         const first = await readAssets(force);
         if (w.isClosed()) return;
         applyList(first);
-        if (!first.error && needsPriceRefresh(first.list) && canRefreshPrices()) {
-          if (onRefreshing) onRefreshing();
-          await refreshPrices();
-          if (w.isClosed()) return;
-          applyList(await readAssets(true));
-        }
       } catch (e) {
         logError('ye_list_assets', e);
         if (!w.isClosed()) applyList({ list: [], error: e });
@@ -442,27 +419,15 @@
     async function fetchQuote() {
       clearTimeout(deb);
       const my = ++st.seq, a = amt(), p = pair(), s = sig(), from = st.f, to = st.t;
-      let refreshed = false;
       const obsolete = () => my !== st.seq || w.isClosed();
-      const updating = () => { refreshed = true; if (!obsolete()) { st.updating = true; upd(); if (st.pk) pkRender(); } };
       st.left = st.ttl;
       if (a && localErr()) { st.pending = false; st.updating = false; st.qErr = null; upd(); return; }
       st.pending = true; st.qErr = null; upd();
-      await loadList(true, updating);
+      await loadList(true);
       if (obsolete()) return;
       const args = { p_from: from, p_to: to, p_amount: a || probeAmount(meta(from)) };
-      let { data, error } = await rpc('ye_convert_quote', args);
+      const { data, error } = await rpc('ye_convert_quote', args);
       if (obsolete()) return;
-      if (error && priceError(error) && !refreshed && canRefreshPrices()) {
-        updating();
-        await refreshPrices();
-        if (obsolete()) return;
-        const result = await readAssets(true);
-        if (obsolete()) return;
-        if (result.list.length) st.list = result.list;
-        ({ data, error } = await rpc('ye_convert_quote', args));
-        if (obsolete()) return;
-      }
       st.pending = false; st.updating = false;
       const q = error ? null : normQuote(data);
       if (q) {
@@ -592,6 +557,23 @@
         icon(a.code, 30) + '<span class="pk-n"><b>' + esc(a.code) + '</b><small>' + esc(a.name) + '</small></span>' +
         '<span class="pk-v"><span class="pk-b">' + (b > 0 ? esc(nf(b, a.decimals)) + ' ' + esc(a.code) : '0') + '</span>' + right + '</span></button>';
     }
+    // Store dei prezzi aggiornato (Realtime): solo i prezzi delle righe visibili, senza ridisegnare l'elenco.
+    function pkPrices(changes) {
+      if (!st.pk || !st.list) return;
+      const dirs = new Map((changes || []).map(c => [c.code, c.dir]));
+      st.pk.el.querySelectorAll('.pk-l [data-pick]').forEach(btn => {
+        const a = meta(btn.dataset.pick), old = btn.querySelector('.pk-p');
+        if (!a || !old) return;
+        const tmp = document.createElement('span');
+        tmp.innerHTML = pkRow(a, st.pk.side);
+        const neu = tmp.querySelector('.pk-p');
+        if (!neu || neu.outerHTML === old.outerHTML) return;
+        old.replaceWith(neu);
+        if (root.YEPrices && dirs.get(a.code)) root.YEPrices.flash(neu, dirs.get(a.code));
+      });
+    }
+    const offPrices = root.YEPrices && root.YEPrices.onChange ? root.YEPrices.onChange(pkPrices) : null;
+    if (offPrices) w.onClose(offPrices);
     const pkSpinner = '<div class="pk-e"><span class="sp sp-l"></span>Caricamento asset…</div>';
     function pkErr(e) {
       return '<div class="pk-e pk-err" role="alert"><b>' + esc(e.text) + '</b>' +

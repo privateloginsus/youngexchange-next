@@ -262,6 +262,9 @@ html,body{background:var(--px-bg)!important}
   width:11px!important;height:11px!important;border-radius:50%!important;
   background:var(--px-neon)!important;box-shadow:0 0 10px var(--px-neon),0 0 20px rgba(0,255,140,.5)!important;
 }
+/* Prezzi in ritardo (prezzo più vecchio oltre 5 minuti): pallino arancione; in caricamento: grigio. */
+#appScreen .market-status .dot.is-late{background:#f5a524!important;box-shadow:0 0 10px #f5a524,0 0 20px rgba(245,165,36,.45)!important}
+#appScreen .market-status .dot.is-wait{background:#6f8a7e!important;box-shadow:none!important}
 #appScreen .avatar{
   width:46px!important;height:46px!important;border-radius:50%!important;
   display:grid!important;place-items:center!important;
