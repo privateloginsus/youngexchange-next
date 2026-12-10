@@ -61,6 +61,8 @@
 
   function errorMessage(e) {
     const m = e && typeof e.message === 'string' ? e.message : String(e ?? '');
+    // Il database blocca l'operazione per verifica KYC mancante: si apre la pagina di verifica (ye-kyc.js).
+    if (root.YEKyc && typeof root.YEKyc.onKycError === 'function' && /verifica kyc richiesta/i.test(m)) root.YEKyc.onKycError();
     return m.replace(/^[a-z_]+:\s*/i, '').trim() || 'Operazione non riuscita.';
   }
   const isPriceChanged = e => /prezzo[\s\S]{0,20}cambiat/i.test(errorMessage(e));
