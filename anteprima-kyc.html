@@ -1,0 +1,56 @@
+<!doctype html><html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Anteprima verifica identità</title>
+<style>
+:root{--bg:#07130f;--card:#0d1f18;--line:#1d3a2d;--tx:#e8f5ee;--mu:#8fb3a1;--ac:#2ee59d;--wa:#f5c451;--er:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,sans-serif;padding:16px}
+.wrap{max-width:520px;margin:auto}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.tabs button{background:var(--card);color:var(--mu);border:1px solid var(--line);border-radius:20px;padding:6px 12px;cursor:pointer;font-size:13px}
+.tabs button.on{color:#04140d;background:var(--ac);border-color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px}
+h2{margin:0 0 4px;font-size:20px}p.s{color:var(--mu);margin:0 0 16px;font-size:14px}
+.steps{display:flex;gap:6px;margin-bottom:18px}.steps i{flex:1;height:4px;border-radius:2px;background:var(--line)}.steps i.on{background:var(--ac)}
+label{display:block;font-size:13px;color:var(--mu);margin:12px 0 4px}
+input,select{width:100%;background:#08170f;border:1px solid var(--line);border-radius:10px;color:var(--tx);padding:11px;font-size:15px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{width:100%;margin-top:18px;background:var(--ac);color:#04140d;border:0;border-radius:12px;padding:13px;font-weight:700;font-size:15px;cursor:pointer}
+.btn.g{background:transparent;color:var(--mu);border:1px solid var(--line)}
+.note{background:#0a1a13;border:1px dashed var(--line);border-radius:10px;padding:10px 12px;color:var(--mu);font-size:13px;margin-top:14px}
+.big{width:68px;height:68px;border-radius:50%;display:grid;place-items:center;font-size:32px;margin:6px auto 14px}
+.c{text-align:center}.ok{background:#12372a;color:var(--ac)}.wt{background:#3a3010;color:var(--wa)}.no{background:#3a1717;color:var(--er)}
+.gate{margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:12px;color:var(--mu);font-size:13px}
+.pill{display:inline-block;padding:2px 10px;border-radius:12px;font-size:12px;background:#3a3010;color:var(--wa)}
+.hide{display:none}
+</style></head><body><div class="wrap">
+<div class="tabs" id="tabs"></div><div class="card" id="v"></div>
+<div class="note">Anteprima: flusso di prova. Non vanno caricate foto di documenti reali: il sito non le salva, conserva solo dati essenziali e ultime 4 cifre del documento.</div></div>
+<script>
+const S=[["1. Dati","d"],["2. Documento","doc"],["3. Foto documento","photo"],["4. Selfie","selfie"],["5. Riepilogo","self"],["In verifica","pend"],["Approvata","ok"],["Rifiutata","no"],["Blocco accesso","gate"]];
+const t=document.getElementById('tabs'),v=document.getElementById('v');
+const bar=n=>`<div class="steps">${[1,2,3,4,5].map(i=>`<i class="${i<=n?'on':''}"></i>`).join('')}</div>`;
+const V={
+d:()=>bar(1)+`<h2>Verifica la tua identità</h2><p class="s">Richiesta per usare il conto. Servono 2 minuti.</p>
+<label>Nome e cognome (come sul documento)</label><input value="Mario Rossi">
+<div class="row"><div><label>Data di nascita</label><input type="date" value="1990-05-05"></div><div><label>Paese</label><select><option>Italia</option></select></div></div>
+<button class="btn" onclick="go(1)">Continua</button>`,
+doc:()=>bar(2)+`<h2>Documento d'identità</h2><p class="s">Inserisci i dati del documento.</p>
+<label>Tipo</label><select><option>Carta d'identità</option><option>Passaporto</option><option>Patente</option></select>
+<div class="row"><div><label>Numero</label><input value="AB12345678"></div><div><label>Scadenza</label><input type="date" value="2030-01-01"></div></div>
+<div class="note">Nel passo successivo scatterai le foto: restano sul tuo dispositivo.</div>
+<button class="btn" onclick="go(2)">Continua</button><button class="btn g" onclick="go(0)">Indietro</button>`,
+photo:()=>bar(3)+`<h2>Foto del documento</h2><p class="s">Appoggia il documento su una superficie piana, ben illuminato, tutto dentro il riquadro.</p><label>Fronte</label><div style="position:relative;aspect-ratio:3/2;max-width:300px;margin:auto;border-radius:16px;background:#08170f;border:1px solid var(--line);display:grid;place-items:center"><div style="width:84%;height:70%;border:3px dashed var(--ac);border-radius:12px"></div><span style="position:absolute;bottom:8px;font-size:12px;color:var(--mu)">Anteprima fotocamera</span></div><label>Retro (non richiesto per il passaporto)</label><div style="position:relative;aspect-ratio:3/2;max-width:300px;margin:auto;border-radius:16px;background:#08170f;border:1px solid var(--line);display:grid;place-items:center"><div style="width:84%;height:70%;border:3px dashed var(--ac);border-radius:12px"></div><span style="position:absolute;bottom:8px;font-size:12px;color:var(--mu)">Anteprima fotocamera</span></div><button class="btn" onclick="go(3)">Scatta fronte e retro</button><button class="btn g" onclick="go(1)">Indietro</button><div class="note">Le foto restano sul tuo dispositivo e non vengono salvate: viene registrato solo che sono state eseguite.</div>`,
+selfie:()=>bar(4)+`<h2>Scatta un selfie</h2><p class="s">Inquadra il viso con buona luce, senza occhiali scuri né cappello.</p>
+<div style="position:relative;aspect-ratio:3/4;max-width:260px;margin:auto;border-radius:16px;background:#08170f;border:1px solid var(--line);display:grid;place-items:center;overflow:hidden"><div style="width:62%;aspect-ratio:3/4;border:3px dashed var(--ac);border-radius:50%"></div><span style="position:absolute;bottom:8px;font-size:12px;color:var(--mu)">Anteprima fotocamera</span></div>
+<button class="btn" onclick="go(4)">Scatta</button><button class="btn g" onclick="go(2)">Indietro</button>
+<div class="note">Lo scatto resta sul tuo dispositivo e non viene salvato: viene registrato solo che il selfie è stato eseguito. Se la fotocamera non è disponibile o è negata, comparirà un messaggio con il pulsante «Riprova».</div>`,
+self:()=>bar(5)+`<h2>Conferma finale</h2><p class="s">Controlla i dati e invia.</p>
+<div class="gate">Mario Rossi · 05/05/1990 · IT<br>Carta d'identità ····5678 · scade 01/01/2030<br>Foto documento: fronte e retro ✓<br>Selfie: eseguito ✓</div>
+<label style="display:flex;gap:8px;align-items:flex-start;color:var(--tx)"><input type="checkbox" style="width:auto;margin-top:4px" checked> Confermo che i dati sono veritieri e accetto l'informativa privacy.</label>
+<button class="btn" onclick="go(5)">Invia verifica</button><button class="btn g" onclick="go(3)">Indietro</button>`,
+pend:()=>`<div class="c"><div class="big wt">⏳</div><h2>Verifica in corso</h2><p class="s">Stiamo controllando i tuoi dati. Ti avviseremo appena pronta: non serve ricaricare la pagina.</p><span class="pill">In attesa di revisione</span></div>`,
+ok:()=>`<div class="c"><div class="big ok">✓</div><h2>Identità verificata</h2><p class="s">Il conto è ora pienamente operativo.</p></div><button class="btn" onclick="go(0)">Vai al conto</button>`,
+no:()=>`<div class="c"><div class="big no">!</div><h2>Verifica non riuscita</h2><p class="s">Motivo: Documento non leggibile.</p></div><button class="btn" onclick="go(0)">Riprova</button>`,
+gate:()=>`<h2>Conto in attesa di verifica</h2><p class="s">Fino alla verifica puoi consultare il saldo, ma depositi, prelievi, conversioni e trasferimenti sono disattivati.</p>
+<div class="gate">🔒 Converti · Prelievo · Trasferisci · Deposita</div><button class="btn" onclick="go(0)">Verifica ora</button>`};
+function go(i){show(i)}
+function show(i){[...t.children].forEach((b,j)=>b.classList.toggle('on',j==i));v.innerHTML=V[S[i][1]]()}
+S.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s[0];b.onclick=()=>show(i);t.appendChild(b)});show(0);
+</script></body></html>
