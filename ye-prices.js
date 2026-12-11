@@ -1,4 +1,4 @@
-// Store unico dei prezzi in € per tutto il sito (Panoramica, Mercati, Portafoglio, Converti).
+// Store dei prezzi server in € per operazioni e ripiego delle quotazioni indicative.
 // Fonte: tabella public.ye_prices (currency, eur_rate, updated_at), aggiornata dal server ogni minuto.
 // Lettura iniziale + Realtime (INSERT/UPDATE) + rilettura di sicurezza ogni 60 s. Il browser non scrive prezzi.
 // Le funzioni pure sono testate in tests/ye-prices.test.js.

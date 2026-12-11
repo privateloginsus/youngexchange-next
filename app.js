@@ -67,64 +67,55 @@ $('authForm').addEventListener('submit',async e=>{e.preventDefault();if(!sb){toa
  if(mode==='forgot'){const target=authEmail||$('email').value.trim();if(!AUTH_EMAIL_RE.test(target)){authErr('errForgot','Inserisci prima un indirizzo email valido.');return}const b=$('btnForgot');authBusy(b,true);try{const r=await sb.auth.resetPasswordForEmail(target,{redirectTo:location.origin+location.pathname});if(r.error)throw r.error;authOk('errForgot','Se l’indirizzo è registrato, riceverai un link di recupero. Controlla anche la cartella spam.')}catch(err){authErr('errForgot','Invio non riuscito: '+err.message)}finally{authBusy(b,false)}return}
  if(mode==='recovery'){const pwd=$('newPassword').value;if(pwd.length<12){authErr('errRecovery','La password deve contenere almeno 12 caratteri.',$('newPassword'));$('newPassword').focus();return}const b=$('btnRecovery');authBusy(b,true);try{const r=await sb.auth.updateUser({password:pwd});if(r.error)throw r.error;toast('Password aggiornata. Accedi con la nuova password.');await sb.auth.signOut();exit()}catch(err){authErr('errRecovery','Aggiornamento non riuscito: '+err.message)}finally{authBusy(b,false)}return}});
 // Verifica in due passaggi: con un fattore TOTP verificato e sessione aal1 si chiede il codice prima di entrare.
-let yeMfaGateOpen=false;
-async function enter(s){if(yeMfaGateOpen)return;if(window.YESec){yeMfaGateOpen=true;let ok=false;try{ok=await YESec.gate(sb)}finally{yeMfaGateOpen=false}if(!ok)return;const {data}=await sb.auth.getSession();if(!data?.session)return;s=data.session}session=s;if(window.YE_LOGIN)YE_LOGIN.hide();$('authScreen').hidden=true;$('appScreen').hidden=false;if(!document.getElementById('yeCorner')){const badge=document.createElement('div');badge.id='yeCorner';badge.className='ye-corner';badge.innerHTML='<span class="ye-orbit">Y</span><span>YoungExchange · Workspace</span>';document.body.append(badge);}const mail=s.user.email||'';$('avatar').textContent=mail.charAt(0).toUpperCase()||'Y';if(window.YEPrices)YEPrices.start();await loadPrivate();await Promise.all([checkAdmin(),window.YEKyc?YEKyc.start(s.user.id):null]);if(window.YEOps)YEOps.startClientRealtime(s.user.id);yeAdmDepRealtime(isAdmin);route();fetchQuotes();yeStartMarketStream();yeLoadBadgeData();}function exit(){if(window.YEOps)YEOps.stopClientRealtime();if(window.YEPrices)YEPrices.stop();if(window.YEKyc)YEKyc.stop();if(window.YEWallet)YEWallet.unmount();if(window.YESec)YESec.unmount();yeAdmDepRealtime(false);if(window.YEChart)YEChart.destroy();yeStopMarketStream();document.getElementById('yeCorner')?.remove();isAdmin=false;adminChecked=false;adminSelectedUser=null;const adminLink=$('adminNavLink');if(adminLink){adminLink.hidden=true;adminLink.style.display='none'};session=null;profile=null;wallets=[];$('appScreen').hidden=true;$('authScreen').hidden=false;authEmail='';$('password').value='';if(window.YE_LOGIN)YE_LOGIN.show();authMode('login')}
+let yeMfaGateOpen=false,yeAccountReady=false,yeEnterSeq=0;
+async function enter(s){
+ if(yeMfaGateOpen)return;
+ if(window.YESec){yeMfaGateOpen=true;let ok=false;try{ok=await YESec.gate(sb)}finally{yeMfaGateOpen=false}if(!ok)return;const {data}=await sb.auth.getSession();if(!data?.session)return;s=data.session}
+ const enterSeq=++yeEnterSeq;yeAccountReady=false;session=s;if(window.YE_LOGIN)YE_LOGIN.hide();$('authScreen').hidden=true;$('appScreen').hidden=false;
+ if(!document.getElementById('yeCorner')){const badge=document.createElement('div');badge.id='yeCorner';badge.className='ye-corner';badge.innerHTML='<span class="ye-orbit">Y</span><span>YoungExchange · Workspace</span>';document.body.append(badge)}
+ const mail=s.user.email||'';$('avatar').textContent=mail.charAt(0).toUpperCase()||'Y';
+ ycCloseDrawer();yeSyncQuotes();yeMarketStatus();yeUpdateFooterLive();yeStartupPreview();
+ yeStartMarketStream();
+ const main=assets.find(a=>a.id===mainAsset)||assets.find(a=>a.ohlc&&a.kraken);
+ Promise.all([window.YEPrices?YEPrices.start():null,window.YEOps?YEOps.listAssets(true):null,window.YEChart?YEChart.preload(main):null])
+  .catch(()=>console.warn('Caricamento iniziale dei mercati non riuscito'));
+ fetchQuotes();
+ await Promise.all([loadPrivate(),checkAdmin(),window.YEKyc?YEKyc.start(s.user.id):null]);
+ if(yeEnterSeq!==enterSeq||!session||session.user.id!==s.user.id)return;
+ yeAccountReady=true;if(window.YEOps)YEOps.startClientRealtime(s.user.id);yeAdmDepRealtime(isAdmin);route();yeLoadBadgeData();
+}
+function exit(){yeEnterSeq++;yeAccountReady=false;if(window.YEOps)YEOps.stopClientRealtime();if(window.YEPrices)YEPrices.stop();if(window.YEKyc)YEKyc.stop();if(window.YEWallet)YEWallet.unmount();if(window.YESec)YESec.unmount();yeAdmDepRealtime(false);if(window.YEChart){YEChart.destroy();YEChart.clearPreload()}yeStopMarketStream();document.getElementById('yeCorner')?.remove();isAdmin=false;adminChecked=false;adminSelectedUser=null;const adminLink=$('adminNavLink');if(adminLink){adminLink.hidden=true;adminLink.style.display='none'};session=null;profile=null;wallets=[];$('appScreen').hidden=true;$('authScreen').hidden=false;authEmail='';$('password').value='';if(window.YE_LOGIN)YE_LOGIN.show();authMode('login')}
 async function loadPrivate(){if(!sb||!session)return;const id=session.user.id;const [p,w]=await Promise.all([sb.from('profiles').select('id,display_name,phone_verified,created_at').eq('id',id).maybeSingle(),sb.from('wallets').select('id,currency,balance,locked_balance').eq('user_id',id)]);if(p.error)toast('Profilo non disponibile: '+p.error.message);if(w.error)toast('Wallet non disponibili: '+w.error.message);profile=p.data||null;wallets=w.data||[]}
 async function checkAdmin(){isAdmin=false;adminChecked=false;try{const {data,error}=await sb.rpc('is_youngexchange_admin');if(error)throw error;isAdmin=data===true}catch(e){console.warn('Controllo amministratore non disponibile',e)}adminChecked=true;const link=$('adminNavLink');if(link){link.hidden=!isAdmin;link.style.display=isAdmin?'':'none'}}
 $('signout').addEventListener('click',async()=>{if(sb)await sb.auth.signOut();exit()});$('menuToggle').addEventListener('click',()=>document.querySelector('.sidebar').classList.toggle('open'));document.querySelectorAll('#nav a').forEach(a=>a.addEventListener('click',()=>document.querySelector('.sidebar').classList.remove('open')));
-async function fetchQuotes(force=false){if(loading||(!force&&Date.now()-lastFetch<60000))return;loading=true;try{const ids=assets.map(a=>a.id).join(',');const r=await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=eur&ids='+ids+'&price_change_percentage=24h,7d&sparkline=true',{headers:{accept:'application/json'}});if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();if(!Array.isArray(data)||!data.length)throw Error('Nessuna quotazione');const latest=Object.fromEntries(data.map(x=>[x.id,x]));for(const [id,item] of Object.entries(latest)){const cgPrice=Number(item.current_price);/* CoinGecko serve solo per il riferimento di 24 ore fa, i mini-grafici e la capitalizzazione: il prezzo mostrato è sempre quello del server (ye_prices). */item.yeBaseline24h=cgPrice>0?cgPrice/(1+Number(item.price_change_percentage_24h||0)/100):null;delete item.current_price;quotes[id]=item}yeSyncQuotes();lastFetch=Date.now();if(session){yeMarketDirty=true;yeMarketRefreshUI()}}catch(e){/* Variazioni e mini-grafici non disponibili: i prezzi restano quelli del server. */}finally{loading=false}}
-// Feed pubblico Kraken WebSocket v2: solo variazione 24h (se manca CoinGecko).
-// I prezzi mostrati arrivano esclusivamente dallo store ye-prices.js (tabella ye_prices del server).
-let yeMarketSocket=null,yeMarketDirty=false,yeMarketConnected=false,yeMarketLastTick=0,yeSparkStamp=0,yeLastMsgAt=0,yeReconnectAttempts=0,yeNextReconnectAt=0;
-// Simboli WebSocket e coppie OHLC derivati dal catalogo unico YE_COINS.
-const yeKrakenSymbols=Object.fromEntries(assets.filter(a=>a.kraken).map(a=>[a.kraken,a.id]));
-// Un'unica connessione per le variazioni 24h. Riconnessione con
-// attesa crescente 1s, 2s, 4s… fino a 30s.
-function yeDropSocket(ws){
- if(yeMarketSocket!==ws)return;
- yeMarketSocket=null;yeMarketConnected=false;
- ws.onopen=ws.onmessage=ws.onerror=ws.onclose=null;
- try{ws.close()}catch(e){}
- const wait=window.YE_CHART_MATH?YE_CHART_MATH.backoffDelay(yeReconnectAttempts):5000;
- yeReconnectAttempts++;yeNextReconnectAt=Date.now()+wait;
-}
-function yeStartMarketStream(){
- if(yeMarketSocket||!session||!('WebSocket' in window)||Date.now()<yeNextReconnectAt)return;
- try{
-  const ws=new WebSocket('wss://ws.kraken.com/v2');yeMarketSocket=ws;
-  ws.onopen=()=>{yeMarketConnected=true;yeLastMsgAt=Date.now();ws.send(JSON.stringify({method:'subscribe',params:{channel:'ticker',symbol:Object.keys(yeKrakenSymbols),snapshot:true}}))};
-  ws.onmessage=event=>{try{
-   const msg=JSON.parse(event.data);
-   yeLastMsgAt=Date.now();yeReconnectAttempts=0;
-   if(msg.channel!=='ticker'||!Array.isArray(msg.data))return;
-   for(const tick of msg.data){const id=yeKrakenSymbols[tick.symbol],v=Number(tick.last);if(!id||!Number.isFinite(v)||v<=0)continue;
-    quotes[id]={...(quotes[id]||{}),id};
-    // Lo stesso flusso porta anche la variazione 24h (change_pct): così la
-    // mappa e il pannello restano completi anche senza il fornitore di riserva.
-    const cp=Number(tick.change_pct);
-    if(Number.isFinite(cp)&&quotes[id].yeBaseline24h==null){quotes[id].price_change_percentage_24h=cp;quotes[id].yeBaseline24h=v/(1+cp/100);yeMarketDirty=true}
-    yeMarketLastTick=Date.now();
-   }
-  }catch(e){console.warn('Messaggio feed non valido',e)}};
-  ws.onerror=()=>{yeMarketConnected=false};
-  ws.onclose=()=>yeDropSocket(ws);
- }catch(e){console.warn('Feed prezzi non disponibile',e);yeReconnectAttempts++;yeNextReconnectAt=Date.now()+(window.YE_CHART_MATH?YE_CHART_MATH.backoffDelay(yeReconnectAttempts):5000)}
-}
-function yeStopMarketStream(){const ws=yeMarketSocket;yeReconnectAttempts=0;yeNextReconnectAt=0;if(ws){yeMarketSocket=null;ws.onopen=ws.onmessage=ws.onerror=ws.onclose=null;try{ws.close()}catch(e){}}yeMarketConnected=false}
+async function fetchQuotes(force=false){if(loading||(!force&&Date.now()-lastFetch<60000))return;loading=true;try{const ids=assets.map(a=>a.id).join(',');const r=await fetch('https://api.coingecko.com/api/v3/coins/markets?vs_currency=eur&ids='+ids+'&price_change_percentage=24h,7d&sparkline=true',{headers:{accept:'application/json'}});if(!r.ok)throw Error('HTTP '+r.status);const data=await r.json();if(!Array.isArray(data)||!data.length)throw Error('Nessuna quotazione');const latest=Object.fromEntries(data.map(x=>[x.id,x]));for(const [id,item] of Object.entries(latest)){const cgPrice=Number(item.current_price);/* CoinGecko fornisce solo riferimento 24h, mini-grafici e capitalizzazione. */item.yeBaseline24h=cgPrice>0?cgPrice/(1+Number(item.price_change_percentage_24h||0)/100):null;delete item.current_price;quotes[id]=item}yeSyncQuotes();lastFetch=Date.now();if(session){yeMarketDirty=true;yeMarketRefreshUI()}}catch(e){/* I prezzi indicativi restano disponibili dagli store condivisi. */}finally{loading=false}}
+// Il feed indicativo è separato dai prezzi del server usati dalle operazioni.
+let yeMarketDirty=false,yeSparkStamp=0;
+function yeStartMarketStream(){if(session&&window.YELivePrices)YELivePrices.start()}
+function yeStopMarketStream(){if(window.YELivePrices)YELivePrices.stop()}
 // Rete assente o tornata: si reagisce subito invece di aspettare il timeout TCP.
-window.addEventListener('offline',()=>{if(yeMarketSocket)yeDropSocket(yeMarketSocket)});
-window.addEventListener('online',()=>{yeReconnectAttempts=0;yeNextReconnectAt=0;if(session)yeStartMarketStream()});
-// Store unico dei prezzi (ye-prices.js): ogni variazione aggiorna quotes e le schermate aperte.
-function yeSyncQuotes(){if(!window.YEPrices)return;for(const a of assets){const r=YEPrices.rate(a.symbol),old=quotes[a.id];if(r>0){const was=Number(old?.current_price);quotes[a.id]={...(old||{}),id:a.id,current_price:r,yePrevPrice:was>0&&was!==r?was:old?.yePrevPrice}}else if(old)delete old.current_price}}
-function yeMarketCount(){return window.YEPrices?YEPrices.codes().filter(c=>c!=='EUR'&&YEPrices.rate(c)>0).length:0}
-const yePxLive=()=>!!(window.YEPrices&&YEPrices.state().live);
-// Etichetta in alto: tempo reale (pallino verde) se il prezzo più vecchio ha meno di 5 minuti, altrimenti in ritardo (arancione).
+window.addEventListener('offline',yeStopMarketStream);
+window.addEventListener('online',()=>{if(session&&!document.hidden)yeStartMarketStream()});
+function yeSyncQuotes(changes=[]){
+ const store=window.YELivePrices||window.YEPrices;if(!store)return;
+ for(const tick of changes){if(tick.source!=='kraken'||tick.pct==null||tick.pct<=-100)continue;const a=assets.find(x=>x.symbol.toUpperCase()===tick.code);if(a){quotes[a.id]={...(quotes[a.id]||{}),id:a.id,price_change_percentage_24h:tick.pct,yeBaseline24h:tick.rate/(1+tick.pct/100)}}}
+ for(const a of assets){const r=store.rate(a.symbol),old=quotes[a.id];if(r>0){const was=Number(old?.current_price);quotes[a.id]={...(old||{}),id:a.id,current_price:r,yePrevPrice:was>0&&was!==r?was:old?.yePrevPrice}}else if(old)delete old.current_price}
+}
+function yeMarketCount(){const store=window.YELivePrices||window.YEPrices;return store?store.codes().filter(c=>c!=='EUR'&&store.rate(c)>0).length:0}
+const yePxLive=()=>{const store=window.YELivePrices||window.YEPrices;return !!(store&&store.state().live)};
+// Stato live: tick Kraken recente o prezzi del server aggiornati.
 function yeMarketStatus(){
- const el=$('marketStatus');if(!el||!window.YEPrices)return;
- const s=YEPrices.state(),box=el.closest('.market-status'),dot=box&&box.querySelector('.dot');
+ const el=$('marketStatus'),store=window.YELivePrices||window.YEPrices;if(!el||!store)return;
+ const s=store.state(),box=el.closest('.market-status'),dot=box&&box.querySelector('.dot');
  if(el.textContent!==s.text)el.textContent=s.text;
- if(dot){const waiting=s.text==='Caricamento mercati';dot.classList.toggle('is-late',!waiting&&!s.live);dot.classList.toggle('is-wait',waiting)}
+ if(dot){const waiting=s.text==='Caricamento mercati'||s.text==='Dati di mercato in aggiornamento';dot.classList.toggle('is-late',!waiting&&!s.live);dot.classList.toggle('is-wait',waiting)}
  if(box){const t=s.text+(s.oldest?' · prezzo più vecchio: ore '+new Date(s.oldest).toLocaleTimeString('it-IT'):'');if(box.title!==t){box.title=t;box.setAttribute('aria-label',t)}}
+}
+function yeStartupPreview(){
+ const root=$('pageContent'),store=window.YELivePrices||window.YEPrices;if(!root)return;
+ ycPage='';ycHash='';
+ const available=store?assets.filter(a=>store.rate(a.symbol)>0):[];
+ root.innerHTML=available.length?'<section class="card"><h3>Quotazioni di mercato</h3><div class="pl-market-list">'+available.map(a=>'<div class="pl-market-row"><strong>'+esc(a.symbol)+'</strong><span data-ye-price="'+a.id+'">'+price(a)+'</span></div>').join('')+'</div><p class="small">Preparazione dello spazio personale…</p></section>':'';
 }
 // Scheda nascosta: ferma stream e aggiornamenti; al ritorno riparte tutto subito.
 document.addEventListener('visibilitychange',()=>{if(document.hidden)yeStopMarketStream();else if(session){yeStartMarketStream();fetchQuotes(true)}});
@@ -146,8 +137,6 @@ window.YE_HOOKS={refreshHeader(){
 }};
 function yeMarketRefreshUI(){
  if(!session||document.hidden)return;
- if(!yeMarketSocket)yeStartMarketStream();
- else if(yeLastMsgAt&&Date.now()-yeLastMsgAt>12000)yeDropSocket(yeMarketSocket);
  const stale=!yePxLive();
  yeMarketStatus();
  document.querySelectorAll('[data-ye-stale]').forEach(el=>{el.hidden=!stale});
@@ -179,7 +168,7 @@ function yeMarketRefreshUI(){
  if(key==='markets'&&$('marketChart'))$('marketChart')._yeCandle?.paint?.();
 }
 setInterval(yeMarketRefreshUI,1000);
-const q=a=>quotes[a.id];const eurPrice=v=>'€ '+Number(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:v<1?5:2});const pctArrow=v=>v==null||!Number.isFinite(Number(v))?'—':`<span class="${v>=0?'positive':'negative'}">${v>=0?'▲':'▼'} ${fmt(Math.abs(v))}%</span>`;const change=a=>{const item=q(a);const v=item?.yeBaseline24h>0?(item.current_price/item.yeBaseline24h-1)*100:item?.price_change_percentage_24h;return pctArrow(v)};const change7=a=>pctArrow(q(a)?.price_change_percentage_7d_in_currency);const coin=a=>`<div class="coin">${coinIcon(a,39)}<div><div class="coin-name">${a.name}</div><div class="coin-sub">${a.symbol}</div></div></div>`;const price=a=>q(a)?.current_price!=null?eurPrice(q(a).current_price):'—';const livePrice=a=>`<span data-ye-price="${a.id}">${price(a)}</span>`;const liveChange=a=>`<span data-ye-change="${a.id}">${change(a)}</span>`;const liveChange7=a=>`<span data-ye-change7="${a.id}">${change7(a)}</span>`;const wallet=a=>wallets.find(w=>w.currency===a);const balance=a=>Number(wallet(a)?.balance||0);const total=()=>wallets.reduce((sum,w)=>sum+(w.currency==='EUR'?Number(w.balance):Number(w.balance)*(assets.find(a=>a.symbol===w.currency)?q(assets.find(a=>a.symbol===w.currency))?.current_price||0:0)),0);
+const q=a=>quotes[a.id];const eurPrice=v=>'€ '+Number(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:v<1?8:2});const pctArrow=v=>v==null||!Number.isFinite(Number(v))?'—':`<span class="${v>=0?'positive':'negative'}">${v>=0?'▲':'▼'} ${fmt(Math.abs(v))}%</span>`;const change=a=>{const item=q(a);const v=item?.yeBaseline24h>0?(item.current_price/item.yeBaseline24h-1)*100:item?.price_change_percentage_24h;return pctArrow(v)};const change7=a=>pctArrow(q(a)?.price_change_percentage_7d_in_currency);const coin=a=>`<div class="coin">${coinIcon(a,39)}<div><div class="coin-name">${a.name}</div><div class="coin-sub">${a.symbol}</div></div></div>`;const price=a=>q(a)?.current_price!=null?eurPrice(q(a).current_price):'—';const livePrice=a=>`<span data-ye-price="${a.id}">${price(a)}</span>`;const liveChange=a=>`<span data-ye-change="${a.id}">${change(a)}</span>`;const liveChange7=a=>`<span data-ye-change7="${a.id}">${change7(a)}</span>`;const wallet=a=>wallets.find(w=>w.currency===a);const balance=a=>Number(wallet(a)?.balance||0);const total=()=>wallets.reduce((sum,w)=>sum+(w.currency==='EUR'?Number(w.balance):Number(w.balance)*(assets.find(a=>a.symbol===w.currency)?q(assets.find(a=>a.symbol===w.currency))?.current_price||0:0)),0);
 const heading=(title,sub,right='')=>`<div class="page-heading"><div><h1>${title}</h1><p>${sub}</p></div>${right}</div>`;const card=(label,value,foot='')=>`<div class="card"><div class="card-label">${label}</div><div class="metric">${value}</div><div class="small">${foot}</div></div>`;const empty=`<div class="empty">Nessun movimento da mostrare.<br>Le attività del conto appariranno qui quando disponibili.</div>`;
 // ===== Pannello Mercati: filtri, ricerca, ordinamento, mini-grafici, preferiti =====
 let yeMktTab='all',yeMktSearch='',yeMktSort=null,yeMktDir=-1,mainAsset='bitcoin';
@@ -318,8 +307,8 @@ function yePriceOf(sym){
  return Number.isFinite(p)&&p>0?YC.fromNumber(p):null;
 }
 function yePriceTime(symbols){
- // Ora del server dell'ultimo aggiornamento (updated_at di ye_prices) del prezzo più vecchio usato.
- const ts=symbols.filter(s=>s!=='EUR').map(s=>window.YEPrices?YEPrices.at(s):null).filter(Boolean);
+ const store=window.YELivePrices||window.YEPrices;
+ const ts=symbols.filter(s=>s!=='EUR').map(s=>store?store.at(s):null).filter(Boolean);
  const t=ts.length?Math.min(...ts):null;
  return t?'<span class="ye-tool-time">Ultimo prezzo usato: ore '+new Date(t).toLocaleTimeString('it-IT')+'</span>':'';
 }
@@ -735,9 +724,7 @@ function yeHeatChange(a){
 }
 function yeHeatClock(){
  const dot=$('yeHeatDot'),t=$('yeHeatTime');if(!dot||!t)return;
- // Ora (del server) dell'ultimo prezzo ricevuto, non l'ora corrente del browser;
- // puntino grigio se i prezzi sono in ritardo (oltre 5 minuti).
- const s=window.YEPrices?YEPrices.state():null;
+ const store=window.YELivePrices||window.YEPrices,s=store?store.state():null;
  dot.className=s&&s.live?'is-live':'is-stale';
  t.textContent=s&&s.newest?new Date(s.newest).toLocaleTimeString('it-IT'):'—';
 }
@@ -1858,11 +1845,11 @@ async function adminInviteUser(event){
 }
 async function adminCreate(e){e.preventDefault();if(!isAdmin)return;const form=e.currentTarget,button=form.querySelector('button[type=submit]');const val=id=>form.querySelector('#'+id).value.trim();const amount=Number(val('adminAmount'));const currency=val('adminCurrency'),type=val('adminDestinationType');if(!Number.isFinite(amount)||amount<=0){toast('Importo non valido');return}if(type==='bank'&&currency!=='EUR'){toast('Per IBAN seleziona EUR');return}if(type==='crypto'&&currency==='EUR'){toast('Per indirizzi crypto seleziona BTC, ETH o USDT');return}if(!confirm('Creare una richiesta in attesa e prenotare il saldo dell’utente? Non sarà inviato alcun pagamento esterno.'))return;button.disabled=true;try{await adminRpc('admin_create_withdrawal',{p_user_id:val('adminCreateUser'),p_currency:currency,p_amount:amount,p_destination_type:type,p_destination_address:val('adminDestinationAddress'),p_destination_network:val('adminDestinationNetwork')||null,p_destination_name:val('adminDestinationName')||null,p_operation_date:new Date(val('adminOperationDate')).toISOString(),p_idempotency_key:crypto.randomUUID(),p_admin_notes:val('adminNotes')||null});toast('Richiesta creata e saldo prenotato. Nessun invio esterno effettuato.');await loadPrivate();await loadAdmin()}catch(err){adminErr(err)}finally{button.disabled=false}}
 const pages={dashboard:['Panoramica',dashboard],markets:['Mercati',markets],wallet:['Portafoglio',()=>window.YEWallet?YEWallet.html():'<p class="yc-empty">—</p>'],activity:['Attività',activityPage],security:['Sicurezza e impostazioni',security],admin:['Amministrazione',adminPage],kyc:['Verifica identità',()=>window.YEKyc?YEKyc.html():'<p class="yc-empty">—</p>']};
-function route(){if(!session)return;let page=location.hash.slice(1).split('?')[0];if(page==='admin'&&adminChecked&&!isAdmin)window.history.replaceState(null,'',location.pathname+location.search+'#dashboard');let openSupport=false;if(page==='support'){/* Assistenza: pannello laterale sopra la pagina corrente, che non viene ridisegnata. */const keep=ycPage&&$('pageContent').childElementCount;window.history.replaceState(null,'',location.pathname+location.search+(keep&&ycHash?ycHash:'#dashboard'));if(keep){ycOpenSupport();return}page='dashboard';openSupport=true}ycCloseDrawer();let key=pages[page]&&(page!=='admin'||isAdmin)?page:'dashboard';/* KYC obbligatorio non approvato: la verifica prende il posto della Panoramica operativa. */const kycSwap=key==='dashboard'&&!!window.YEKyc&&YEKyc.blocked();if(kycSwap)key='kyc';ycPage=key;ycHash=location.hash||'#'+key;$('pageTitle').textContent=pages[key][0];$('breadcrumb').textContent=pages[key][0].toUpperCase();ycNavMark(kycSwap?'dashboard':key);if(window.YEChart)YEChart.destroy();if(window.YEWallet)YEWallet.unmount();if(window.YESec)YESec.unmount();if(window.YEKyc)YEKyc.unmount();$('pageContent').innerHTML=pages[key][1]();bindPage();if(key==='activity')activity();if(key==='admin')loadAdmin();if(key==='dashboard'){if(window.YEChart)YEChart.show('yeTvMain',assets.find(a=>a.id===mainAsset)||assets.find(a=>a.ohlc&&a.kraken));yeTrendLoad();yeTickerInit()}if(key==='markets')ycMktAfter();if(key==='wallet'&&window.YEWallet)YEWallet.mount();if(key==='security'&&window.YESec)YESec.mount();if(window.YEKyc){if(key==='kyc')YEKyc.mount();YEKyc.applyLock()}if(openSupport)ycOpenSupport()}window.addEventListener('hashchange',route);
+function route(){if(!session||!yeAccountReady)return;let page=location.hash.slice(1).split('?')[0];if(page==='admin'&&adminChecked&&!isAdmin)window.history.replaceState(null,'',location.pathname+location.search+'#dashboard');let openSupport=false;if(page==='support'){/* Assistenza: pannello laterale sopra la pagina corrente, che non viene ridisegnata. */const keep=ycPage&&$('pageContent').childElementCount;window.history.replaceState(null,'',location.pathname+location.search+(keep&&ycHash?ycHash:'#dashboard'));if(keep){ycOpenSupport();return}page='dashboard';openSupport=true}ycCloseDrawer();let key=pages[page]&&(page!=='admin'||isAdmin)?page:'dashboard';/* KYC obbligatorio non approvato: la verifica prende il posto della Panoramica operativa. */const kycSwap=key==='dashboard'&&!!window.YEKyc&&YEKyc.blocked();if(kycSwap)key='kyc';ycPage=key;ycHash=location.hash||'#'+key;$('pageTitle').textContent=pages[key][0];$('breadcrumb').textContent=pages[key][0].toUpperCase();ycNavMark(kycSwap?'dashboard':key);if(window.YEChart)YEChart.destroy();if(window.YEWallet)YEWallet.unmount();if(window.YESec)YESec.unmount();if(window.YEKyc)YEKyc.unmount();$('pageContent').innerHTML=pages[key][1]();bindPage();if(key==='activity')activity();if(key==='admin')loadAdmin();if(key==='dashboard'){if(window.YEChart)YEChart.show('yeTvMain',assets.find(a=>a.id===mainAsset)||assets.find(a=>a.ohlc&&a.kraken));yeTrendLoad();yeTickerInit()}if(key==='markets')ycMktAfter();if(key==='wallet'&&window.YEWallet)YEWallet.mount();if(key==='security'&&window.YESec)YESec.mount();if(window.YEKyc){if(key==='kyc')YEKyc.mount();YEKyc.applyLock()}if(openSupport)ycOpenSupport()}window.addEventListener('hashchange',route);
 function bindPage(){yeBindMarkets();yeBindBadge();yeRenderHeat();document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.action)));document.querySelectorAll('[data-trade]').forEach(b=>b.addEventListener('click',()=>{selected=b.dataset.trade;if(location.hash!=='#markets')location.hash='markets';else route()}));$('refreshMarkets')?.addEventListener('click',()=>fetchQuotes(true));$('yeOpenSupport')?.addEventListener('click',()=>yeOpenSupport());$('yeOpenSupportSecondary')?.addEventListener('click',()=>yeOpenSupport());document.querySelectorAll('[data-support-topic]').forEach(b=>b.addEventListener('click',()=>yeOpenSupport(b.dataset.supportTopic)));$('tradeAsset')?.addEventListener('change',e=>{selected=e.target.value;route()});ycBindMarkets();ycBindActivity()}
 const YEOps_OPEN={swap:'openConvert',withdraw:'openWithdraw',deposit:'openDeposit'};
-// Prezzo in € e variazione 24h di un asset dal feed mercati (null se l'asset non è nel feed).
-function yeMarketOf(sym){const a=assets.find(x=>x.symbol===sym),it=a&&q(a);if(!it)return null;const p=Number(it.current_price),v=it.yeBaseline24h>0?(p/it.yeBaseline24h-1)*100:it.price_change_percentage_24h==null?null:Number(it.price_change_percentage_24h);return{price:p>0?p:null,pct:Number.isFinite(v)?v:null}}
+// Prezzo server per i moduli operativi; variazione 24h indicativa.
+function yeMarketOf(sym){const a=assets.find(x=>x.symbol===sym),it=a&&q(a);if(!it)return null;const p=window.YEPrices?YEPrices.rate(sym):null,v=it.yeBaseline24h>0&&p>0?(p/it.yeBaseline24h-1)*100:it.price_change_percentage_24h==null?null:Number(it.price_change_percentage_24h);return{price:p>0?p:null,pct:Number.isFinite(v)?v:null}}
 // Saldi per i moduli operativi: balance è il totale del wallet, locked_balance la parte riservata ai prelievi in attesa.
 if(window.YEOps)YEOps.init({sb,toast,balance:s=>balance(s),locked:s=>Number(wallet(s)?.locked_balance||0),available:s=>balance(s)-Number(wallet(s)?.locked_balance||0),
  refresh:async()=>{await loadPrivate();if(session)route()},goActivity:()=>{if(location.hash==='#activity')route();else location.hash='activity'},
@@ -1875,8 +1862,13 @@ if(window.YEWallet)YEWallet.init({sb,toast,uid:()=>session?.user?.id||null,walle
 // Sicurezza e impostazioni: ye-sicurezza.js (window.YESec), solo funzioni Supabase Auth già disponibili.
 if(window.YESec)YESec.init({sb,toast,user:()=>session?.user||null,setUser:u=>{if(session&&u)session={...session,user:u}},profileName:()=>profile?.display_name||'',
  passwordReset,phoneVerification,openSupport:()=>{location.hash='support'}});
-// Prezzi: ye-prices.js (window.YEPrices) legge ye_prices, ascolta Realtime e avvisa le schermate. Asset abilitati da ye_list_assets.
-if(window.YEPrices){YEPrices.init({sb});YEPrices.onChange(()=>{yeSyncQuotes();yeMarketDirty=true;yeMarketRefreshUI();const el=$('yeAdmPrices');if(el)el.innerHTML=yeAdmPriceTable()})}
+// YEPrices resta la fonte delle operazioni; YELivePrices è solo indicativo.
+if(window.YEPrices){
+ YEPrices.init({sb});
+ if(window.YELivePrices){YELivePrices.init({server:YEPrices,assets});YELivePrices.onChange(changes=>{yeSyncQuotes(changes);yeMarketDirty=true});yeSyncQuotes()}
+ else YEPrices.onChange(()=>{yeSyncQuotes();yeMarketDirty=true});
+ YEPrices.onChange(()=>{const el=$('yeAdmPrices');if(el)el.innerHTML=yeAdmPriceTable()});
+}
 // Verifica dell'identità (KYC): ye-kyc.js (window.YEKyc); il blocco vero resta nel database.
 if(window.YEKyc)YEKyc.init({sb,toast,isAdmin:()=>isAdmin,page:()=>ycPage,rerender:()=>route(),dialog:o=>yeAdmDialog(o)});
 function action(type){
@@ -1954,7 +1946,7 @@ async function yeGetOhlc(assetId){
   }finally{clearTimeout(timer)}
  })();yeOhlcInFlight.set(assetId,job);try{return await job}finally{yeOhlcInFlight.delete(assetId)}
 }
-function yeUpdateFooterLive(){const el=$('yeFooterQuotes');if(!el)return;const s=window.YEPrices?YEPrices.state():null,live=!!(s&&s.live);el.textContent=!s||!s.loaded?'Quotazioni in aggiornamento':live?'Quotazioni in tempo reale':'Quotazioni in ritardo';el.classList.toggle('ye-live',live)}
+function yeUpdateFooterLive(){const el=$('yeFooterQuotes');if(!el)return;const store=window.YELivePrices||window.YEPrices,s=store?store.state():null,live=!!(s&&s.live);el.textContent=!s||s.text==='Caricamento mercati'||s.text==='Dati di mercato in aggiornamento'?'Quotazioni in aggiornamento':live?'Quotazioni in tempo reale':'Quotazioni in ritardo';el.classList.toggle('ye-live',live)}
 setInterval(yeUpdateFooterLive,2000);
 function yeChartControls(id){return `<div class="ye-chart-controls" data-chart="${id}"><div class="ye-timeframes">${[['1','1m'],['5','5m'],['15','15m'],['30','30m'],['60','1H'],['240','4H'],['1440','1G']].map(([v,l])=>`<button type="button" data-interval="${v}" class="${v==='60'?'is-on':''}">${l}</button>`).join('')}</div><div class="ye-chart-tools"><button type="button" data-ma="toggle" class="is-on" title="Mostra/nascondi media mobile">MA20</button><button type="button" data-cross="1" class="is-on" title="Mirino e valori candela">⊕</button><button type="button" data-zoom="in" title="Ingrandisci">＋</button><button type="button" data-zoom="out" title="Riduci">－</button><button type="button" data-live="1">● LIVE</button><button type="button" data-fullscreen="1" title="Schermo intero">⛶</button></div></div>`}
 function yeMarketTitle(){const el=$('yeMarketChartTitle');if(el)el.textContent=(assets.find(a=>a.id===selected)?.name||'Asset')+' · grafico a candele'}

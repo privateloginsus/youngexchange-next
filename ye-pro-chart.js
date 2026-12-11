@@ -1,7 +1,7 @@
 // ============================================================================
 // Grafico "Analisi dei mercati" — YoungExchange.
 // Rendering con TradingView Lightweight Charts™ (Apache 2.0, vendor/), dati
-// reali Kraken REST, CoinGecko come storico alternativo e prezzi live ye_prices.
+// reali Kraken REST, CoinGecko come storico alternativo e prezzi indicativi live.
 // ============================================================================
 (function(){
 'use strict';
@@ -26,7 +26,7 @@ const dtf={
 };
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-let S=null;
+let S=null,preloaded=null;
 
 function loadPrefs(){
  const d={interval:60,type:'candles',ma:true,ema:false,vol:true,log:false};
@@ -42,7 +42,8 @@ function savePrefs(){
 }
 
 // ---------- utilità ----------
-const fmtPrice=v=>nf(S.prec).format(v);
+const fmtPrice=v=>nf(2,v<1?8:2).format(v);
+const priceStore=()=>window.YELivePrices||window.YEPrices;
 const intervalLabel=()=>{
  if(S.fallback)return S.fbLabel;
  const i=INTERVALS.find(x=>x[0]===S.interval);return i?i[1]:S.interval+'m';
@@ -185,7 +186,8 @@ function renderLegend(){
 }
 function renderSide(){
  const el=document.getElementById('yeChartSummaryMain');if(!el)return;
- if(!S.arr.length||!window.YEPrices||!(YEPrices.rate(S.asset.symbol)>0)){
+ const store=priceStore();
+ if(!S.arr.length||!store||!(store.rate(S.asset.symbol)>0)){
   el.innerHTML=['Apertura','Massimo','Minimo','Chiusura','Variazione','Volume'].map(k=>'<div><span>'+k+'</span><strong>—</strong></div>').join('');
   S.sideHtml=el.innerHTML;return;
  }
@@ -197,42 +199,65 @@ function renderSide(){
 }
 
 // ---------- dati ----------
-function abortAll(){for(const c of S.ctrls)c.abort();S.ctrls.clear()}
-async function getJson(url,timeout=10000){
- const ctrl=new AbortController(),my=S;my.ctrls.add(ctrl);
+function abortAll(){S.control.cancelled=true;for(const c of S.control.ctrls)c.abort();S.control.ctrls.clear()}
+async function getJson(url,timeout=10000,control){
+ const ctrl=new AbortController();control.ctrls.add(ctrl);
  const timer=setTimeout(()=>ctrl.abort(),timeout);
  try{const r=await fetch(url,{signal:ctrl.signal,cache:'no-store',headers:{accept:'application/json'}});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}
- finally{clearTimeout(timer);my.ctrls.delete(ctrl)}
+ finally{clearTimeout(timer);control.ctrls.delete(ctrl)}
 }
-async function fetchKraken(pair,interval,since){
- const j=await getJson('https://api.kraken.com/0/public/OHLC?pair='+encodeURIComponent(pair)+'&interval='+interval+(since?'&since='+since:''));
+async function fetchKraken(pair,interval,control){
+ const j=await getJson('https://api.kraken.com/0/public/OHLC?pair='+encodeURIComponent(pair)+'&interval='+interval,10000,control);
  if(j.error&&j.error.length)throw Error(j.error.join(', '));
  const key=Object.keys(j.result||{}).find(k=>k!=='last');if(!key)throw Error('OHLC assente');
  return j.result[key].map(M.fromKrakenRest).filter(Boolean);
 }
 // Alternativa: CoinGecko offre candele fisse da 30 min / 4 h / 4 giorni, senza volumi.
-async function fetchCoinGecko(id,interval){
+async function fetchCoinGecko(id,interval,control){
  const cfg=interval<=60?{days:2,step:1800,label:'30m'}:interval<=240?{days:30,step:14400,label:'4H'}:{days:90,step:345600,label:'4G'};
- const j=await getJson('https://api.coingecko.com/api/v3/coins/'+encodeURIComponent(id)+'/ohlc?vs_currency=eur&days='+cfg.days,12000);
+ const j=await getJson('https://api.coingecko.com/api/v3/coins/'+encodeURIComponent(id)+'/ohlc?vs_currency=eur&days='+cfg.days,12000,control);
  return{rows:(Array.isArray(j)?j:[]).map(M.fromCoinGecko).filter(Boolean),...cfg};
+}
+async function fetchHistory(asset,interval,control){
+ try{return{rows:await fetchKraken(asset.ohlc,interval,control),fb:null}}
+ catch(e){
+  if(control.cancelled)return null;
+  try{const fb=await fetchCoinGecko(asset.id,interval,control);return fb.rows.length?{rows:null,fb}:null}
+  catch(e2){return null}
+ }
+}
+function preload(asset){
+ if(!asset||!asset.ohlc)return Promise.resolve(null);
+ const interval=loadPrefs().interval,key=asset.id+':'+interval;
+ if(preloaded&&preloaded.key===key)return preloaded.job;
+ clearPreload();
+ const control={ctrls:new Set(),cancelled:false};
+ const job=fetchHistory(asset,interval,control);
+ preloaded={key,control,job};
+ return job;
+}
+function clearPreload(){
+ if(!preloaded)return;
+ preloaded.control.cancelled=true;for(const c of preloaded.control.ctrls)c.abort();
+ preloaded=null;
 }
 async function load(){
  const my=S,token=my.token;
  if(my.loading)return;
  my.loading=true;my.lastTry=Date.now();
  try{
-  let rows=null,fb=null;
-  try{rows=await fetchKraken(my.pair,my.interval,0)}
-  catch(e){
-   if(S!==my||my.token!==token)return;
-   try{fb=await fetchCoinGecko(my.asset.id,my.interval);if(!fb.rows.length)fb=null}catch(e2){fb=null}
-  }
+  const key=my.asset.id+':'+my.interval;
+  let job;
+  if(preloaded&&preloaded.key===key){my.control=preloaded.control;job=preloaded.job;preloaded=null}
+  else job=fetchHistory(my.asset,my.interval,my.control);
+  const result=await job;
   if(S!==my||my.token!==token)return;
-  if(!rows&&!fb){
+  if(!result){
    my.broken=true;
    if(!my.arr.length)setMsg('Dati non disponibili. Nuovo tentativo in corso…');
    renderStatus();return;
   }
+  let {rows,fb}=result;
   my.fallback=!rows;
   if(my.fallback){my.step=fb.step;my.fbLabel=fb.label;rows=fb.rows.map(r=>({...r,t:r.t-fb.step}))}else{my.step=my.interval*60}
   my.arr=[];for(const r of rows)M.upsert(my.arr,r);
@@ -250,6 +275,11 @@ async function load(){
 function applyPrice(tick){
  const c=M.candleFromPrice(S.arr[S.arr.length-1],tick.rate,tick.at,S.step);
  if(!c)return;
+ const precision=M.decimalsOf([c]);
+ if(precision>S.prec){
+  S.prec=precision;
+  for(const series of [S.main,S.ma,S.ema])if(series)series.applyOptions({priceFormat:priceFormat()});
+ }
  M.upsert(S.arr,c);
  S.minT=S.minT==null?c.t:Math.min(S.minT,c.t);
  if(S.arr.length>MAX_ROWS){S.arr.splice(0,200);S.full=true}
@@ -257,12 +287,18 @@ function applyPrice(tick){
 }
 function onPrices(changes){
  if(!S)return;
+ let selectedChanged=false;
  for(const tick of changes){
-  if(tick.code!==S.asset.symbol.toUpperCase()||!Number.isFinite(tick.at))continue;
-  if(!S.loaded)S.pending.push(tick);
-  applyPrice(tick);
+  if(tick.code!==S.asset.symbol.toUpperCase())continue;
+  selectedChanged=true;
+  if(!Number.isFinite(tick.at))continue;
+  const samples=tick.samples||[tick];
+  for(const sample of samples){
+   if(!S.loaded)S.pending.push(sample);
+   applyPrice(sample);
+  }
  }
- schedule();
+ if(selectedChanged)schedule();
  renderStatus();
 }
 
@@ -273,8 +309,8 @@ function paintStatus(el,text,off){
  el.classList.toggle('is-off',off);el.innerHTML='<i></i> '+esc(text);
 }
 function renderStatus(){
- const marketLive=!!(window.YEPrices&&window.YEPrices.state().live);
- const alive=marketLive&&YEPrices.rate(S.asset.symbol)>0;
+ const store=priceStore(),marketLive=!!(store&&store.state().live);
+ const alive=marketLive&&store.rate(S.asset.symbol)>0;
  const text=alive?'LIVE':S.broken?'Connessione ai dati interrotta':'MERCATO';
  paintStatus(document.getElementById('yeChartStatus'),text,!alive);
  paintStatus(document.querySelector('.pl-ticker .pl-live-indicator'),marketLive?'LIVE':'MERCATO',!marketLive);
@@ -291,13 +327,14 @@ function watchdog(){
 // ---------- ciclo di vita ----------
 function select(asset,interval){
  abortAll();
+ S.control={ctrls:new Set(),cancelled:false};
  S.token++;S.asset=asset;S.pair=asset.ohlc;S.symbol=asset.kraken;S.interval=interval;S.step=interval*60;
  S.arr=[];S.pending=[];S.loaded=false;S.loading=false;S.fallback=false;S.minT=null;S.appliedLastT=0;
  S.hover=null;S.broken=false;S.lastTry=Date.now();S.legendHtml='';S.sideHtml='';S.prec=2;S.first=true;S.fbLabel='';
  S.main.setData([]);S.vol.setData([]);S.ma.setData([]);S.ema.setData([]);
  applyScaleOptions();
  setMsg('Caricamento…');renderLegend();renderSide();syncToolbar();savePrefs();
- if(window.YEPrices){const rate=YEPrices.rate(asset.symbol),at=YEPrices.at(asset.symbol);if(rate>0&&at!=null)onPrices([{code:asset.symbol.toUpperCase(),rate,at}])}
+ const store=priceStore();if(store){const rate=store.rate(asset.symbol),at=store.at(asset.symbol);if(rate>0&&at!=null)onPrices([{code:asset.symbol.toUpperCase(),rate,at:Date.now()}])}
  load();
 }
 function onBarClick(e){
@@ -329,7 +366,7 @@ function show(rootId,asset){
  const prefs=loadPrefs(),dom=buildDom(root);
  S={root,...dom,asset,pair:asset.ohlc,symbol:asset.kraken,interval:prefs.interval,type:prefs.type,
   ind:{ma:prefs.ma,ema:prefs.ema,vol:prefs.vol},log:prefs.log,step:prefs.interval*60,prec:2,
-  arr:[],pending:[],loaded:false,loading:false,fallback:false,fbLabel:'',token:0,ctrls:new Set(),
+  arr:[],pending:[],loaded:false,loading:false,fallback:false,fbLabel:'',token:0,control:{ctrls:new Set(),cancelled:false},
   broken:false,lastTry:0,lastFlush:0,
   timer:0,raf:0,minT:null,appliedLastT:0,full:true,first:true,hover:null,legendHtml:'',sideHtml:'',ariaAt:0,
   fs:false,pseudoFs:false};
@@ -342,7 +379,7 @@ function show(rootId,asset){
  S.ro.observe(S.chartEl);
  document.addEventListener('fullscreenchange',onFsChange);
  document.addEventListener('keydown',onKey);
- S.offPrices=window.YEPrices?YEPrices.onChange(onPrices):null;
+ const store=priceStore();S.offPrices=store?store.onChange(onPrices):null;
  S.dog=setInterval(watchdog,1000);
  syncToolbar();
  select(asset,S.interval);
@@ -364,8 +401,8 @@ function destroy(){
  my.root.classList.remove('is-pseudo-fs');
  S=null;
 }
-window.addEventListener('pagehide',destroy);
+window.addEventListener('pagehide',()=>{destroy();clearPreload()});
 
-window.YEChart={show,destroy,
+window.YEChart={show,destroy,preload,clearPreload,
  _state:()=>S};
 })();

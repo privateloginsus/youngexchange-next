@@ -107,9 +107,10 @@ async function priceRefreshTests() {
       };
     }
     const state = {
-      invokes: 0, quotes: [], reads: 0, authenticated: true,
+      invokes: 0, quotes: [], converts: [], reads: 0, authenticated: true,
       assets: [{ code: 'EUR', eur_rate: 1, available: true }, { code: 'BTC', eur_rate: 60000, price_updated_at: new Date(now).toISOString(), available: true }],
       quote: () => ({ data: { rate: 2, out: 2, ttl: 15 }, error: null }),
+      convert: () => ({ error: { message: 'Prezzo cambiato' } }),
       invoke: () => ({ data: { updated: 1 }, error: null })
     };
     const sandbox = {
@@ -125,6 +126,7 @@ async function priceRefreshTests() {
       sb: {
         async rpc(name, args) {
           if (name === 'ye_list_assets') { state.reads++; return { data: state.assets, error: null }; }
+          if (name === 'ye_convert') { state.converts.push(args); return state.convert(args); }
           state.quotes.push(args);
           return state.quote(args);
         },
@@ -173,6 +175,18 @@ async function priceRefreshTests() {
   await flush();
   eq(timer.state.quotes.length, 2, 'timer rinnova ye_convert_quote dopo 15 secondi');
   eq(timer.state.invokes, 0, 'il timer non aggiorna i prezzi dal browser');
+
+  const conversion = harness((ctx) => { ctx.market = () => ({ price: 999999, pct: 1 }); });
+  conversion.state.quote = () => ({ data: { rate: conversion.state.quotes.length >= 3 ? 3 : 2, out: 2, ttl: 15 }, error: null });
+  conversion.api.openConvert('EUR'); await flush();
+  conversion.nodes.get('#yeopMx').onclick();
+  conversion.debounce(); await flush(); await flush();
+  await conversion.nodes.get('#yeopGo').onclick(); await flush(); await flush();
+  eq(conversion.state.converts[0].p_expected_rate, 2, 'conversione usa il preventivo server, non il prezzo live');
+  eq(conversion.state.quotes.length, 3, 'prezzo cambiato richiede un nuovo preventivo');
+  eq(conversion.state.converts.length, 1, 'prezzo cambiato non ripete la conversione automaticamente');
+  await conversion.nodes.get('#yeopGo').onclick(); await flush();
+  eq(conversion.state.converts[1].p_expected_rate, 3, 'nuova conferma usa il nuovo preventivo server');
 
   const missing = harness();
   missing.state.assets[1].eur_rate = null;

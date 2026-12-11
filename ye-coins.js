@@ -17,7 +17,7 @@
 //   stable    true per le stablecoin (scheda "Stabili")
 //   depositi  true solo per le monete già attive nel modale Deposito
 //
-// LEO non ha coppia EUR su Kraken: prezzo via polling CoinGecko. L'icona LEO
+// LEO non ha coppia EUR su Kraken: prezzo dalla tabella ye_prices. L'icona LEO
 // del pacchetto è il vecchio LEOcoin, quindi si usa il cerchio col simbolo
 // (oro su nero, colori del marchio UNUS SED LEO). HYPE non è nel pacchetto:
 // cerchio verde menta chiaro con simbolo scritto. Nessun logo disegnato a mano.

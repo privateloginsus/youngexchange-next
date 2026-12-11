@@ -65,7 +65,10 @@ async function main() {
       PriceScaleMode: { Logarithmic: 1, Normal: 0 }
     },
     addEventListener() {}, removeEventListener() {},
-    fetch: url => new Promise(resolve => requests.push({ url, resolve })),
+    fetch: (url, options) => new Promise((resolve, reject) => {
+      options.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+      requests.push({ url, resolve, signal: options.signal });
+    }),
     YE_HOOKS: { refreshHeader() { refreshes++; } }
   };
   context.window = context;
@@ -87,10 +90,14 @@ async function main() {
   assert.deepEqual(Object.keys(handlers).sort(), ['DELETE', 'INSERT', 'UPDATE']);
 
   const btc = { id: 'bitcoin', symbol: 'BTC', ohlc: 'XBTEUR', kraken: 'BTC/EUR' };
+  const preload = C.preload(btc);
+  assert.equal(requests.length, 1, 'lo storico parte prima del montaggio');
   C.show('chart', btc);
+  assert.equal(requests.length, 1, 'il montaggio riusa la richiesta anticipata');
   tick(row('BTC', 105));
   const start = Math.floor(now / 3600000) * 3600;
   answer(requests.shift(), { error: [], result: { XXBTZEUR: [[start, 98, 102, 97, 100, 0, 3]], last: start } });
+  await preload;
   await wait();
   let state = C._state();
   assert.equal(state.arr.at(-1).c, 105);
@@ -182,6 +189,53 @@ async function main() {
   await oldLoad;
   assert.equal(P.rate('BTC'), null, 'una vecchia sessione non contamina la successiva');
   assert.equal(P.rate('ETH'), 30);
+
+  let socket;
+  context.WebSocket = class {
+    constructor() { socket = this; }
+    send() {}
+    close() {}
+  };
+  vm.runInContext(fs.readFileSync(require.resolve('../ye-live-prices.js'), 'utf8'), context, { filename: 'ye-live-prices.js' });
+  const L = context.YELivePrices;
+  L.init({ server: P, assets: [eth] });
+  L.start();
+  socket.onopen();
+  C.show('chart', eth);
+  const hour = Math.floor(now / 3600000) * 3600;
+  answer(requests.shift(), { error: [], result: { XETHZEUR: [[hour, 28, 33, 27, 30, 0, 1]], last: hour } });
+  const marketTick = rate => socket.onmessage({ data: JSON.stringify({ channel: 'ticker', data: [{ symbol: 'ETH/EUR', last: rate, change_pct: 2 }] }) });
+  marketTick(40);
+  await wait();
+  now += 200; marketTick(55);
+  now += 200; marketTick(25);
+  now += 200; marketTick(45);
+  now += 400;
+  await new Promise(resolve => setTimeout(resolve, 1150));
+  state = C._state();
+  assert.equal(state.arr.at(-1).h, 55, 'il massimo intermedio arriva al grafico');
+  assert.equal(state.arr.at(-1).l, 25, 'il minimo intermedio arriva al grafico');
+  assert.equal(state.arr.at(-1).c, 45);
+  assert.match(summary.innerHTML, /45,00/);
+  assert.equal(P.rate('ETH'), 30, 'il prezzo server non è modificato dal ticker');
+  now += 1000; marketTick(0.00000012);
+  await wait();
+  assert.equal(state.arr.at(-1).c, 0.00000012);
+  assert.equal(state.prec, 8, 'la scala mantiene la precisione per prezzi piccoli');
+  assert.match(summary.innerHTML, /0,00000012/);
+  socket.onerror();
+  await wait();
+  assert.equal(state.arr.at(-1).c, 30, 'il grafico passa al prezzo server quando il socket cade');
+  C.destroy();
+  const firstPreload = C.preload(btc), firstRequest = requests.shift();
+  const secondPreload = C.preload(eth), secondRequest = requests.shift();
+  assert.equal(firstRequest.signal.aborted, true, 'un nuovo asset annulla la prelettura precedente');
+  await firstPreload;
+  assert.equal(requests.length, 0, 'la richiesta annullata non avvia il ripiego');
+  C.clearPreload();
+  assert.equal(secondRequest.signal.aborted, true, 'la chiusura annulla la prelettura non ancora montata');
+  await secondPreload;
+  L.stop();
   P.stop();
   console.log('Integrazione prezzi e grafico: OK');
 }
