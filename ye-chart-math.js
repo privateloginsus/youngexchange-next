@@ -1,7 +1,7 @@
 // ============================================================================
 // Grafico "Analisi dei mercati" — funzioni pure. YoungExchange.
 // Nessun dato inventato: trasformano soltanto candele reali già scaricate
-// (Kraken REST/WebSocket, CoinGecko come alternativa).
+// (Kraken REST, CoinGecko come alternativa e prezzi ye_prices).
 // Candela: {t: secondi UTC, o, h, l, c, v}. Testate da tests/ye-chart-math.test.js.
 // ============================================================================
 (function(root){
@@ -47,6 +47,15 @@ function upsert(arr,c){
  arr.splice(lo,0,c);return'insert';
 }
 
+// Il prezzo è un'osservazione, non un volume di scambi.
+function candleFromPrice(last,rate,at,step){
+ if(!(rate>0)||!num(rate)||!num(at)||!(step>0))return null;
+ const t=Math.floor(at/1000/step)*step;
+ if(last&&t<last.t)return null;
+ if(last&&t===last.t)return {...last,h:Math.max(last.h,rate),l:Math.min(last.l,rate),c:rate};
+ return {t,o:rate,h:rate,l:rate,c:rate,v:null};
+}
+
 function heikinAshi(rows){
  const out=[];let po=0,pc=0;
  rows.forEach((r,i)=>{
@@ -89,7 +98,7 @@ function decimalsOf(rows){
 // Attesa di riconnessione: 1s, 2s, 4s … fino a 30s.
 function backoffDelay(attempt){return Math.min(30000,1000*Math.pow(2,Math.max(0,attempt)))}
 
-const api={fromKrakenRest,fromKrakenWs,fromCoinGecko,upsert,heikinAshi,sma,ema,decimalsOf,backoffDelay};
+const api={fromKrakenRest,fromKrakenWs,fromCoinGecko,upsert,candleFromPrice,heikinAshi,sma,ema,decimalsOf,backoffDelay};
 root.YE_CHART_MATH=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

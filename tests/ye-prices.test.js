@@ -19,6 +19,8 @@ eq(P.freshness(rows, ['BTC', 'ETH', 'EUR'], T).live, true, 'abilitati entro 5 mi
 eq(P.freshness(rows, null, T).live, false, 'senza elenco abilitati conta anche OLD → in ritardo');
 eq(P.freshness(rows, ['BTC', 'ETH'], T + 61000).live, false, 'ETH oltre 5 minuti → in ritardo');
 eq(P.freshness([], ['BTC'], T).live, false, 'nessun prezzo → non in tempo reale');
+eq(P.freshness([{ code: 'BTC', rate: 1, at: null }], null, T).live, false, 'data mancante → in ritardo');
+eq(P.freshness([{ code: 'BTC', rate: 1, at: T - 5 * MIN }], null, T).live, false, 'cinque minuti esatti → in ritardo');
 eq(P.freshness(rows, ['btc'], T).oldest, T - MIN, 'codici abilitati senza distinzione maiuscole');
 
 // Orologio: si corregge solo se la differenza con il server è grande

@@ -1,9 +1,7 @@
 // ============================================================================
 // Grafico "Analisi dei mercati" — YoungExchange.
 // Rendering con TradingView Lightweight Charts™ (Apache 2.0, vendor/), dati
-// reali Kraken: storico REST + candela live dal WebSocket v2 condiviso con
-// il resto del sito (nessuna seconda connessione). CoinGecko solo come storico
-// alternativo. Mai valori simulati.
+// reali Kraken REST, CoinGecko come storico alternativo e prezzi live ye_prices.
 // ============================================================================
 (function(){
 'use strict';
@@ -14,7 +12,7 @@ const INTERVALS=[[1,'1m'],[5,'5m'],[15,'15m'],[30,'30m'],[60,'1H'],[240,'4H'],[1
 const TYPES=[['candles','Candele','a candele'],['line','Linea','a linea'],['area','Area','ad area'],['ha','Heikin Ashi','Heikin Ashi']];
 const UP='#19e68c',DOWN='#ff6f6f',MA_COLOR='#f5c451',EMA_COLOR='#6aa8ff';
 const VOL_UP='rgba(25,230,140,.36)',VOL_DOWN='rgba(255,111,111,.36)';
-const FLUSH_MS=100,STALE_MS=15000,MAX_ROWS=1500,POLL_MS=5000,RETRY_MS=5000;
+const FLUSH_MS=100,MAX_ROWS=1500,RETRY_MS=5000;
 const PREF_KEY='yeChartPrefs';
 const nfCache=new Map();
 const nf=(min,max=min)=>{const k=min+'/'+max;let f=nfCache.get(k);if(!f){f=new Intl.NumberFormat('it-IT',{minimumFractionDigits:min,maximumFractionDigits:max});nfCache.set(k,f)}return f};
@@ -28,7 +26,7 @@ const dtf={
 };
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
-let S=null,wsRef=null,reqSeq=0;
+let S=null;
 
 function loadPrefs(){
  const d={interval:60,type:'candles',ma:true,ema:false,vol:true,log:false};
@@ -131,7 +129,7 @@ function fitView(){
 }
 
 const barOf=(r,type)=>type==='line'||type==='area'?{time:r.t,value:r.c}:{time:r.t,open:r.o,high:r.h,low:r.l,close:r.c};
-const volOf=r=>({time:r.t,value:r.v,color:r.c>=r.o?VOL_UP:VOL_DOWN});
+const volOf=r=>r.v==null?{time:r.t}:{time:r.t,value:r.v,color:r.c>=r.o?VOL_UP:VOL_DOWN};
 
 function flush(){
  S.raf=0;
@@ -150,9 +148,9 @@ function flush(){
   if(S.first){S.first=false;fitView()}
  }else{
   const from=S.minT;
-  for(let i=view.length-1;i>=0&&view[i].t>=from;i--){S.main.update(barOf(view[i],S.type));if(!S.fallback)S.vol.update(volOf(arr[i]))}
-  for(let i=maPts.length-1;i>=0&&maPts[i].t>=from;i--)S.ma.update({time:maPts[i].t,value:maPts[i].value});
-  for(let i=emaPts.length-1;i>=0&&emaPts[i].t>=from;i--)S.ema.update({time:emaPts[i].t,value:emaPts[i].value});
+  for(let i=0;i<view.length;i++)if(view[i].t>=from){S.main.update(barOf(view[i],S.type));if(!S.fallback)S.vol.update(volOf(arr[i]))}
+  for(const p of maPts)if(p.t>=from)S.ma.update({time:p.t,value:p.value});
+  for(const p of emaPts)if(p.t>=from)S.ema.update({time:p.t,value:p.value});
  }
  S.full=false;S.minT=null;S.appliedLastT=arr[arr.length-1].t;
  const last=arr[arr.length-1],dir=last.c>=last.o?UP:DOWN;
@@ -182,13 +180,17 @@ function renderLegend(){
   +'<span class="ye-tv-ohlc '+cls+'"><b>O</b>'+fmtPrice(c.o)+'<b>H</b>'+fmtPrice(c.h)+'<b>L</b>'+fmtPrice(c.l)+'<b>C</b>'+fmtPrice(c.c)
   +'<i>'+(chg>=0?'+':'')+nf(2).format(chg)+'%</i></span>'
   +(hovering?'<span class="ye-tv-when">'+esc((S.step>=86400?dtf.fullD:dtf.full).format(new Date(c.t*1000)))+'</span>':'')
-  +(S.fallback?'<span class="ye-tv-when">Storico alternativo CoinGecko · non in tempo reale</span>':'');
+  +(S.fallback?'<span class="ye-tv-when">Storico alternativo CoinGecko</span>':'');
  if(html!==S.legendHtml){S.legendHtml=html;S.legend.innerHTML=html}
 }
 function renderSide(){
- const el=document.getElementById('yeChartSummaryMain');if(!el||!S.arr.length)return;
+ const el=document.getElementById('yeChartSummaryMain');if(!el)return;
+ if(!S.arr.length||!window.YEPrices||!(YEPrices.rate(S.asset.symbol)>0)){
+  el.innerHTML=['Apertura','Massimo','Minimo','Chiusura','Variazione','Volume'].map(k=>'<div><span>'+k+'</span><strong>—</strong></div>').join('');
+  S.sideHtml=el.innerHTML;return;
+ }
  const c=S.arr[S.arr.length-1],chg=(c.c-c.o)/c.o*100,eur=v=>fmtPrice(v)+' €';
- const vol=S.fallback?'—':nf(0,c.v>=100?0:c.v>=1?2:4).format(c.v)+' '+S.asset.symbol;
+ const vol=S.fallback||c.v==null?'—':nf(0,c.v>=100?0:c.v>=1?2:4).format(c.v)+' '+S.asset.symbol;
  const rows=[['Apertura',eur(c.o)],['Massimo',eur(c.h)],['Minimo',eur(c.l)],['Chiusura',eur(c.c)],['Variazione',(chg>=0?'+':'')+nf(2).format(chg)+'%'],['Volume',vol]];
  const html=rows.map(([k,v])=>'<div><span>'+k+'</span><strong'+(k==='Variazione'?' class="'+(chg>=0?'positive':'negative')+'"':'')+'>'+v+'</strong></div>').join('');
  if(html!==S.sideHtml){S.sideHtml=html;el.innerHTML=html}
@@ -214,8 +216,6 @@ async function fetchCoinGecko(id,interval){
  const j=await getJson('https://api.coingecko.com/api/v3/coins/'+encodeURIComponent(id)+'/ohlc?vs_currency=eur&days='+cfg.days,12000);
  return{rows:(Array.isArray(j)?j:[]).map(M.fromCoinGecko).filter(Boolean),...cfg};
 }
-function markAlive(){S.lastAlive=Date.now();S.broken=false}
-
 async function load(){
  const my=S,token=my.token;
  if(my.loading)return;
@@ -234,76 +234,36 @@ async function load(){
    renderStatus();return;
   }
   my.fallback=!rows;
-  if(my.fallback){unsubscribe();my.step=fb.step;my.fbLabel=fb.label;rows=fb.rows}else{my.step=my.interval*60}
+  if(my.fallback){my.step=fb.step;my.fbLabel=fb.label;rows=fb.rows.map(r=>({...r,t:r.t-fb.step}))}else{my.step=my.interval*60}
   my.arr=[];for(const r of rows)M.upsert(my.arr,r);
-  for(const c of my.pending)M.upsert(my.arr,c);
+  for(const tick of my.pending)applyPrice(tick);
   my.pending=[];my.loaded=true;
   my.prec=M.decimalsOf(my.arr);
   buildSeries();
   my.first=true;my.full=true;
-  markAlive();
-  if(!my.fallback)subscribe();
+  my.broken=false;
   if(!my.arr.length)setMsg('Nessun dato per questo intervallo');
   renderStatus();schedule();
  }finally{if(my.token===token)my.loading=false}
 }
 
-// Recupera le candele perse durante una disconnessione e le unisce senza buchi.
-async function catchUp(){
- const my=S,token=my.token;
- if(!my.loaded||my.fallback||my.loading||!my.arr.length)return;
- const lastT=my.arr[my.arr.length-1].t;
- if(Date.now()/1000-lastT>600*my.step){my.loaded=false;my.arr=[];my.pending=[];my.full=true;load();return}
- try{
-  const rows=await fetchKraken(my.pair,my.interval,Math.max(0,lastT-2*my.step));
-  if(S!==my||my.token!==token)return;
-  for(const r of rows)upsertCandle(r);
-  markAlive();
- }catch(e){
-  if(S===my&&my.token===token)my.broken=true;
- }
-}
-function upsertCandle(c){
- if(!S||!S.loaded){if(S)S.pending.push(c);return}
+function applyPrice(tick){
+ const c=M.candleFromPrice(S.arr[S.arr.length-1],tick.rate,tick.at,S.step);
+ if(!c)return;
  M.upsert(S.arr,c);
  S.minT=S.minT==null?c.t:Math.min(S.minT,c.t);
  if(S.arr.length>MAX_ROWS){S.arr.splice(0,200);S.full=true}
  schedule();
 }
-
-// ---------- WebSocket condiviso (aperto da app.js) ----------
-function wsOpen(){return wsRef&&wsRef.readyState===1}
-function subscribe(){
- if(!S||S.fallback||S.subbed||!wsOpen())return;
- S.subReq=++reqSeq;S.subFailed=false;
- S.subbed={symbol:S.symbol,interval:S.interval};
- wsRef.send(JSON.stringify({method:'subscribe',req_id:S.subReq,params:{channel:'ohlc',symbol:[S.symbol],interval:S.interval,snapshot:true}}));
-}
-function unsubscribe(){
- if(!S||!S.subbed)return;
- const sub=S.subbed;S.subbed=null;
- if(wsOpen())wsRef.send(JSON.stringify({method:'unsubscribe',params:{channel:'ohlc',symbol:[sub.symbol],interval:sub.interval}}));
-}
-function onSocketOpen(ws){
- wsRef=ws;
+function onPrices(changes){
  if(!S)return;
- S.subbed=null;S.subFailed=false;S.lastWsAt=Date.now();
- if(!S.fallback)subscribe();
- catchUp();
-}
-function onSocketClose(){wsRef=null;if(S)S.subbed=null}
-function onMessage(msg){
- if(!S||!msg)return;
- S.lastWsAt=Date.now();
- if(S.subbed&&!S.subFailed)S.lastAlive=S.lastWsAt;
- if(msg.channel==='ohlc'&&Array.isArray(msg.data)){
-  for(const d of msg.data){
-   if(!S.subbed||d.symbol!==S.subbed.symbol||Number(d.interval)!==S.subbed.interval)continue;
-   const c=M.fromKrakenWs(d);if(c)upsertCandle(c);
-  }
- }else if(msg.method==='subscribe'&&msg.success===false&&msg.req_id===S.subReq){
-  S.subFailed=true;S.subbed=null;
+ for(const tick of changes){
+  if(tick.code!==S.asset.symbol.toUpperCase()||!Number.isFinite(tick.at))continue;
+  if(!S.loaded)S.pending.push(tick);
+  applyPrice(tick);
  }
+ schedule();
+ renderStatus();
 }
 
 // ---------- stato, polling, watchdog ----------
@@ -313,50 +273,32 @@ function paintStatus(el,text,off){
  el.classList.toggle('is-off',off);el.innerHTML='<i></i> '+esc(text);
 }
 function renderStatus(){
- const alive=Date.now()-S.lastAlive<STALE_MS;
+ const marketLive=!!(window.YEPrices&&window.YEPrices.state().live);
+ const alive=marketLive&&YEPrices.rate(S.asset.symbol)>0;
  const text=alive?'LIVE':S.broken?'Connessione ai dati interrotta':'MERCATO';
  paintStatus(document.getElementById('yeChartStatus'),text,!alive);
- paintStatus(document.querySelector('.pl-ticker .pl-live-indicator'),alive?'LIVE':'MERCATO',!alive);
+ paintStatus(document.querySelector('.pl-ticker .pl-live-indicator'),marketLive?'LIVE':'MERCATO',!marketLive);
  const side=document.getElementById('yeSideLive');
  if(side){setText(side,alive?'● LIVE':'● FERMO');side.classList.toggle('is-off',!alive)}
-}
-async function pollOnce(){
- const my=S,token=my.token;
- if(document.hidden)return;
- if(!my.loaded){if(!my.loading)load();return}
- if(my.fallback||!my.arr.length)return;
- const lastT=my.arr[my.arr.length-1].t;
- try{
-  const rows=await fetchKraken(my.pair,my.interval,Math.max(0,lastT-2*my.step));
-  if(S!==my||my.token!==token)return;
-  for(const r of rows)upsertCandle(r);
-  markAlive();
- }catch(e){if(S===my&&my.token===token)my.broken=true}
- if(S===my)renderStatus();
 }
 function watchdog(){
  if(!S)return;
  const now=Date.now();
- const wsHealthy=wsOpen()&&now-S.lastWsAt<12000&&S.subbed&&!S.subFailed;
- if(!wsHealthy&&!S.fallback){if(!S.poll)S.poll=setInterval(pollOnce,POLL_MS)}
- else if(S.poll){clearInterval(S.poll);S.poll=0}
- if(wsOpen()&&!S.subbed&&!S.subFailed&&!S.fallback&&S.loaded)subscribe();
  if(!S.loading&&!S.loaded&&now-S.lastTry>RETRY_MS)load();
- if(S.fallback&&!S.loading&&now-S.lastTry>30000)load();
  renderStatus();
 }
 
 // ---------- ciclo di vita ----------
 function select(asset,interval){
- unsubscribe();abortAll();
+ abortAll();
  S.token++;S.asset=asset;S.pair=asset.ohlc;S.symbol=asset.kraken;S.interval=interval;S.step=interval*60;
  S.arr=[];S.pending=[];S.loaded=false;S.loading=false;S.fallback=false;S.minT=null;S.appliedLastT=0;
  S.hover=null;S.broken=false;S.lastTry=Date.now();S.legendHtml='';S.sideHtml='';S.prec=2;S.first=true;S.fbLabel='';
  S.main.setData([]);S.vol.setData([]);S.ma.setData([]);S.ema.setData([]);
  applyScaleOptions();
- const side=document.getElementById('yeChartSummaryMain');if(side)side.textContent='Caricamento dati di mercato…';
- setMsg('Caricamento…');renderLegend();syncToolbar();savePrefs();
- subscribe();load();
+ setMsg('Caricamento…');renderLegend();renderSide();syncToolbar();savePrefs();
+ if(window.YEPrices){const rate=YEPrices.rate(asset.symbol),at=YEPrices.at(asset.symbol);if(rate>0&&at!=null)onPrices([{code:asset.symbol.toUpperCase(),rate,at}])}
+ load();
 }
 function onBarClick(e){
  const b=e.target.closest('button[data-act]');if(!b||!S)return;
@@ -388,8 +330,8 @@ function show(rootId,asset){
  S={root,...dom,asset,pair:asset.ohlc,symbol:asset.kraken,interval:prefs.interval,type:prefs.type,
   ind:{ma:prefs.ma,ema:prefs.ema,vol:prefs.vol},log:prefs.log,step:prefs.interval*60,prec:2,
   arr:[],pending:[],loaded:false,loading:false,fallback:false,fbLabel:'',token:0,ctrls:new Set(),
-  subbed:null,subReq:0,subFailed:false,lastWsAt:0,lastAlive:0,broken:false,lastTry:0,lastFlush:0,
-  timer:0,raf:0,poll:0,minT:null,appliedLastT:0,full:true,first:true,hover:null,legendHtml:'',sideHtml:'',ariaAt:0,
+  broken:false,lastTry:0,lastFlush:0,
+  timer:0,raf:0,minT:null,appliedLastT:0,full:true,first:true,hover:null,legendHtml:'',sideHtml:'',ariaAt:0,
   fs:false,pseudoFs:false};
  createChart();
  S.bar.addEventListener('click',onBarClick);
@@ -400,6 +342,7 @@ function show(rootId,asset){
  S.ro.observe(S.chartEl);
  document.addEventListener('fullscreenchange',onFsChange);
  document.addEventListener('keydown',onKey);
+ S.offPrices=window.YEPrices?YEPrices.onChange(onPrices):null;
  S.dog=setInterval(watchdog,1000);
  syncToolbar();
  select(asset,S.interval);
@@ -408,8 +351,9 @@ function show(rootId,asset){
 function destroy(){
  if(!S)return;
  const my=S;
- unsubscribe();abortAll();
- clearInterval(my.dog);clearInterval(my.poll);clearTimeout(my.timer);cancelAnimationFrame(my.raf);
+ abortAll();
+ if(my.offPrices)my.offPrices();
+ clearInterval(my.dog);clearTimeout(my.timer);cancelAnimationFrame(my.raf);
  my.ro.disconnect();
  document.removeEventListener('fullscreenchange',onFsChange);
  document.removeEventListener('keydown',onKey);
@@ -422,6 +366,6 @@ function destroy(){
 }
 window.addEventListener('pagehide',destroy);
 
-window.YEChart={show,destroy,onSocketOpen,onSocketClose,onMessage,
+window.YEChart={show,destroy,
  _state:()=>S};
 })();

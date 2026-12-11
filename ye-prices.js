@@ -21,8 +21,7 @@
     if (!code || !(rate > 0) || !Number.isFinite(rate)) return null;
     return { code, rate, at: Number.isFinite(at) ? at : null };
   }
-  // Scostamento stimato tra orologio del server e del dispositivo (server = dispositivo + offset).
-  // serverMs: un istante sicuramente già raggiunto dal server; fresh = scrittura appena avvenuta (Realtime o nuovo updated_at).
+  // Calcolo dello scostamento, disponibile ai chiamanti che dispongono di un orario server affidabile.
   function nextOffset(cur, serverMs, deviceMs, fresh) {
     if (!Number.isFinite(serverMs) || !Number.isFinite(deviceMs)) return cur;
     const d = serverMs - deviceMs;
@@ -31,13 +30,14 @@
     if (fresh && Math.abs(d) <= SKEW_MS) return 0;            // orologi allineati
     return cur;
   }
-  // Freschezza: prezzo più vecchio tra gli asset abilitati (EUR esclusa) rispetto all'ora stimata del server.
+  // Freschezza: prezzo più vecchio (EUR esclusa) rispetto all'ora stimata del server.
   // enabled = elenco dei codici abilitati o null (tutti quelli presenti in ye_prices).
   function freshness(rows, enabled, serverNow) {
     const set = enabled && enabled.length ? new Set(enabled.map(c => String(c).toUpperCase())) : null;
     let oldest = null, newest = null;
     for (const r of rows) {
-      if (!r || r.code === 'EUR' || r.at == null || (set && !set.has(r.code))) continue;
+      if (!r || r.code === 'EUR' || (set && !set.has(r.code))) continue;
+      if (r.at == null) return { oldest: null, newest: null, age: null, live: false };
       if (oldest == null || r.at < oldest) oldest = r.at;
       if (newest == null || r.at > newest) newest = r.at;
     }
@@ -51,63 +51,69 @@
   if (!root.document) return pure;
 
   // ---------- Store (browser) ----------
-  // cfg = {sb, enabledCodes: () => Promise<string[]>|string[]}
-  let cfg = null, running = false, loaded = false, chan = null, chanSeq = 0, retry = 0, retryTimer = 0, poll = 0, loadJob = null;
-  let offset = 0, enabled = null, enabledAt = 0;
+  // cfg = {sb}
+  let cfg = null, running = false, loaded = false, chan = null, chanSeq = 0, retry = 0, retryTimer = 0, poll = 0, loadJob = null, generation = 0;
   const rows = new Map();
   const listeners = new Set();
 
-  const serverNow = () => Date.now() + offset;
-  // Converte un istante del server nell'ora del dispositivo (per confronti con Date.now()).
-  const toLocal = t => t == null ? null : t - offset;
+  const serverNow = () => Date.now();
+  // updated_at è un istante UTC confrontabile direttamente con Date.now().
+  const toLocal = t => t == null ? null : t;
   function emit(changes) {
     listeners.forEach(fn => { try { fn(changes); } catch (e) { console.warn('[YEPrices] aggiornamento schermata non riuscito', e); } });
   }
   // Applica righe nuove: aggiorna solo se il dato è più recente; restituisce le variazioni.
-  function apply(list, fresh, exactServerMs) {
+  function apply(list) {
     const changes = [];
-    let newest = null;
     for (const raw of list) {
       const r = normRow(raw);
-      if (!r) continue;
+      if (!r) {
+        const code = String(raw && raw.currency || '').trim().toUpperCase();
+        const prev = rows.get(code), at = Date.parse(raw && raw.updated_at);
+        if (prev && (!Number.isFinite(at) || prev.at == null || at >= prev.at)) {
+          rows.delete(code);
+          changes.push({ code, rate: null, prev: prev.rate, dir: 0, at: Number.isFinite(at) ? at : null });
+        }
+        continue;
+      }
       const prev = rows.get(r.code);
       if (prev && prev.at != null && r.at != null && r.at < prev.at) continue;
-      if (r.at != null && (newest == null || r.at > newest) && (!prev || prev.at == null || r.at > prev.at)) newest = r.at;
       rows.set(r.code, r);
       if (!prev || prev.rate !== r.rate || prev.at !== r.at) changes.push({ code: r.code, rate: r.rate, prev: prev ? prev.rate : null, dir: direction(prev && prev.rate, r.rate), at: r.at });
     }
-    const dev = Date.now();
-    if (Number.isFinite(exactServerMs)) offset = nextOffset(offset, exactServerMs, dev, true);
-    else if (newest != null) offset = nextOffset(offset, newest, dev, fresh && loaded);
     return changes;
-  }
-
-  async function refreshEnabled() {
-    if (!cfg || !cfg.enabledCodes || Date.now() - enabledAt < POLL_MS) return;
-    enabledAt = Date.now();
-    try {
-      const list = await cfg.enabledCodes();
-      if (Array.isArray(list) && list.length) enabled = list.map(c => String(c).toUpperCase());
-    } catch (e) { /* si usano tutti i prezzi presenti */ }
   }
 
   function load() {
     if (!running || !cfg || !cfg.sb) return Promise.resolve(false);
     if (loadJob) return loadJob;
-    loadJob = (async () => {
+    const my = generation, before = new Map(rows);
+    const job = (async () => {
       let res;
       try { res = await cfg.sb.from('ye_prices').select('currency, eur_rate, updated_at'); }
       catch (e) { res = { data: null, error: e }; }
-      if (!running) return false;
+      if (!running || my !== generation) return false;
       if (res && res.error) { console.warn('[YEPrices] prezzi non disponibili:', res.error.message || res.error); return false; }
-      const changes = apply((res && res.data) || [], true);
+      if (!res || !Array.isArray(res.data)) { console.warn('[YEPrices] risposta prezzi non valida'); return false; }
+      const unchanged = res.data.filter(r => {
+        const code = String(r && r.currency || '').trim().toUpperCase();
+        return rows.get(code) === before.get(code);
+      });
+      const changes = apply(unchanged);
+      const present = new Set(res.data.map(r => String(r && r.currency || '').trim().toUpperCase()));
+      for (const [code, previous] of before) {
+        if (!present.has(code) && rows.get(code) === previous) {
+          rows.delete(code);
+          changes.push({ code, rate: null, prev: previous.rate, dir: 0, at: null });
+        }
+      }
       const first = !loaded;
       loaded = true;
-      await refreshEnabled();
       if (changes.length || first) emit(changes);
       return true;
-    })().finally(() => { loadJob = null; });
-    return loadJob;
+    })().finally(() => { if (loadJob === job) loadJob = null; });
+    loadJob = job;
+    return job;
   }
 
   function subscribe() {
@@ -115,13 +121,24 @@
     const my = ++chanSeq;
     const onRow = p => {
       if (my !== chanSeq || !p || !p.new) return;
-      const changes = apply([p.new], true, Date.parse(p.commit_timestamp));
+      const changes = apply([p.new]);
       if (changes.length) emit(changes);
+    };
+    const onDelete = p => {
+      if (my !== chanSeq) return;
+      const code = String(p && p.old && p.old.currency || '').trim().toUpperCase(), prev = rows.get(code);
+      if (prev) {
+        rows.delete(code);
+        emit([{ code, rate: null, prev: prev.rate, dir: 0, at: null }]);
+      }
+      if (loadJob) loadJob.then(() => { if (my === chanSeq) load(); });
+      else load();
     };
     try {
       chan = cfg.sb.channel('ye-prices-' + my)
         .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'ye_prices' }, onRow)
         .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'ye_prices' }, onRow)
+        .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'ye_prices' }, onDelete)
         .subscribe(status => {
           if (my !== chanSeq) return;
           if (status === 'SUBSCRIBED') {
@@ -151,29 +168,29 @@
   function start(c) {
     if (c) cfg = c;
     if (running || !cfg || !cfg.sb) return Promise.resolve(false);
-    running = true;
+    running = true; generation++;
     subscribe();
-    poll = setInterval(() => { if (!document.hidden) load(); }, POLL_MS);
+    poll = setInterval(load, POLL_MS);
     document.addEventListener('visibilitychange', onVisible);
     root.addEventListener('online', onOnline);
     return load();
   }
   function stop() {
-    running = false;
+    running = false; generation++; loadJob = null;
     clearInterval(poll); poll = 0;
     clearTimeout(retryTimer); retryTimer = 0; retry = 0;
     dropChannel();
     document.removeEventListener('visibilitychange', onVisible);
     root.removeEventListener('online', onOnline);
-    rows.clear(); loaded = false; offset = 0; enabled = null; enabledAt = 0;
+    rows.clear(); loaded = false;
     emit([]);
   }
 
   function rate(code) { const r = rows.get(String(code || '').toUpperCase()); return code === 'EUR' && !r ? 1 : r ? r.rate : null; }
   function at(code) { const r = rows.get(String(code || '').toUpperCase()); return r ? r.at : null; }
   function state() {
-    const f = freshness([...rows.values()], enabled, serverNow());
-    return Object.assign(f, { loaded, offset, text: loaded && f.oldest != null ? statusText(f.live) : loaded ? statusText(false) : 'Caricamento mercati', newestLocal: toLocal(f.newest), oldestLocal: toLocal(f.oldest) });
+    const f = freshness([...rows.values()], null, serverNow());
+    return Object.assign(f, { loaded, offset: 0, text: loaded || rows.size ? statusText(f.live) : 'Caricamento mercati', newestLocal: toLocal(f.newest), oldestLocal: toLocal(f.oldest) });
   }
   function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
   // Lampeggio di 600 ms: verde se il prezzo sale, rosso se scende.

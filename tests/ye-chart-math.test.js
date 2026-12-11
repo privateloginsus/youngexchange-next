@@ -23,6 +23,14 @@ eq(M.upsert(a,C(60,5,5,5,5)),'insert','upsert: sostituisce nel passato');
 eq(M.upsert(a,C(90,9,9,9,9)),'insert','upsert: inserisce nel mezzo');
 eq(a.map(x=>x.t),[60,90,120],'upsert: ordine temporale');
 
+const last=C(120,10,12,9,11,7);
+eq(M.candleFromPrice(last,13,179000,60),C(120,10,13,9,13,7),'prezzo aggiorna massimo e chiusura');
+eq(M.candleFromPrice(last,8,179000,60),C(120,10,12,8,8,7),'prezzo aggiorna minimo e chiusura');
+eq(M.candleFromPrice(last,14,180000,60),C(180,14,14,14,14,null),'nuovo intervallo apre una candela senza volume inventato');
+eq(M.candleFromPrice(last,14,119000,60),null,'prezzo precedente non altera lo storico');
+eq(M.candleFromPrice(last,null,180000,60),null,'prezzo mancante non diventa zero');
+eq(M.candleFromPrice(null,14,180000,60),C(180,14,14,14,14,null),'prezzo valido anche senza storico');
+
 const ha=M.heikinAshi([C(1,10,12,9,11),C(2,11,13,10,12)]);
 eq([ha[0].o,ha[0].c],[10.5,10.5],'Heikin Ashi: prima candela');
 eq([ha[1].o,ha[1].c,ha[1].h,ha[1].l],[10.5,11.5,13,10],'Heikin Ashi: seconda candela');
