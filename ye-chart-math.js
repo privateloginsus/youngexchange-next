@@ -1,7 +1,7 @@
 // ============================================================================
 // Grafico "Analisi dei mercati" — funzioni pure. YoungExchange.
 // Nessun dato inventato: trasformano soltanto candele reali già scaricate
-// (Kraken REST, CoinGecko come alternativa e prezzi ye_prices).
+// (Kraken REST, RPC ye_price_candles e prezzi ye_prices).
 // Candela: {t: secondi UTC, o, h, l, c, v}. Testate da tests/ye-chart-math.test.js.
 // ============================================================================
 (function(root){
@@ -25,6 +25,14 @@ function fromKrakenWs(d){
  const o=Number(d.open),h=Number(d.high),l=Number(d.low),c=Number(d.close),v=Number(d.volume);
  if(![t,o,h,l,c].every(num)||o<=0||h<=0||l<=0||c<=0)return null;
  return{t,o,h:Math.max(h,o,c),l:Math.min(l,o,c),c,v:num(v)&&v>0?v:0};
+}
+
+// RPC ye_price_candles: timestamptz e OHLC senza volumi.
+function fromPriceCandle(r){
+ if(!r||typeof r.t!=='string')return null;
+ const t=Math.floor(Date.parse(r.t)/1000),o=Number(r.o),h=Number(r.h),l=Number(r.l),c=Number(r.c);
+ if(![t,o,h,l,c].every(num)||o<=0||h<=0||l<=0||c<=0)return null;
+ return{t,o,h:Math.max(h,o,c),l:Math.min(l,o,c),c,v:null};
 }
 
 // CoinGecko /ohlc: [ms,o,h,l,c], senza volumi.
@@ -98,7 +106,7 @@ function decimalsOf(rows){
 // Attesa di riconnessione: 1s, 2s, 4s … fino a 30s.
 function backoffDelay(attempt){return Math.min(30000,1000*Math.pow(2,Math.max(0,attempt)))}
 
-const api={fromKrakenRest,fromKrakenWs,fromCoinGecko,upsert,candleFromPrice,heikinAshi,sma,ema,decimalsOf,backoffDelay};
+const api={fromKrakenRest,fromKrakenWs,fromPriceCandle,fromCoinGecko,upsert,candleFromPrice,heikinAshi,sma,ema,decimalsOf,backoffDelay};
 root.YE_CHART_MATH=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

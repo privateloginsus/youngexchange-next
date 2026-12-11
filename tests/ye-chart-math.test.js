@@ -13,6 +13,8 @@ eq(M.fromKrakenRest([1796180640,'55146.0','55155.9','55138.0','55155.9','55146.0
 eq(M.fromKrakenRest([1,'0','1','1','1','1','1',1]),null,'REST: prezzo zero scartato');
 eq(M.fromKrakenWs({interval_begin:'2026-12-02T15:07:00.000000000Z',open:2,high:3,low:1,close:2.5,volume:4}),C(Date.parse('2026-12-02T15:07:00Z')/1000,2,3,1,2.5,4),'WS: nanosecondi gestiti');
 eq(M.fromKrakenWs({open:1}),null,'WS: senza interval_begin scartato');
+eq(M.fromPriceCandle({t:'2026-12-02T15:07:00Z',o:'2',h:'3',l:'1',c:'2.5',n:12}),C(Date.parse('2026-12-02T15:07:00Z')/1000,2,3,1,2.5,null),'RPC: timestamptz e OHLC senza volume');
+eq(M.fromPriceCandle({t:'non valida',o:2,h:3,l:1,c:2}),null,'RPC: timestamp non valido scartato');
 eq(M.fromCoinGecko([60000,1,2,0.5,1.5]),C(60,1,2,0.5,1.5,0),'CoinGecko: ms → s, volume 0');
 
 const a=[];

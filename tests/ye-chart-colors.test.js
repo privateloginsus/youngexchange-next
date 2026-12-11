@@ -66,7 +66,8 @@ async function main() {
   const C = ctx.YEChart;
   const start = Math.floor(now / 3600000) * 3600;
   C.show('yeTvMain', { id: 'bitcoin', symbol: 'BTC', ohlc: 'XBTEUR', color: '#ff0000' });
-  respond({ ok: true, json: async () => ({ error: [], result: { XXBTZEUR: [
+  const earlier = Array.from({ length: 17 }, (_, i) => [start - (19 - i) * 3600, 10, 10, 10, 10, 0, 1]);
+  respond({ ok: true, json: async () => ({ error: [], result: { XXBTZEUR: [...earlier,
     [start - 7200, 10, 13, 9, 12, 0, 3],
     [start - 3600, 12, 13, 8, 9, 0, 4],
     [start, 10, 11, 9, 10, 0, 5]
@@ -75,7 +76,7 @@ async function main() {
   await wait();
   let state = C._state();
   const colors = rows => Array.from(rows, r => r.color);
-  assert.deepEqual(colors(state.main.data), ['#2ee59d', '#ff5d6c', '#2ee59d']);
+  assert.deepEqual(colors(state.main.data).slice(-3), ['#2ee59d', '#ff5d6c', '#2ee59d']);
   for (const row of state.main.data) {
     assert.equal(row.borderColor, row.color);
     assert.equal(row.wickColor, row.color);
@@ -83,7 +84,7 @@ async function main() {
   assert.equal(state.main.options.upColor, '#2ee59d');
   assert.equal(state.main.options.downColor, '#ff5d6c');
   assert.equal(state.main.options.priceLineSource, 0, 'la linea usa l’ultima candela, anche scorrendo il grafico');
-  assert.deepEqual(colors(state.vol.data), ['rgba(46,229,157,.36)', 'rgba(255,93,108,.36)', 'rgba(46,229,157,.36)']);
+  assert.deepEqual(colors(state.vol.data).slice(-3), ['rgba(46,229,157,.36)', 'rgba(255,93,108,.36)', 'rgba(46,229,157,.36)']);
   assert.equal(state.main.data.at(-1).time, start, 'timestamp in secondi');
   assert.equal(header, state.main.data.at(-1).close, 'prezzo in testata uguale alla serie');
 
