@@ -177,6 +177,17 @@ async function main() {
   assert.equal(state.fallback, true);
   assert.equal(state.arr.at(-1).c, 140, 'il prezzo live aggiorna anche lo storico alternativo');
   assert.equal(state.arr.at(-1).h, 140);
+  now += 60000;
+  tick(row('HBAR', 0.00000582));
+  now += 60000;
+  tick(row('HBAR', 0.00000584));
+  assert.equal(P.history('HBAR').length, 2, 'le osservazioni server sono conservate per il grafico');
+  C.show('chart', { id: 'hedera-hashgraph', symbol: 'HBAR', ohlc: null, color: '#222222' });
+  await wait();
+  state = C._state();
+  assert.equal(state.serverHistory, true, 'asset senza coppia Kraken usa lo storico server');
+  assert.equal(state.type, 'line', 'lo storico server usa il grafico a linea');
+  assert.match(legend.innerHTML, /Storico in costruzione/);
   C.destroy();
   let finishOld;
   pendingRead = new Promise(resolve => { finishOld = resolve; });

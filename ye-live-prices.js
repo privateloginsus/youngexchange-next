@@ -160,8 +160,7 @@
     server = cfg.server;
     cache.clear();
     readCache();
-    symbols = new Map(cfg.assets.filter(a => a.kraken && a.kraken.endsWith('/EUR'))
-      .map(a => [a.kraken, codeOf(a.symbol)]));
+    setAssets(cfg.assets);
     offServer = server.onChange(changes => {
       const before = new Map(cache);
       if (server.loaded()) {
@@ -189,6 +188,20 @@
       emit(visible);
     });
   }
+  function setAssets(assets) {
+    const next = new Map((assets || []).filter(a => a.kraken && a.kraken.endsWith('/EUR'))
+      .map(a => [a.kraken, codeOf(a.symbol)]));
+    if (next.size === symbols.size && [...next].every(([pair, code]) => symbols.get(pair) === code)) return;
+    symbols = next;
+    if (socket) {
+      const ws = socket;
+      socket = null; connected = false; lastMessage = 0;
+      ws.onopen = ws.onmessage = ws.onerror = ws.onclose = null;
+      try { ws.close(); } catch (e) { /* già chiuso */ }
+    }
+    clearLive();
+    if (running) connect();
+  }
   function start() {
     if (running) return;
     running = true;
@@ -210,7 +223,7 @@
     return [...new Set([...(server ? server.codes() : []), ...cache.keys(), ...[...live.keys()].filter(current)])];
   }
   root.YELivePrices = {
-    init, start, stop, rate, at, state,
+    init, setAssets, start, stop, rate, at, state,
     codes,
     onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
   };

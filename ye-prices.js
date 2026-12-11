@@ -54,7 +54,17 @@
   // cfg = {sb}
   let cfg = null, running = false, loaded = false, chan = null, chanSeq = 0, retry = 0, retryTimer = 0, poll = 0, loadJob = null, generation = 0;
   const rows = new Map();
+  const historyRows = new Map();
   const listeners = new Set();
+  function remember(r) {
+    if (r.at == null) return;
+    const list = historyRows.get(r.code) || [];
+    const last = list[list.length - 1];
+    if (last && last.at === r.at) list[list.length - 1] = { rate: r.rate, at: r.at };
+    else list.push({ rate: r.rate, at: r.at });
+    if (list.length > 1500) list.splice(0, list.length - 1500);
+    historyRows.set(r.code, list);
+  }
 
   const serverNow = () => Date.now();
   // updated_at è un istante UTC confrontabile direttamente con Date.now().
@@ -79,6 +89,7 @@
       const prev = rows.get(r.code);
       if (prev && prev.at != null && r.at != null && r.at < prev.at) continue;
       rows.set(r.code, r);
+      remember(r);
       if (!prev || prev.rate !== r.rate || prev.at !== r.at) changes.push({ code: r.code, rate: r.rate, prev: prev ? prev.rate : null, dir: direction(prev && prev.rate, r.rate), at: r.at });
     }
     return changes;
@@ -182,12 +193,13 @@
     dropChannel();
     document.removeEventListener('visibilitychange', onVisible);
     root.removeEventListener('online', onOnline);
-    rows.clear(); loaded = false;
+    rows.clear(); historyRows.clear(); loaded = false;
     emit([]);
   }
 
   function rate(code) { const r = rows.get(String(code || '').toUpperCase()); return code === 'EUR' && !r ? 1 : r ? r.rate : null; }
   function at(code) { const r = rows.get(String(code || '').toUpperCase()); return r ? r.at : null; }
+  function history(code) { return (historyRows.get(String(code || '').toUpperCase()) || []).map(r => ({ ...r })); }
   function state() {
     const f = freshness([...rows.values()], null, serverNow());
     return Object.assign(f, { loaded, offset: 0, text: loaded || rows.size ? statusText(f.live) : 'Caricamento mercati', newestLocal: toLocal(f.newest), oldestLocal: toLocal(f.oldest) });
@@ -205,7 +217,7 @@
 
   return Object.assign({}, pure, {
     init(c) { cfg = c; },
-    start, stop, load, rate, at, state, onChange, flash, serverNow, toLocal,
+    start, stop, load, rate, at, history, state, onChange, flash, serverNow, toLocal,
     loaded: () => loaded,
     codes: () => [...rows.keys()]
   });

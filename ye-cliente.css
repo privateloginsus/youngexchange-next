@@ -110,6 +110,13 @@ table.yc-t tbody tr.yc-cl:hover,table.yc-t tbody tr.yc-cl:focus-visible{backgrou
 #ycMarkets .yc-spark-cell{width:120px}
 #ycMarkets table.yc-t th:first-child,#ycMarkets table.yc-t td:first-child{width:40px;padding-right:0}
 #ycMarkets .ye-heat{margin:0}
+.pl-market-row.ye-mkt-row{border:1px solid color-mix(in srgb,var(--ye-asset-accent) 28%,transparent);box-shadow:inset 2px 0 color-mix(in srgb,var(--ye-asset-accent) 65%,transparent);transition:border-color .18s ease,box-shadow .18s ease}
+.pl-market-row.ye-mkt-row:hover:not([aria-disabled="true"]){border-color:var(--ye-asset-accent);box-shadow:0 0 18px color-mix(in srgb,var(--ye-asset-accent) 28%,transparent),inset 2px 0 var(--ye-asset-accent)}
+.ye-mkt-row[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+tr.ye-mkt-row{box-shadow:inset 2px 0 color-mix(in srgb,var(--ye-asset-accent) 55%,transparent)}
+.ye-mkt-row[aria-disabled="true"] .ye-fav{opacity:1;cursor:pointer}
+.pl-chart-panel{border-color:color-mix(in srgb,var(--ye-asset-accent,#00de8d) 48%,#00291d)!important;box-shadow:0 0 22px color-mix(in srgb,var(--ye-asset-accent,#00de8d) 18%,transparent),inset 0 1px #aaffdf29,0 12px 45px #0009!important}
+.yc-coin-chart{border:1px solid color-mix(in srgb,var(--ye-asset-accent,#00de8d) 45%,transparent);box-shadow:0 0 18px color-mix(in srgb,var(--ye-asset-accent,#00de8d) 18%,transparent);border-radius:12px}
 #ycMarkets .ye-tools-panel{margin:0!important;border:0!important;background:none!important;box-shadow:none!important;padding:0!important;backdrop-filter:none!important}
 #ycMarkets .ye-tools-panel:before,#ycMarkets .ye-tools-panel:after{content:none!important}
 #ycMarkets .ye-tools-panel>.pl-panel-title{display:none}

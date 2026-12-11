@@ -50,5 +50,19 @@ window.YE_COINS=[
  {id:'near',        symbol:'NEAR',name:'NEAR Protocol',color:'#00EC97',fg:'#0b241a', glyph:'NEAR',          kraken:'NEAR/EUR',ohlc:'NEAREUR',stable:false,depositi:false},
  {id:'litecoin',    symbol:'LTC', name:'Litecoin',     color:'#BFBBBB',fg:'#fff',    img:'icons/ltc.svg',   kraken:'LTC/EUR', ohlc:'LTCEUR', stable:false,depositi:false},
  {id:'canton-network',symbol:'CC',name:'Canton',       color:'#1B1B1B',fg:'#F3FF97', glyph:'CC',            kraken:'CC/EUR',  ohlc:'CCEUR',  stable:false,depositi:false},
- {id:'uniswap',     symbol:'UNI', name:'Uniswap',      color:'#FF007A',fg:'#fff',    img:'icons/uni.svg',   kraken:'UNI/EUR', ohlc:'UNIEUR', stable:false,depositi:false}
+ {id:'uniswap',     symbol:'UNI', name:'Uniswap',      color:'#FF007A',fg:'#fff',    img:'icons/uni.svg',   kraken:'UNI/EUR', ohlc:'UNIEUR', stable:false,depositi:false},
+ // Nuovi asset: icone non presenti in icons/, quindi cerchio brand + iniziali del ticker.
+ {id:'hedera-hashgraph',symbol:'HBAR',name:'Hedera',color:'#222222',fg:'#FFFFFF',glyph:'HB',kraken:null,ohlc:null,stable:false,depositi:false},
+ {id:'usd1',        symbol:'USD1',name:'World Liberty Financial USD',color:'#D4A017',fg:'#17130B',glyph:'US',kraken:null,ohlc:null,stable:true,depositi:false},
+ {id:'shiba-inu',   symbol:'SHIB',name:'Shiba Inu',color:'#F9A603',fg:'#211604',glyph:'SH',kraken:null,ohlc:null,stable:false,depositi:false},
+ {id:'crypto-com-chain',symbol:'CRO',name:'Cronos',color:'#103F68',fg:'#FFFFFF',glyph:'CR',kraken:null,ohlc:null,stable:false,depositi:false},
+ {id:'okb',         symbol:'OKB', name:'OKB',color:'#000000',fg:'#FFFFFF',glyph:'OK',kraken:null,ohlc:null,stable:false,depositi:false,accent:'#FFFFFF'},
+ {id:'bittensor',   symbol:'TAO', name:'Bittensor',color:'#000000',fg:'#FFFFFF',glyph:'TA',kraken:null,ohlc:null,stable:false,depositi:false,accent:'#FFFFFF'},
+ {id:'pax-gold',    symbol:'PAXG',name:'PAX Gold',color:'#E8B923',fg:'#211B09',glyph:'PA',kraken:null,ohlc:null,stable:false,depositi:false},
+ {id:'pepe',        symbol:'PEPE',name:'Pepe',color:'#4C8D2F',fg:'#FFFFFF',glyph:'PE',kraken:null,ohlc:null,stable:false,depositi:false},
+ {id:'usdd',        symbol:'USDD',name:'USDD',color:'#2A9D4E',fg:'#FFFFFF',glyph:'US',kraken:null,ohlc:null,stable:true,depositi:false},
+ {id:'quant-network',symbol:'QNT',name:'Quant',color:'#000000',fg:'#FFFFFF',glyph:'QN',kraken:null,ohlc:null,stable:false,depositi:false,accent:'#FFFFFF'},
+ {id:'pieverse',    symbol:'PIEVERSE',name:'Pieverse',color:'#6D5DFC',fg:'#FFFFFF',glyph:'PI',kraken:null,ohlc:null,stable:false,depositi:false},
+ {id:'aave',        symbol:'AAVE',name:'Aave',color:'#B6509E',fg:'#FFFFFF',glyph:'AA',kraken:null,ohlc:null,stable:false,depositi:false},
+ {id:'ethena',      symbol:'ENA', name:'Ethena',color:'#A5A5A5',fg:'#171717',glyph:'EN',kraken:null,ohlc:null,stable:false,depositi:false}
 ];

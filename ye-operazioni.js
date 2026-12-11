@@ -156,6 +156,8 @@
   const PALETTE = ['#1c8f66', '#627EEA', '#F7931A', '#9945FF', '#26A17B', '#E84142', '#2A5ADA', '#C2A633', '#FF007A', '#00A3FF'];
   function assetColor(code) {
     if (META[code]) return META[code][1];
+    const coin = root.YE_COINS && root.YE_COINS.find(a => a.symbol === code);
+    if (coin) return coin.accent || coin.color;
     let h = 0;
     for (const ch of String(code)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     return PALETTE[h % PALETTE.length];
@@ -238,7 +240,16 @@
   // ctx = {sb, uid(), balance(sym), available(sym), locked(sym), refresh(), toast(msg), goActivity(), profileName(), depositAssets()}
   let ctx = null, depositView = null, clientChannel = null;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const chip = s => '<i style="background:' + (META[s] ? META[s][1] : '#1c8f66') + '">' + esc(s.slice(0, 3)) + '</i>';
+  const assetMeta = code => (assetCache && assetCache.list || []).find(a => a.code === code) || null;
+  const assetName = code => {
+    const a = assetMeta(code), coin = ctx && ctx.coin && ctx.coin(code);
+    return a ? a.name : coin ? coin.name : META[code] ? META[code][0] : code;
+  };
+  const chip = s => {
+    const coin = ctx && ctx.coin && ctx.coin(s);
+    if (coin && ctx.coinIcon) return ctx.coinIcon(coin, 24);
+    return '<i style="background:' + (META[s] ? META[s][1] : assetColor(s)) + '">' + esc(s.slice(0, 3)) + '</i>';
+  };
   const CHECK = '<div class="ck"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#19e68c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg></div>';
   const HEAD = (tid, title) => '<div class="hd"><div><div class="cr">YoungExchange / Operazioni</div><h2 id="' + tid + '">' + esc(title) + '</h2></div><button type="button" class="x" data-x aria-label="Chiudi">×</button></div>';
   const rpc = async (name, args) => {
@@ -553,7 +564,7 @@
       const right = (a.available || a.fallback) && p.price > 0
         ? '<span class="pk-p">' + esc(fmtEur(p.price)) + pctHtml(p.pct) + '</span>'
         : '<span class="pk-p pk-na">Prezzo non disponibile</span>';
-      return '<button type="button" class="pk-r' + (sel ? ' on' : '') + '" role="option" aria-selected="' + sel + '" data-pick="' + esc(a.code) + '">' +
+      return '<button type="button" class="pk-r' + (sel ? ' on' : '') + '" role="option" aria-selected="' + sel + '"' + (!a.available ? ' disabled aria-disabled="true"' : '') + ' data-pick="' + esc(a.code) + '">' +
         icon(a.code, 30) + '<span class="pk-n"><b>' + esc(a.code) + '</b><small>' + esc(a.name) + '</small></span>' +
         '<span class="pk-v"><span class="pk-b">' + (b > 0 ? esc(nf(b, a.decimals)) + ' ' + esc(a.code) : '0') + '</span>' + right + '</span></button>';
     }
@@ -682,7 +693,15 @@
     const w = modal('Preleva'), m = w.m;
     const st = { c: WITHDRAW_ASSETS.includes(preset) ? preset : 'EUR', a: '', d: '', ben: '', n: 0, phase: 'form', key: null, keySig: '', msg: '', settings: null, rcp: null };
     const settingsReady = rpc('ye_get_settings').then(r => { st.settings = r.error ? null : r.data; if (!w.isClosed() && st.phase === 'form') upd(); });
-    const dc = () => WDEC[st.c];
+    const dc = () => WDEC[st.c] ?? 8;
+    const withdrawOptions = () => {
+      const all = [...new Set(WITHDRAW_ASSETS.concat((assetCache && assetCache.list || []).map(a => a.code)))];
+      return all.map(k => {
+        const a = assetMeta(k), supported = WITHDRAW_ASSETS.includes(k), disabled = !supported || (a && !a.available);
+        const label = a && !a.available ? ' — Prezzo non disponibile' : supported ? '' : ' — Prelievo non configurato';
+        return '<option value="' + esc(k) + '"' + (k === st.c ? ' selected' : '') + (disabled ? ' disabled' : '') + '>' + esc(k + label) + '</option>';
+      }).join('');
+    };
     const fee = () => withdrawRule(st.settings, 'fee', st.c);
     const min = () => withdrawRule(st.settings, 'min', st.c);
     const avail = () => Math.max(0, ctx.available(st.c));
@@ -706,7 +725,7 @@
       st.phase = 'form';
       const c = st.c, nets = NETWORKS[c];
       m.innerHTML = HEAD('yeopWdT', 'Preleva') +
-        '<div class="box" id="yeopBa"><div class="tp"><span>Importo</span><span>Disponibile: <button id="yeopMx" type="button"></button></span></div><div class="rw"><input id="yeopAm" inputmode="decimal" placeholder="0" autocomplete="off" aria-label="Importo da prelevare"><label class="as">' + chip(c) + '<b>' + c + '</b> ▾<select id="yeopSc" aria-label="Valuta">' + WITHDRAW_ASSETS.map(k => '<option' + (k === c ? ' selected' : '') + '>' + k + '</option>').join('') + '</select></label></div><div class="pc">' + [25, 50, 75, 100].map(p => '<button type="button" data-p="' + p + '">' + (p === 100 ? 'Max' : p + '%') + '</button>').join('') + '</div></div><div class="er-t" role="alert" id="yeopE1"></div>' +
+        '<div class="box" id="yeopBa"><div class="tp"><span>Importo</span><span>Disponibile: <button id="yeopMx" type="button"></button></span></div><div class="rw"><input id="yeopAm" inputmode="decimal" placeholder="0" autocomplete="off" aria-label="Importo da prelevare"><label class="as">' + chip(c) + '<b>' + c + '</b> ▾<select id="yeopSc" aria-label="Valuta">' + withdrawOptions() + '</select></label></div><div class="pc">' + [25, 50, 75, 100].map(p => '<button type="button" data-p="' + p + '">' + (p === 100 ? 'Max' : p + '%') + '</button>').join('') + '</div></div><div class="er-t" role="alert" id="yeopE1"></div>' +
         (nets.length > 1 ? '<div class="fld"><label>Rete</label><div class="nets">' + nets.map((n, i) => '<button type="button" data-n="' + i + '" class="' + (i === st.n ? 'on' : '') + '" aria-pressed="' + (i === st.n) + '">' + esc(n[1]) + '</button>').join('') + '</div></div>' : '') +
         (c === 'EUR' ? '<div class="fld"><label for="yeopBn">Intestatario del conto</label><input class="in" id="yeopBn" autocomplete="name" maxlength="140" placeholder="Nome e cognome"></div>' : '') +
         '<div class="fld"><label for="yeopDs">' + (c === 'EUR' ? 'IBAN di destinazione' : 'Indirizzo di destinazione (' + esc(net()[1]) + ')') + '</label><input class="in" id="yeopDs" placeholder="' + (c === 'EUR' ? 'IT00 X000 0000 0000 0000 0000 000' : 'Incolla l\'indirizzo') + '" autocomplete="off" spellcheck="false"><div class="er-t" role="alert" id="yeopE2"></div></div>' +
@@ -797,7 +816,7 @@
 
     function renderPick() {
       view.asset = null; view.waiting = null;
-      m.innerHTML = head(null) + '<p class="mut" style="margin:0 0 14px">Scegli cosa vuoi depositare.</p><div class="dgrid">' + list.map(k => '<button type="button" class="ab" data-a="' + esc(k) + '">' + chip(k) + '<span><b>' + esc(k) + '</b><small>' + esc(META[k] ? META[k][0] : k) + '</small></span></button>').join('') + '</div>';
+      m.innerHTML = head(null) + '<p class="mut" style="margin:0 0 14px">Scegli cosa vuoi depositare.</p><div class="dgrid">' + list.map(k => '<button type="button" class="ab" data-a="' + esc(k) + '">' + chip(k) + '<span><b>' + esc(k) + '</b><small>' + esc(assetName(k)) + '</small></span></button>').join('') + '</div>';
       m.querySelectorAll('[data-a]').forEach(b => { b.onclick = () => request(b.dataset.a); });
       focusFirst(m, '[data-a]');
     }

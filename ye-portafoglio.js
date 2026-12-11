@@ -203,10 +203,11 @@
   }
 
   // Asset mostrati: EUR/BTC/ETH/USDT sempre, gli altri solo con saldo > 0.
-  function walletCodes(ws) {
+  function walletCodes(ws, assetCodes) {
     const qty = {};
     for (const w of ws || []) if (w && w.currency) qty[w.currency] = (qty[w.currency] || 0) + (Number(w.balance) || 0);
-    return BASE.concat(Object.keys(qty).filter(c => !BASE.includes(c) && qty[c] > 0));
+    const listed = assetCodes ? ['EUR', ...assetCodes].filter((c, i, a) => a.indexOf(c) === i) : BASE;
+    return listed.concat(Object.keys(qty).filter(c => !listed.includes(c) && qty[c] > 0));
   }
   // Prezzo in € per 1 unità: solo dallo store dei prezzi del server (ye_prices). null se nessun prezzo.
   function assetPrice(c, rate) {
@@ -255,14 +256,14 @@
 
   function holdings() {
     const ws = ctx.wallets() || [], meta = (st && st.assets) || new Map();
-    return walletCodes(ws).map(c => {
+    return walletCodes(ws, st && st.assets.size ? [...st.assets.keys()] : null).map(c => {
       const a = c === 'EUR' ? null : (ctx.assets || []).find(x => x.symbol === c) || null;
       const qt = a ? ctx.quote(a) : null, la = meta.get(c);
       const qty = ws.filter(w => w.currency === c).reduce((s, w) => s + (Number(w.balance) || 0), 0);
-      const price = assetPrice(c, root.YEPrices ? root.YEPrices.rate(c) : null);
+      const price = la && !la.available ? null : assetPrice(c, root.YEPrices ? root.YEPrices.rate(c) : null);
       const pct = c === 'EUR' ? 0 : pct24(qt);
       const name = c === 'EUR' ? 'Euro' : a ? a.name : la ? la.name : c;
-      return { c, a, name, qty, price, pct, v: qty === 0 ? 0 : price != null ? qty * price : null };
+      return { c, a, la, name, qty, price, pct, v: qty === 0 ? 0 : price != null ? qty * price : null };
     });
   }
   const timedOut = () => st && Date.now() - st.t0 > SKEL_MS;
@@ -297,17 +298,16 @@
   function renderRows() {
     const body = $('ywpRows');
     if (!body) return;
-    const hs = holdings(), T = totals(hs).total, key = hs.map(h => h.c + ':' + h.name).join();
+    const hs = holdings(), T = totals(hs).total, key = hs.map(h => h.c + ':' + h.name + ':' + (h.la && h.la.available)).join();
     const wd = (ops() && ops().WITHDRAW_ASSETS) || BASE;
     if (body._key !== key) {
       body._key = key;
       body.innerHTML = hs.map(h => {
         const name = h.name;
-        const dep = h.c === 'EUR' || (h.a && h.a.depositi);
-        // Depositi e prelievi solo per EUR/BTC/ETH/USDT; per gli altri asset solo Converti.
-        const acts = BASE.includes(h.c)
-          ? (dep ? '<button type="button" class="ywp-btn sm" data-op="deposit" title="Deposita" aria-label="Deposita ' + esc(h.c) + '">＋</button> ' : '') + (wd.includes(h.c) ? '<button type="button" class="ywp-btn sm" data-op="withdraw" title="Preleva" aria-label="Preleva ' + esc(h.c) + '">−</button>' : '')
-          : '<button type="button" class="ywp-btn sm" data-op="swap" aria-label="Converti ' + esc(h.c) + '">Converti</button>';
+        const dep = h.c === 'EUR' || depList().includes(h.c);
+        const acts = (dep ? '<button type="button" class="ywp-btn sm" data-op="deposit" title="Deposita" aria-label="Deposita ' + esc(h.c) + '">＋</button> ' : '') +
+          (wd.includes(h.c) ? '<button type="button" class="ywp-btn sm" data-op="withdraw" title="Preleva" aria-label="Preleva ' + esc(h.c) + '">−</button> ' : '') +
+          (h.c !== 'EUR' ? '<button type="button" class="ywp-btn sm" data-op="swap" aria-label="Converti ' + esc(h.c) + '">Converti</button>' : '');
         return '<tr data-c="' + esc(h.c) + '"><td><div class="ywp-as">' + icon(h) + '<div><b>' + esc(h.c) + '</b><small>' + esc(name) + '</small></div></div></td>' +
           '<td class="ywp-num"><span data-f="price"></span><br><small class="ywp-pc" data-f="pct"></small></td>' +
           '<td class="ywp-num" data-f="qty"></td><td class="ywp-num"><b data-f="val"></b></td>' +
@@ -329,7 +329,7 @@
         pe.dataset.raw = h.price;
       }
       setHtml(f('pct'), h.c === 'EUR' ? '' : pctHtml(h.pct));
-      setHtml(f('qty'), esc(nf(h.qty, h.c === 'EUR' ? 2 : 8)));
+      setHtml(f('qty'), esc(nf(h.qty, h.c === 'EUR' ? 2 : h.la ? h.la.decimals : 8)));
       setHtml(f('val'), h.v != null ? esc(eur(h.v)) : wait);
       const sh = T > 0 && h.v != null ? h.v / T * 100 : T === 0 ? 0 : null;
       setHtml(f('sh'), sh != null ? nf(sh, 1) + '%' : '—');
