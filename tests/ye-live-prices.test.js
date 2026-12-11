@@ -78,6 +78,7 @@ sandbox.YEPrices = server;
 vm.runInNewContext(`
   const assets = [{id:'bitcoin',symbol:'BTC'},{id:'ethereum',symbol:'ETH'},{id:'leo-token',symbol:'LEO'}];
   let quotes = {};
+  const yeMarketObservations = new Map();
   const q = a => quotes[a.id];
   ${between('function yeSyncQuotes(', '\nfunction yeMarketCount')}
   ${between('function yeMarketCount(', '\nconst yePxLive')}

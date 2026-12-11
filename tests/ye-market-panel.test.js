@@ -1,0 +1,85 @@
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const source = fs.readFileSync('app.js', 'utf8');
+const sync = source.slice(source.indexOf('function yeSyncQuotes('), source.indexOf('\nfunction yeMarketCount()'));
+const panel = source.slice(source.indexOf('const yePanelHasPrice='), source.indexOf('\nfunction yeMarketTableRows()'));
+let now = Date.parse('2026-12-11T12:00:00Z');
+class Clock extends Date { static now() { return now; } }
+const rates = { BTC: 100, SHIB: 0.00000582 };
+const ctx = {
+  Date: Clock, Math, Number, String, Set, Map,
+  assets: [
+    { id: 'bitcoin', symbol: 'BTC', name: 'Bitcoin', color: '#f7931a', available: true },
+    { id: 'shiba-inu', symbol: 'SHIB', name: 'Shiba Inu', color: '#f9a603', available: true },
+    { id: 'missing', symbol: 'MISS', name: 'Missing', color: '#333', available: false }
+  ],
+  quotes: {}, yeMarketObservations: new Map(), mainAsset: 'bitcoin',
+  yeMktTab: 'all', yeMktSearch: '', yeMktSort: null, yeMktDir: -1, yeFavs: new Set(['shiba-inu']),
+  YELivePrices: { rate: code => rates[code] || null },
+  coinIcon: () => '<i></i>', esc: String,
+  fmt: n => Number(n).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+  eurPrice: n => '€ ' + Number(n).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+};
+ctx.window = ctx;
+vm.createContext(ctx);
+vm.runInContext('const q=a=>quotes[a.id];\n' + sync + '\n' + panel +
+  '\nthis.panel={yeSyncQuotes,yePanelPrice,yeMarketPct,yeMarketSpark,yeMarketBadge,yeMktList,yeMarketRows};', ctx);
+const P = ctx.panel;
+P.yeSyncQuotes();
+assert.equal(P.yePanelPrice(ctx.assets[1]), '€ 0,00000582');
+assert.equal(P.yePanelPrice(ctx.assets[2]), '—');
+assert.match(P.yeMarketRows(), /is-selected/);
+assert.match(P.yeMarketRows(), /is-no-price/);
+assert.match(P.yeMarketRows(), /Asset.*Andamento.*Prezzo.*24h/);
+assert.match(P.yeMarketBadge(ctx.assets[2]), /is-neutral/);
+
+ctx.quotes.bitcoin.yeBaseline24h = 200;
+now += 60000;
+rates.BTC = 110;
+P.yeSyncQuotes([{ code: 'BTC', rate: 110, source: 'server' }]);
+assert.ok(Math.abs(P.yeMarketPct(ctx.assets[0]) + 45) < 1e-10);
+assert.match(P.yeMarketBadge(ctx.assets[0]), /is-down/);
+assert.match(P.yeMarketSpark(ctx.assets[0]), /#ff5d6c/, 'il colore segue la variazione 24h, non il tratto recente');
+ctx.quotes.bitcoin.yeBaseline24h = 110;
+assert.match(P.yeMarketBadge(ctx.assets[0]), /is-up/);
+assert.match(P.yeMarketSpark(ctx.assets[0]), /#2ee59d/);
+
+ctx.yeMktTab = 'fav';
+assert.deepEqual(Array.from(P.yeMktList(), a => a.symbol), ['SHIB']);
+ctx.yeMktTab = 'all';
+ctx.yeMktSearch = 'shiba';
+assert.deepEqual(Array.from(P.yeMktList(), a => a.symbol), ['SHIB']);
+ctx.yeMktSearch = '';
+ctx.yeMktSort = 'price'; ctx.yeMktDir = 1;
+assert.deepEqual(Array.from(P.yeMktList(), a => a.symbol), ['SHIB', 'BTC', 'MISS']);
+ctx.yeMktDir = -1;
+assert.deepEqual(Array.from(P.yeMktList(), a => a.symbol), ['BTC', 'SHIB', 'MISS']);
+
+const selections = {};
+ctx.document = { querySelectorAll: () => ctx.assets.map(a => ({
+  dataset: { yeAsset: a.id }, classList: { toggle: (_name, selected) => { selections[a.id] = selected; } }
+})) };
+let shown;
+ctx.$ = id => id === 'yeTvMain' ? { closest: () => null } : null;
+ctx.YEChart = { show: (_id, asset) => { shown = asset.id; } };
+vm.runInContext(source.slice(source.indexOf('function yeSetMainChart('), source.indexOf('\nfunction yeRowNoChart(')), ctx);
+assert.equal(ctx.yeSetMainChart('shiba-inu'), true);
+assert.equal(shown, 'shiba-inu');
+assert.equal(selections.bitcoin, false);
+assert.equal(selections['shiba-inu'], true);
+
+vm.runInContext(source.slice(source.indexOf('function yeUpdatePriceEl('), source.indexOf('\n// Il grafico aggiorna', source.indexOf('function yeUpdatePriceEl('))), ctx);
+const classes = new Set();
+const priceEl = {
+  id: '', dataset: { yePrice: 'bitcoin', yeRaw: '110' }, textContent: '€ 110,00',
+  hasAttribute: name => name === 'data-ye-panel-price',
+  classList: { add: c => classes.add(c), remove: (...names) => names.forEach(c => classes.delete(c)) }
+};
+rates.BTC = 110.001;
+P.yeSyncQuotes([{ code: 'BTC', rate: rates.BTC, source: 'server' }]);
+ctx.yeUpdatePriceEl(priceEl);
+assert.ok(classes.has('ye-flash-up'), 'il cambio lampeggia anche se arrotondato allo stesso prezzo');
+assert.equal(priceEl.textContent, '€ 110,00');
+console.log('Lista mercati: OK');
