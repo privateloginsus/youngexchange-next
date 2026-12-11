@@ -1,0 +1,175 @@
+// Audit dei grafici su tutti gli asset attivi e sugli intervalli 5m, 30m, 1H, 4H, 1G.
+// Usa la stessa scelta della fonte del sito (YE_CHART_MATH.pickSeries).
+//   node tests/ye-chart-audit.js          dati simulati (nessuna rete)
+//   node tests/ye-chart-audit.js --live   dati reali: ye_price_candles + Kraken REST.
+//     Elenco asset da ye_list_assets() se è impostato YE_ACCESS_TOKEN (JWT di un
+//     utente), altrimenti dai codici attivi della tabella pubblica ye_prices.
+// Esce con codice 1 solo se ci sono problemi che dipendono dal codice.
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const M = require('../ye-chart-math.js');
+
+const ROOT = path.join(__dirname, '..');
+const LIVE = process.argv.includes('--live');
+const INTERVALS = [[5, '5m'], [30, '30m'], [60, '1H'], [240, '4H'], [1440, '1G']];
+const SOURCE_LABEL = { rpc: 'server', kraken: 'Kraken', line: 'linea' };
+
+function catalog() {
+  const ctx = { window: {} };
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'ye-coins.js'), 'utf8'), ctx);
+  return ctx.window.YE_COINS;
+}
+const coins = catalog();
+const meta = code => coins.find(c => c.symbol.toUpperCase() === code) || { symbol: code, ohlc: null };
+
+// ---------- dati reali ----------
+function liveConfig() {
+  const src = fs.readFileSync(path.join(ROOT, 'config.production.js'), 'utf8');
+  return { url: src.match(/supabaseUrl:\s*'([^']+)'/)[1], key: src.match(/supabasePublishableKey:\s*'([^']+)'/)[1] };
+}
+async function rest(cfg, pathName, body) {
+  const headers = { apikey: cfg.key, 'Content-Type': 'application/json' };
+  if (process.env.YE_ACCESS_TOKEN) headers.Authorization = 'Bearer ' + process.env.YE_ACCESS_TOKEN;
+  const res = await fetch(cfg.url + pathName, body ? { method: 'POST', headers, body: JSON.stringify(body) } : { headers });
+  const data = await res.json().catch(() => null);
+  if (!res.ok) throw new Error((data && data.message) || 'HTTP ' + res.status);
+  return data;
+}
+async function liveAssets(cfg) {
+  if (process.env.YE_ACCESS_TOKEN) {
+    const rows = await rest(cfg, '/rest/v1/rpc/ye_list_assets', {});
+    return { from: 'ye_list_assets()', codes: rows.map(r => String(r.code).toUpperCase()).filter(c => c !== 'EUR') };
+  }
+  const rows = await rest(cfg, '/rest/v1/ye_prices?select=currency,eur_rate');
+  return { from: 'ye_prices (imposta YE_ACCESS_TOKEN per usare ye_list_assets)', codes: rows.filter(r => Number(r.eur_rate) > 0).map(r => String(r.currency).toUpperCase()).filter(c => c !== 'EUR').sort() };
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let krakenAt = 0;
+async function kraken(pair, minutes) {
+  const wait = 1100 - (Date.now() - krakenAt);
+  if (wait > 0) await sleep(wait);
+  krakenAt = Date.now();
+  const res = await fetch('https://api.kraken.com/0/public/OHLC?pair=' + encodeURIComponent(pair) + '&interval=' + minutes);
+  const j = await res.json();
+  if (j.error && j.error.length) throw new Error(j.error.join(', '));
+  const key = Object.keys(j.result || {}).find(k => k !== 'last');
+  const out = [];
+  for (const raw of key ? j.result[key] : []) { const r = M.fromKrakenRest(raw); if (r) M.upsert(out, r); }
+  return out;
+}
+function liveSource(cfg) {
+  const candles = async (code, minutes, limit) => {
+    const rows = await rest(cfg, '/rest/v1/rpc/ye_price_candles', { p_currency: code, p_minutes: minutes, p_limit: limit });
+    const out = [];
+    for (const raw of rows) { const r = M.fromPriceCandle(raw); if (r) M.upsert(out, r); }
+    return out;
+  };
+  return (code, minutes) => {
+    const pair = meta(code).ohlc;
+    return {
+      server: () => candles(code, minutes, 300),
+      kraken: pair ? () => kraken(pair, minutes) : null,
+      line: () => candles(code, 1, M.LIMITS.line)
+    };
+  };
+}
+
+// ---------- dati simulati (deterministici) ----------
+function rng(seed) { let x = seed >>> 0 || 1; return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296); }
+function walk(seed, count, step, endT, price) {
+  const rand = rng(seed), out = [];
+  let c = price;
+  for (let i = 0; i < count; i++) {
+    const o = c * (1 + (rand() - 0.5) * 0.004);
+    c = o * (1 + (rand() - 0.5) * 0.02);
+    out.push({ t: endT - (count - 1 - i) * step, o, h: Math.max(o, c) * (1 + rand() * 0.004), l: Math.min(o, c) * (1 - rand() * 0.004), c, v: null, n: 1 + Math.floor(rand() * 20) });
+  }
+  return out;
+}
+function simulatedSource(now) {
+  const scenarios = ['full', 'full', 'short+kraken', 'gaps', 'spike', 'jump', 'empty'];
+  return (code, minutes, index) => {
+    const step = minutes * 60, endT = Math.floor(now / 1000 / step) * step, seed = [...code].reduce((a, ch) => a * 31 + ch.charCodeAt(0), minutes);
+    const scenario = scenarios[(index + minutes) % scenarios.length], pair = meta(code).ohlc;
+    const server = () => {
+      if (scenario === 'empty') return [];
+      if (scenario === 'short+kraken') return walk(seed, 12, step, endT, 100);
+      const rows = walk(seed, 120, step, endT, 100);
+      if (scenario === 'gaps') return rows.filter((_, i) => i % 6 !== 3);
+      if (scenario === 'spike') rows[60] = { ...rows[60], h: rows[60].h * 1.6, l: rows[60].l * 0.5 };
+      if (scenario === 'jump') rows[rows.length - 1] = { ...rows.at(-1), o: rows.at(-2).c * 1.3, h: rows.at(-2).c * 1.3, c: rows.at(-2).c * 1.28, n: 1 };
+      return rows;
+    };
+    return {
+      server: async () => server(),
+      kraken: pair ? async () => walk(seed + 7, scenario === 'empty' ? 10 : 300, step, endT, 100).map(r => ({ ...r, v: 1 })) : null,
+      line: async () => walk(seed + 13, scenario === 'empty' ? 0 : 200, 60, Math.floor(now / 60000) * 60, 100)
+    };
+  };
+}
+
+// ---------- audit ----------
+function dataReason(res, code) {
+  const parts = [];
+  for (const t of res.tried) {
+    const name = SOURCE_LABEL[t.source];
+    if (t.reason === 'short') parts.push(name + ' storico breve (' + t.count + ' candele)');
+    else if (t.reason === 'gaps') parts.push(name + ' con troppi buchi');
+    else if (t.reason === 'jump') parts.push(name + ' con salto senza dati intermedi');
+    else if (t.reason === 'error') parts.push(name + ' non disponibile (' + t.error.message + ')');
+  }
+  if (!meta(code).ohlc) parts.push('nessuna coppia EUR su Kraken');
+  if (!res.rows.length) parts.push('nessun punto a 1 minuto');
+  return parts.join('; ');
+}
+async function main() {
+  const now = Date.now();
+  let codes, from, source;
+  if (LIVE) {
+    const cfg = liveConfig();
+    ({ codes, from } = await liveAssets(cfg));
+    source = liveSource(cfg);
+  } else {
+    codes = coins.map(c => c.symbol.toUpperCase());
+    from = 'catalogo ye-coins.js (simulazione di ye_list_assets)';
+    source = simulatedSource(now);
+  }
+  console.log('Audit grafici · ' + (LIVE ? 'dati reali' : 'dati simulati') + ' · asset da ' + from + ' · ' + codes.length + ' asset\n');
+  const rows = [], codeIssues = [], dataIssues = [];
+  for (const [index, code] of codes.entries()) {
+    for (const [minutes, label] of INTERVALS) {
+      let res, outcome, detail = '';
+      try {
+        res = await M.pickSeries(source(code, minutes, index), minutes * 60, { now });
+      } catch (e) {
+        res = null;
+        outcome = 'DA CONTROLLARE';
+        detail = 'dati: nessuna fonte disponibile (' + e.message + ')';
+        dataIssues.push([code, label, detail]);
+      }
+      if (res) {
+        const problems = M.verifySeries(res.rows, res.step, { line: res.source === 'line' });
+        if (problems.length) { outcome = 'DA CONTROLLARE'; detail = 'codice: ' + problems.slice(0, 3).join(', '); codeIssues.push([code, label, detail]); }
+        else if (res.source === 'line') { outcome = 'DA CONTROLLARE'; detail = 'dati: ' + dataReason(res, code) + (res.note ? ' → ' + res.note : ''); dataIssues.push([code, label, detail]); }
+        else outcome = 'OK';
+      }
+      rows.push([code, label, res ? SOURCE_LABEL[res.source] : '—', res ? res.count : 0, res ? res.filled : 0, res ? res.clipped : 0, outcome]);
+      if (LIVE) process.stdout.write('.');
+    }
+  }
+  if (LIVE) process.stdout.write('\n\n');
+  const head = ['Asset', 'Intervallo', 'Fonte', 'Candele', 'Buchi riempiti', 'Anomale tagliate', 'Esito'];
+  const width = head.map((h, i) => Math.max(h.length, ...rows.map(r => String(r[i]).length)));
+  const line = r => r.map((v, i) => String(v).padEnd(width[i])).join(' │ ');
+  console.log(line(head));
+  console.log(width.map(w => '─'.repeat(w)).join('─┼─'));
+  rows.forEach(r => console.log(line(r)));
+  const ok = rows.filter(r => r[6] === 'OK').length;
+  console.log('\nOK: ' + ok + ' · DA CONTROLLARE: ' + (rows.length - ok) + ' (codice ' + codeIssues.length + ', dati ' + dataIssues.length + ')');
+  if (codeIssues.length) { console.log('\nDipendono dal codice:'); codeIssues.forEach(([a, i, d]) => console.log(' - ' + a + ' ' + i + ': ' + d)); }
+  if (dataIssues.length) { console.log('\nDipendono dai dati:'); dataIssues.forEach(([a, i, d]) => console.log(' - ' + a + ' ' + i + ': ' + d)); }
+  if (codeIssues.length) process.exit(1);
+}
+
+main().catch(e => { console.error(e); process.exit(1); });

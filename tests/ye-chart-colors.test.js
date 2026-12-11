@@ -55,7 +55,7 @@ async function main() {
       createChart: () => chart, CrosshairMode: { Normal: 0 }, LineStyle: { Dashed: 0 }, PriceLineSource: { LastBar: 0 },
       PriceScaleMode: { Logarithmic: 1, Normal: 0 }
     },
-    YEPrices: store, addEventListener() {}, removeEventListener() {},
+    YELivePrices: store, addEventListener() {}, removeEventListener() {},
     fetch: () => new Promise(resolve => { respond = resolve; }),
     YE_HOOKS: { refreshHeader() { header = ctx.YEChart.headerPrice('bitcoin'); } }
   };
@@ -66,7 +66,8 @@ async function main() {
   const C = ctx.YEChart;
   const start = Math.floor(now / 3600000) * 3600;
   C.show('yeTvMain', { id: 'bitcoin', symbol: 'BTC', ohlc: 'XBTEUR', color: '#ff0000' });
-  const earlier = Array.from({ length: 17 }, (_, i) => [start - (19 - i) * 3600, 10, 10, 10, 10, 0, 1]);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  const earlier = Array.from({ length: 57 }, (_, i) => [start - (59 - i) * 3600, 10, 10, 10, 10, 0, 1]);
   respond({ ok: true, json: async () => ({ error: [], result: { XXBTZEUR: [...earlier,
     [start - 7200, 10, 13, 9, 12, 0, 3],
     [start - 3600, 12, 13, 8, 9, 0, 4],
@@ -88,10 +89,11 @@ async function main() {
   assert.equal(state.main.data.at(-1).time, start, 'timestamp in secondi');
   assert.equal(header, state.main.data.at(-1).close, 'prezzo in testata uguale alla serie');
 
-  tick([{ code: 'BTC', rate: 8, at: now + 1000 }]);
+  assert.equal(state.source, 'kraken', 'senza storico server si usano le candele Kraken');
+  tick([{ code: 'BTC', rate: 9.5, at: now + 1000, source: 'kraken' }]);
   await wait();
   assert.equal(state.main.data.at(-1).open, 10, 'il tick conserva l’apertura storica');
-  assert.equal(state.main.data.at(-1).close, 8);
+  assert.equal(state.main.data.at(-1).close, 9.5);
   assert.equal(state.main.data.at(-1).color, '#ff5d6c');
   assert.equal(header, state.main.data.at(-1).close);
   assert.equal(state.vol.data.at(-1).color, 'rgba(255,93,108,.36)');

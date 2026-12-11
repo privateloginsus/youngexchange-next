@@ -82,4 +82,33 @@ P.yeSyncQuotes([{ code: 'BTC', rate: rates.BTC, source: 'server' }]);
 ctx.yeUpdatePriceEl(priceEl);
 assert.ok(classes.has('ye-flash-up'), 'il cambio lampeggia anche se arrotondato allo stesso prezzo');
 assert.equal(priceEl.textContent, '€ 110,00');
+// Asset aggiunti nel database: elenco da ye_list_assets, metadati (colore, iniziali, Kraken) da YE_COINS.
+const coinsCtx = { window: {} };
+vm.runInNewContext(fs.readFileSync('ye-coins.js', 'utf8'), coinsCtx);
+const listCtx = {
+  window: { YE_COINS: coinsCtx.window.YE_COINS },
+  assets: [], esc: String, CRYPTO_NETWORKS: { BTC: ['BTC'], ETH: ['ETH'], USDT: ['ERC20'] },
+  yeSyncQuotes() {}, yeMktRerender() {}, yeRenderHeat() {}, yeTickerHtml: () => '', $: () => null, yeMarketDirty: false
+};
+vm.createContext(listCtx);
+vm.runInContext(source.slice(source.indexOf('function yeApplyAssetList('), source.indexOf('\nfunction yeAssetOptions(')) +
+  source.slice(source.indexOf('function yeCryptoWalletOptions('), source.indexOf('\n// Preferiti dei Mercati')) +
+  '\nthis.api={yeApplyAssetList,yeCryptoWalletOptions};', listCtx);
+const added = { HYPE: '#97FCE4', ZEC: '#F4B728', NEAR: '#000000', RLUSD: '#1E5BFF', CC: '#F5C400', XAUT: '#D9A441', USDG: '#1FA37A', PYUSD: '#0070E0', SUI: '#4DA2FF', UNI: '#FF007A', GRAM: '#0098EA' };
+listCtx.api.yeApplyAssetList(['BTC', ...Object.keys(added), 'NEWX'].map(code => ({ code, name: code === 'GRAM' ? 'Gram' : null, kind: 'crypto', decimals: 8, available: code !== 'XAUT' })));
+const bySym = Object.fromEntries(listCtx.assets.map(a => [a.symbol, a]));
+for (const [sym, color] of Object.entries(added)) {
+  assert.equal(bySym[sym].color, color, sym + ': colore del marchio');
+  assert.notEqual(bySym[sym].name, sym, sym + ': nome dal catalogo');
+  assert.ok(bySym[sym].img || bySym[sym].glyph, sym + ': icona o iniziali');
+}
+assert.equal(bySym.NEAR.fg, '#FFFFFF', 'NEAR: simbolo bianco');
+assert.equal(bySym.HYPE.fg, '#072723', 'HYPE: testo scuro');
+assert.equal(bySym.SUI.ohlc, 'SUIEUR', 'SUI ha la coppia EUR su Kraken');
+assert.equal(bySym.GRAM.ohlc, null, 'GRAM senza coppia Kraken: candele da ye_price_candles');
+assert.equal(bySym.XAUT.available, false, 'asset senza prezzo resta in elenco come non disponibile');
+assert.equal(bySym.NEWX.glyph, 'NE', 'asset futuro senza catalogo: iniziali del simbolo');
+const walletOpts = listCtx.api.yeCryptoWalletOptions();
+assert.match(walletOpts, /<option value="BTC">BTC<\/option>/);
+assert.match(walletOpts, /value="SUI" disabled>SUI — Rete non configurata/);
 console.log('Lista mercati: OK');

@@ -129,6 +129,7 @@ tr.ye-mkt-row{box-shadow:inset 2px 0 color-mix(in srgb,var(--ye-asset-accent) 55
 .pl-markets-panel .pl-market-row.ye-mkt-row:hover:not([aria-disabled="true"]){background:#123b2b}
 .pl-markets-panel .pl-market-row.ye-mkt-row.is-selected{background:#104b34;border-color:#2ee59d;box-shadow:0 0 14px #2ee59d33,inset 2px 0 var(--ye-asset-accent)}
 .pl-markets-panel .pl-market-row.is-no-price{opacity:.55}
+table.yc-t tbody tr.ye-mkt-row.is-no-price{opacity:.55}
 .pl-markets-panel .ye-market-asset{display:flex;align-items:center;gap:6px;min-width:0}
 .pl-markets-panel .pl-asset{min-width:0;overflow:hidden}
 .pl-markets-panel .pl-asset strong,.pl-markets-panel .pl-asset small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -40,16 +40,16 @@ window.YE_COINS=[
  // ADA: l'icona del pacchetto è un cerchio quasi nero, illeggibile sul tema scuro →
  // cerchio di contrasto nel blu ufficiale Cardano. USDe e NEAR mancano dal pacchetto;
  // CC (Canton, 2025) non c'è nel pacchetto del 2021: cerchi con il simbolo scritto,
- // nei colori dei marchi ufficiali (Canton: lime chiaro su scuro, dal brand kit).
+ // nei colori dei marchi (NEAR: simbolo bianco su nero; Canton: giallo con testo scuro).
  {id:'chainlink',   symbol:'LINK',name:'Chainlink',    color:'#2A5ADA',fg:'#fff',    img:'icons/link.svg',  kraken:'LINK/EUR',ohlc:'LINKEUR',stable:false,depositi:false},
  {id:'cardano',     symbol:'ADA', name:'Cardano',      color:'#0033AD',fg:'#fff',    glyph:'₳',             kraken:'ADA/EUR', ohlc:'ADAEUR', stable:false,depositi:false},
  {id:'ethena-usde', symbol:'USDe',name:'Ethena USDe',  color:'#17191d',fg:'#fff',    glyph:'USDe',          kraken:'USDE/EUR',ohlc:'USDEEUR',stable:true, depositi:false},
  {id:'stellar',     symbol:'XLM', name:'Stellar',      color:'#000',   fg:'#fff',    img:'icons/xlm.svg',   kraken:'XLM/EUR', ohlc:'XLMEUR', stable:false,depositi:false},
  {id:'bitcoin-cash',symbol:'BCH', name:'Bitcoin Cash', color:'#8DC351',fg:'#fff',    img:'icons/bch.svg',   kraken:'BCH/EUR', ohlc:'BCHEUR', stable:false,depositi:false},
  {id:'dai',         symbol:'DAI', name:'Dai',          color:'#F5AC37',fg:'#fff',    img:'icons/dai.svg',   kraken:'DAI/EUR', ohlc:'DAIEUR', stable:true, depositi:false},
- {id:'near',        symbol:'NEAR',name:'NEAR Protocol',color:'#00EC97',fg:'#0b241a', glyph:'NEAR',          kraken:'NEAR/EUR',ohlc:'NEAREUR',stable:false,depositi:false},
+ {id:'near',        symbol:'NEAR',name:'NEAR Protocol',color:'#000000',fg:'#FFFFFF', glyph:'NEAR',          kraken:'NEAR/EUR',ohlc:'NEAREUR',stable:false,depositi:false,accent:'#FFFFFF'},
  {id:'litecoin',    symbol:'LTC', name:'Litecoin',     color:'#BFBBBB',fg:'#fff',    img:'icons/ltc.svg',   kraken:'LTC/EUR', ohlc:'LTCEUR', stable:false,depositi:false},
- {id:'canton-network',symbol:'CC',name:'Canton',       color:'#1B1B1B',fg:'#F3FF97', glyph:'CC',            kraken:'CC/EUR',  ohlc:'CCEUR',  stable:false,depositi:false},
+ {id:'canton-network',symbol:'CC',name:'Canton',       color:'#F5C400',fg:'#1B1B1B', glyph:'CC',            kraken:'CC/EUR',  ohlc:'CCEUR',  stable:false,depositi:false},
  {id:'uniswap',     symbol:'UNI', name:'Uniswap',      color:'#FF007A',fg:'#fff',    img:'icons/uni.svg',   kraken:'UNI/EUR', ohlc:'UNIEUR', stable:false,depositi:false},
  // Nuovi asset: icone non presenti in icons/, quindi cerchio brand + iniziali del ticker.
  {id:'hedera-hashgraph',symbol:'HBAR',name:'Hedera',color:'#222222',fg:'#FFFFFF',glyph:'HB',kraken:null,ohlc:null,stable:false,depositi:false},
@@ -64,5 +64,14 @@ window.YE_COINS=[
  {id:'quant-network',symbol:'QNT',name:'Quant',color:'#000000',fg:'#FFFFFF',glyph:'QN',kraken:null,ohlc:null,stable:false,depositi:false,accent:'#FFFFFF'},
  {id:'pieverse',    symbol:'PIEVERSE',name:'Pieverse',color:'#6D5DFC',fg:'#FFFFFF',glyph:'PI',kraken:null,ohlc:null,stable:false,depositi:false},
  {id:'aave',        symbol:'AAVE',name:'Aave',color:'#B6509E',fg:'#FFFFFF',glyph:'AA',kraken:null,ohlc:null,stable:false,depositi:false},
- {id:'ethena',      symbol:'ENA', name:'Ethena',color:'#A5A5A5',fg:'#171717',glyph:'EN',kraken:null,ohlc:null,stable:false,depositi:false}
+ {id:'ethena',      symbol:'ENA', name:'Ethena',color:'#A5A5A5',fg:'#171717',glyph:'EN',kraken:null,ohlc:null,stable:false,depositi:false},
+ // Asset della classifica aggiunti nel database (HYPE, ZEC, NEAR, CC e UNI sono già sopra).
+ // Nessuna icona nel pacchetto: cerchio brand + iniziali. Senza coppia EUR su Kraken
+ // (XAUT, USDG, PYUSD, GRAM) prezzi da ye_prices e candele da ye_price_candles.
+ {id:'ripple-usd',  symbol:'RLUSD',name:'Ripple USD',color:'#1E5BFF',fg:'#FFFFFF',glyph:'RL',kraken:'RLUSD/EUR',ohlc:'RLUSDEUR',stable:true,depositi:false},
+ {id:'tether-gold', symbol:'XAUT',name:'Tether Gold',color:'#D9A441',fg:'#1F1606',glyph:'XA',kraken:null,ohlc:null,stable:false,depositi:false},
+ {id:'global-dollar',symbol:'USDG',name:'Global Dollar',color:'#1FA37A',fg:'#FFFFFF',glyph:'US',kraken:null,ohlc:null,stable:true,depositi:false},
+ {id:'paypal-usd',  symbol:'PYUSD',name:'PayPal USD',color:'#0070E0',fg:'#FFFFFF',glyph:'PY',kraken:null,ohlc:null,stable:true,depositi:false},
+ {id:'sui',         symbol:'SUI', name:'Sui',color:'#4DA2FF',fg:'#FFFFFF',glyph:'SU',kraken:'SUI/EUR',ohlc:'SUIEUR',stable:false,depositi:false},
+ {id:'the-open-network',symbol:'GRAM',name:'Gram',color:'#0098EA',fg:'#FFFFFF',glyph:'GR',kraken:null,ohlc:null,stable:false,depositi:false}
 ];

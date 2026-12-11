@@ -66,6 +66,10 @@ function yeAssetOptions({withdrawal=false}={}){
  }
  return options.join('');
 }
+// Valute per i wallet crypto dei clienti: elenco da ye_list_assets, attive solo quelle con rete configurata.
+function yeCryptoWalletOptions(){
+ return assets.filter(a=>a.symbol!=='EUR').map(a=>CRYPTO_NETWORKS[a.symbol]?'<option value="'+esc(a.symbol)+'">'+esc(a.symbol)+'</option>':'<option value="'+esc(a.symbol)+'" disabled>'+esc(a.symbol)+' — Rete non configurata</option>').join('');
+}
 // Preferiti dei Mercati: salvati solo nel browser (localStorage), nessun database.
 let yeFavs;try{yeFavs=new Set(JSON.parse(localStorage.getItem('yeFavs')||'[]'))}catch(e){yeFavs=new Set()}
 const yeSaveFavs=()=>{try{localStorage.setItem('yeFavs',JSON.stringify([...yeFavs]))}catch(e){}};
@@ -199,6 +203,7 @@ function yeMarketRefreshUI(){
  root.querySelectorAll('[data-ye-market-change]').forEach(el=>{const a=assets.find(x=>x.id===el.dataset.yeMarketChange);if(a)el.innerHTML=yeMarketBadge(a)});
  root.querySelectorAll('[data-ye-market-spark]').forEach(el=>{const a=assets.find(x=>x.id===el.dataset.yeMarketSpark);if(a)el.innerHTML=yeMarketSpark(a)});
  root.querySelectorAll('.pl-market-row[data-ye-asset]').forEach(el=>{const a=assets.find(x=>x.id===el.dataset.yeAsset);if(a)el.classList.toggle('is-no-price',!yePanelHasPrice(a))});
+ root.querySelectorAll('tr.ye-mkt-row[data-ye-trow]').forEach(el=>{const a=assets.find(x=>x.id===el.dataset.yeTrow);if(a)el.classList.toggle('is-no-price',!yePanelHasPrice(a))});
  // Mini-grafici 7 giorni: ridisegnati solo quando arrivano dati nuovi dal feed.
  if(lastFetch>yeSparkStamp){yeSparkStamp=lastFetch;root.querySelectorAll('[data-ye-spark]').forEach(el=>{const a=assets.find(x=>x.id===el.dataset.yeSpark);if(a)el.innerHTML=sparkSvg(a,Number(el.dataset.w)||72,Number(el.dataset.h)||26)})}
  root.querySelectorAll('[data-ye-total]').forEach(el=>el.textContent=eur(total()));
@@ -277,7 +282,7 @@ function yeMarketRows(){
 function yeMarketTableRows(){
  const list=yeMktList();
  if(!list.length)return '<tr><td colspan="6" class="yc-mut">'+(yeMktTab==='fav'&&!yeFavs.size?'Nessun preferito: tocca la stella di una moneta per salvarla qui.':'Nessuna moneta corrisponde ai filtri.')+'</td></tr>';
- return list.map(a=>`<tr class="ye-mkt-row yc-cl" ${a.available===false?'aria-disabled="true"':'data-ye-row="'+esc(a.id)+'" tabindex="0"'} style="--ye-asset-accent:${a.accent||a.color}" aria-label="${a.available===false?'Prezzo non disponibile per '+esc(a.name):'Apri la scheda '+esc(a.name)}"><td>${yeFavBtn(a)}</td><td><div class="yc-co">${coinIcon(a,28)}<div>${esc(a.symbol)}<small>${esc(a.name)}${a.available===false?' · Prezzo non disponibile':''}</small></div></div></td><td class="num">${livePrice(a)}</td><td class="num">${liveChange(a)}</td><td class="num yc-c7">${liveChange7(a)}</td><td class="yc-spark-cell">${spark(a,110,28)}</td></tr>`).join('');
+ return list.map(a=>`<tr class="ye-mkt-row yc-cl${yePanelHasPrice(a)?'':' is-no-price'}" data-ye-trow="${esc(a.id)}" ${a.available===false?'aria-disabled="true"':'data-ye-row="'+esc(a.id)+'" tabindex="0"'} style="--ye-asset-accent:${a.accent||a.color}" aria-label="${a.available===false?'Prezzo non disponibile per '+esc(a.name):'Apri la scheda '+esc(a.name)}"><td>${yeFavBtn(a)}</td><td><div class="yc-co">${coinIcon(a,28)}<div>${esc(a.symbol)}<small>${esc(a.name)}${a.available===false?' · Prezzo non disponibile':''}</small></div></div></td><td class="num">${livePrice(a)}</td><td class="num">${liveChange(a)}</td><td class="num yc-c7">${liveChange7(a)}</td><td class="yc-spark-cell">${spark(a,110,28)}</td></tr>`).join('');
 }
 function yeMktRerender(){
  const list=$('yeMktPanelList');if(list)list.innerHTML=yeMarketRows();
@@ -1372,14 +1377,14 @@ function yeAdmIbanDialog({clientId,label,email,opener,onDone}){
   onOk:async form=>{const v=n=>form.elements[n].value;if(await yeAdmAssignIban(clientId,email||label,{iban:v('iban'),intestatario:v('intestatario'),banca:v('banca'),causale:v('causale')})){if(onDone)await onDone();return}return false}});
 }
 function yeAdmWalletDialog({clientId,label,email,opener,onDone,asset}){
- const d=yeAdmDialog({opener,title:'Assegna wallet · '+label,ok:'Salva wallet',html:'<p class="small">Un nuovo indirizzo per la stessa valuta e rete disattiva il precedente; nessun wallet viene cancellato.</p><label for="yeAdmWa">Valuta</label><select id="yeAdmWa" name="asset"><option>BTC</option><option>ETH</option><option>USDT</option></select><label for="yeAdmWn">Rete</label><select id="yeAdmWn" name="network"></select><label for="yeAdmWi">Indirizzo</label><input id="yeAdmWi" name="address" required maxlength="100" autocomplete="off"><label for="yeAdmWm">Memo / tag (facoltativo)</label><input id="yeAdmWm" name="memo" maxlength="100" autocomplete="off"><label for="yeAdmWo">Note</label><input id="yeAdmWo" name="note" maxlength="200" placeholder="Note interne (facoltative)" autocomplete="off">',
+ const d=yeAdmDialog({opener,title:'Assegna wallet · '+label,ok:'Salva wallet',html:'<p class="small">Un nuovo indirizzo per la stessa valuta e rete disattiva il precedente; nessun wallet viene cancellato.</p><label for="yeAdmWa">Valuta</label><select id="yeAdmWa" name="asset">'+yeCryptoWalletOptions()+'</select><label for="yeAdmWn">Rete</label><select id="yeAdmWn" name="network"></select><label for="yeAdmWi">Indirizzo</label><input id="yeAdmWi" name="address" required maxlength="100" autocomplete="off"><label for="yeAdmWm">Memo / tag (facoltativo)</label><input id="yeAdmWm" name="memo" maxlength="100" autocomplete="off"><label for="yeAdmWo">Note</label><input id="yeAdmWo" name="note" maxlength="200" placeholder="Note interne (facoltative)" autocomplete="off">',
   onOk:async form=>{const v=n=>form.elements[n].value;if(await yeAdmAssignWallet(clientId,email||label,{asset:v('asset'),network:v('network'),address:v('address'),memo:v('memo'),note:v('note')})){if(onDone)await onDone();return}return false}});
  if(d){if(asset&&CRYPTO_NETWORKS[asset])d.form.elements.asset.value=asset;yeAdmBindNetwork(d.form)}
  return d;
 }
 function yeAdmBindNetwork(form){
  const assetSel=form.querySelector('[name=asset]'),netSel=form.querySelector('[name=network]');
- const sync=()=>{const nets=CRYPTO_NETWORKS[assetSel.value];netSel.innerHTML=(nets.length>1?'<option value="">— Seleziona rete —</option>':'')+nets.map(n=>'<option>'+n+'</option>').join('');netSel.disabled=nets.length===1};
+ const sync=()=>{const nets=CRYPTO_NETWORKS[assetSel.value]||[];netSel.innerHTML=(nets.length>1?'<option value="">— Seleziona rete —</option>':'')+nets.map(n=>'<option>'+n+'</option>').join('');netSel.disabled=nets.length===1};
  assetSel.onchange=sync;sync();
 }
 // Note interne (tabella ye_admin_client_notes, solo amministratori).
@@ -1711,7 +1716,7 @@ async function adminSelectSection(section){
    view('Gestione wallet crypto clienti',tabsHtml
     +'<p class="small">Assegna a ogni cliente l\'indirizzo del wallet da usare per i depositi crypto. Un nuovo indirizzo per la stessa valuta e rete disattiva automaticamente il precedente; nessun wallet viene cancellato: i sostituiti restano nello storico.</p>'
     +'<form id="yeCwForm"><label for="yeCwSearch">Cerca cliente (email o ID)</label><input id="yeCwSearch" placeholder="Filtra l\'elenco clienti…" autocomplete="off"><label for="yeCwClient">Cliente</label><select id="yeCwClient" required>'+clientOptions(users)+'</select>'
-    +'<label for="yeCwAsset">Valuta</label><select id="yeCwAsset"><option>BTC</option><option>ETH</option><option>USDT</option></select>'
+    +'<label for="yeCwAsset">Valuta</label><select id="yeCwAsset">'+yeCryptoWalletOptions()+'</select>'
     +'<label for="yeCwNetwork">Rete</label><select id="yeCwNetwork"></select>'
     +'<label for="yeCwAddress">Indirizzo</label><input id="yeCwAddress" required maxlength="100" placeholder="Indirizzo del wallet" autocomplete="off">'
     +'<label for="yeCwMemo">Memo / tag (facoltativo)</label><input id="yeCwMemo" maxlength="100" placeholder="Solo se la rete lo richiede" autocomplete="off">'
@@ -1721,7 +1726,7 @@ async function adminSelectSection(section){
    bindTabs();
    const form=workspace.querySelector('#yeCwForm'),clientSel=workspace.querySelector('#yeCwClient'),searchBox=workspace.querySelector('#yeCwSearch');
    const assetSel=workspace.querySelector('#yeCwAsset'),netSel=workspace.querySelector('#yeCwNetwork'),listEl=workspace.querySelector('#yeCwList');
-   const syncNet=()=>{const nets=CRYPTO_NETWORKS[assetSel.value];netSel.innerHTML=(nets.length>1?'<option value="">— Seleziona rete —</option>':'')+nets.map(n=>'<option>'+n+'</option>').join('');netSel.disabled=nets.length===1};
+   const syncNet=()=>{const nets=CRYPTO_NETWORKS[assetSel.value]||[];netSel.innerHTML=(nets.length>1?'<option value="">— Seleziona rete —</option>':'')+nets.map(n=>'<option>'+n+'</option>').join('');netSel.disabled=nets.length===1};
    assetSel.onchange=syncNet;syncNet();
    const renderList=()=>{
     const id=clientSel.value;

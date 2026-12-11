@@ -1,7 +1,8 @@
 // ============================================================================
 // Grafico "Analisi dei mercati" — YoungExchange.
 // Rendering con TradingView Lightweight Charts™ (Apache 2.0, vendor/), dati
-// reali Kraken REST, RPC ye_price_candles e prezzi indicativi live.
+// reali da una sola fonte per grafico (RPC ye_price_candles, Kraken REST oppure
+// Linea a 1 minuto, vedi YE_CHART_MATH.pickSeries) e tick live della stessa fonte.
 // ============================================================================
 (function(){
 'use strict';
@@ -12,7 +13,7 @@ const INTERVALS=[[1,'1m'],[5,'5m'],[15,'15m'],[30,'30m'],[60,'1H'],[240,'4H'],[1
 const TYPES=[['candles','Candele','a candele'],['line','Linea','a linea'],['area','Area','ad area'],['ha','Heikin Ashi','Heikin Ashi']];
 const UP='#2ee59d',DOWN='#ff5d6c',MA_COLOR='#f5c451',EMA_COLOR='#6aa8ff';
 const VOL_UP='rgba(46,229,157,.36)',VOL_DOWN='rgba(255,93,108,.36)';
-const FLUSH_MS=100,MAX_ROWS=1500,RETRY_MS=5000,RPC_REFRESH_MS=60000;
+const FLUSH_MS=100,MAX_ROWS=1500,RETRY_MS=5000,RPC_REFRESH_MS=60000,JUMP_RELOAD_MS=15000;
 const PREF_KEY='yeChartPrefs';
 const nfCache=new Map();
 const nf=(min,max=min)=>{const k=min+'/'+max;let f=nfCache.get(k);if(!f){f=new Intl.NumberFormat('it-IT',{minimumFractionDigits:min,maximumFractionDigits:max});nfCache.set(k,f)}return f};
@@ -69,7 +70,10 @@ function syncToolbar(){
  INTERVALS.forEach(([v])=>set('int:'+v,v===S.interval));
  TYPES.forEach(([v])=>set('type:'+v,v===S.type));
  set('ind:ma',S.ind.ma);set('ind:ema',S.ind.ema);set('ind:vol',S.ind.vol);set('log',S.log);
- const vol=S.bar.querySelector('[data-act="ind:vol"]');if(vol)vol.hidden=S.source==='rpc';
+ const hide=(act,off)=>{const b=S.bar.querySelector('[data-act="'+act+'"]');if(b)b.hidden=off};
+ hide('ind:vol',S.fallback);
+ hide('ind:ma',S.loaded&&(S.updating||S.arr.length<20));
+ hide('ind:ema',S.loaded&&(S.updating||S.arr.length<50));
  set('fs',S.fs);
 }
 function setMsg(text){text=text||'';if(S.msg.textContent!==text){S.msg.textContent=text;S.msg.hidden=!text}}
@@ -85,7 +89,7 @@ function createChart(){
   layout:{background:{type:'solid',color:'rgba(0,0,0,0)'},textColor:'#8fb0a0',fontFamily:"'DM Sans',system-ui,sans-serif",fontSize:11,attributionLogo:false},
   grid:{vertLines:{color:'rgba(120,170,148,.055)'},horzLines:{color:'rgba(120,170,148,.055)'}},
   rightPriceScale:{borderVisible:false,scaleMargins:{top:.1,bottom:.24},minimumWidth:64},
-  timeScale:{borderVisible:false,timeVisible:true,secondsVisible:false,rightOffset:6,barSpacing:8,minBarSpacing:1.5,tickMarkFormatter:tickFmt},
+  timeScale:{borderVisible:false,timeVisible:true,secondsVisible:false,rightOffset:6,barSpacing:10,minBarSpacing:2,tickMarkFormatter:tickFmt},
   localization:{locale:'it-IT',timeFormatter:t=>(S&&S.step>=86400?dtf.fullD:dtf.full).format(new Date(t*1000))},
   crosshair:{mode:LW.CrosshairMode.Normal,
    vertLine:{color:'rgba(190,255,225,.32)',style:LW.LineStyle.Dashed,labelBackgroundColor:'#0d5a40'},
@@ -111,7 +115,7 @@ function buildSeries(){
  S.chart.priceScale('vol').applyOptions({scaleMargins:{top:.8,bottom:0},borderVisible:false});
  const common={priceFormat:pf,lastValueVisible:true,priceLineVisible:true,priceLineSource:LW.PriceLineSource.LastBar,priceLineStyle:LW.LineStyle.Dashed,priceLineWidth:1};
  const accent=S.asset.accent||S.asset.color||UP;
- if(S.type==='line')S.main=S.chart.addSeries(LW.LineSeries,{...common,color:accent,lineWidth:2,pointMarkersVisible:!!S.updating,pointMarkersRadius:3});
+ if(S.type==='line')S.main=S.chart.addSeries(LW.LineSeries,{...common,color:accent,lineWidth:2,pointMarkersVisible:!!S.updating&&S.arr.length<30,pointMarkersRadius:3});
  else if(S.type==='area')S.main=S.chart.addSeries(LW.AreaSeries,{...common,lineColor:accent,topColor:accent+'44',bottomColor:accent+'00',lineWidth:2});
  else S.main=S.chart.addSeries(LW.CandlestickSeries,{...common,upColor:UP,downColor:DOWN,borderUpColor:UP,borderDownColor:DOWN,wickUpColor:UP,wickDownColor:DOWN});
  const line=color=>({color,lineWidth:1.5,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,priceFormat:pf});
@@ -127,7 +131,7 @@ function applyScaleOptions(){
 function fitView(){
  const w=S.chartEl.clientWidth||600;
  S.chart.priceScale('right').applyOptions({autoScale:true});
- S.chart.timeScale().applyOptions({barSpacing:Math.max(4,Math.min(12,w/100))});
+ S.chart.timeScale().applyOptions({barSpacing:Math.max(6,Math.min(14,w/70))});
  S.chart.timeScale().scrollToRealTime();
 }
 
@@ -146,7 +150,7 @@ function flush(){
  if(!arr.length){S.main.setData([]);S.vol.setData([]);S.ma.setData([]);S.ema.setData([]);S.full=false;S.minT=null;S.appliedLastT=0;S.displayClose=null;renderLegend();renderSide();if(window.YE_HOOKS&&window.YE_HOOKS.refreshHeader)window.YE_HOOKS.refreshHeader();return}
  const incremental=!S.full&&S.minT!=null&&S.minT>=S.appliedLastT&&S.appliedLastT>0;
  const view=S.type==='ha'?M.heikinAshi(arr):arr;
- const maPts=S.ind.ma?M.sma(arr,20):[],emaPts=S.ind.ema?M.ema(arr,50):[];
+ const maPts=S.ind.ma&&!S.updating?M.sma(arr,20):[],emaPts=S.ind.ema&&!S.updating?M.ema(arr,50):[];
  if(!incremental){
   S.main.setData(view.map(r=>barOf(r,S.type)));
   S.vol.setData(S.fallback?[]:view.map(volOf));
@@ -179,7 +183,7 @@ function schedule(){
 function forceFlush(){S.full=true;schedule()}
 
 function renderLegend(){
- if(!S||!S.arr.length){if(S)S.legend.innerHTML='<span class="ye-tv-sym">'+esc(S.asset.symbol)+'/EUR</span><span class="ye-tv-int">'+esc(intervalLabel())+'</span>'+(S.updating?'<span class="ye-tv-when">Storico in aggiornamento</span>':'');return}
+ if(!S||!S.arr.length){if(S)S.legend.innerHTML='<span class="ye-tv-sym">'+esc(S.asset.symbol)+'/EUR</span><span class="ye-tv-int">'+esc(intervalLabel())+'</span>'+(S.updating?'<span class="ye-tv-when">'+esc(lineNote())+'</span>':'');return}
  const view=S.type==='ha'?M.heikinAshi(S.arr):S.arr;
  let c=null;
  if(S.hover){const i=findIdx(view,S.hover);if(i>=0)c=view[i]}
@@ -189,19 +193,20 @@ function renderLegend(){
   +'<span class="ye-tv-ohlc '+cls+'"><b>O</b>'+fmtPrice(c.o)+'<b>H</b>'+fmtPrice(c.h)+'<b>L</b>'+fmtPrice(c.l)+'<b>C</b>'+fmtPrice(c.c)
   +'<i>'+(chg>=0?'+':'')+nf(2).format(chg)+'%</i></span>'
   +(hovering?'<span class="ye-tv-when">'+esc((S.step>=86400?dtf.fullD:dtf.full).format(new Date(c.t*1000)))+'</span>':'')
-  +(S.updating?'<span class="ye-tv-when">Storico in aggiornamento</span>':'');
+  +(S.updating?'<span class="ye-tv-when">'+esc(lineNote())+'</span>':'');
  if(html!==S.legendHtml){S.legendHtml=html;S.legend.innerHTML=html}
 }
+const lineNote=()=>S.note||'Storico in aggiornamento';
 function renderSide(){
  const el=document.getElementById('yeChartSummaryMain');if(!el)return;
  const store=priceStore();
- if(!S.arr.length||(S.source!=='rpc'&&(!store||!(store.rate(S.asset.symbol)>0)))){
+ if(!S.arr.length||(S.source==='kraken'&&(!store||!(store.rate(S.asset.symbol)>0)))){
   el.innerHTML=['Apertura','Massimo','Minimo','Chiusura','Variazione','Volume'].map(k=>'<div><span>'+k+'</span><strong>—</strong></div>').join('');
   S.sideHtml=el.innerHTML;return;
  }
  const view=S.type==='ha'?M.heikinAshi(S.arr):S.arr;
  const c=view[view.length-1],chg=(c.c-c.o)/c.o*100,eur=v=>fmtPrice(v)+' €';
- const vol=S.fallback?'Volume non disponibile':c.v==null?'—':nf(0,c.v>=100?0:c.v>=1?2:4).format(c.v)+' '+S.asset.symbol;
+ const vol=S.fallback||!(c.v>0)?'—':nf(0,c.v>=100?0:c.v>=1?2:4).format(c.v)+' '+S.asset.symbol;
  const rows=[['Apertura',eur(c.o)],['Massimo',eur(c.h)],['Minimo',eur(c.l)],['Chiusura',eur(c.c)],['Variazione',(chg>=0?'+':'')+nf(2).format(chg)+'%'],['Volume',vol]];
  const html=rows.map(([k,v])=>'<div><span>'+k+'</span><strong'+(k==='Variazione'?' class="'+(chg>=0?'positive':'negative')+'"':'')+'>'+v+'</strong></div>').join('');
  if(html!==S.sideHtml){S.sideHtml=html;el.innerHTML=html}
@@ -226,12 +231,12 @@ async function fetchKraken(pair,interval,control){
  const key=Object.keys(j.result||{}).find(k=>k!=='last');if(!key)throw Error('OHLC assente');
  return normalizedRows(j.result[key],M.fromKrakenRest);
 }
-async function fetchPriceCandles(asset,interval,control){
+async function fetchPriceCandles(asset,interval,limit,control){
  if(!window.sb||typeof window.sb.rpc!=='function')throw Error('Servizio storico non disponibile');
  const ctrl=new AbortController();control.ctrls.add(ctrl);
  let timer;
  try{
-  let req=window.sb.rpc('ye_price_candles',{p_currency:asset.symbol.toUpperCase(),p_minutes:interval,p_limit:300});
+  let req=window.sb.rpc('ye_price_candles',{p_currency:asset.symbol.toUpperCase(),p_minutes:interval,p_limit:limit});
   if(req&&typeof req.abortSignal==='function')req=req.abortSignal(ctrl.signal);
   const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>{ctrl.abort();reject(Error('Timeout storico prezzi'))},10000)});
   const res=await Promise.race([Promise.resolve(req),timeout]);
@@ -240,35 +245,15 @@ async function fetchPriceCandles(asset,interval,control){
   return normalizedRows(res.data,M.fromPriceCandle);
  }finally{clearTimeout(timer);control.ctrls.delete(ctrl)}
 }
+// Una sola fonte per grafico, mai mescolata (vedi M.pickSeries).
 async function fetchHistory(asset,interval,control){
- let krakenRows=[];
- if(asset.ohlc){
-  try{
-   krakenRows=await fetchKraken(asset.ohlc,interval,control);
-   if(krakenRows.length>=20)return{rows:krakenRows,source:'kraken',step:interval*60,updating:false};
-  }catch(e){if(control.cancelled)return null}
- }
- if(control.cancelled)return null;
- let rows;
- try{rows=await fetchPriceCandles(asset,interval,control)}
- catch(e){
-  if(control.cancelled)return null;
-  if(!krakenRows.length)throw e;
-  return{rows:krakenRows,source:'kraken',step:interval*60,updating:krakenRows.length<3,warning:'Storico server non disponibile. Nuovo tentativo in corso…'};
- }
- if(control.cancelled)return null;
- if(rows.length>=3)return{rows,source:'rpc',step:interval*60,updating:false};
- let minute=rows;
- if(interval!==1){
-  try{minute=await fetchPriceCandles(asset,1,control)}
-  catch(e){
-   if(control.cancelled)return null;
-   if(!rows.length)throw e;
-   return{rows,source:'rpc',step:interval*60,updating:true,warning:'Storico a 1 minuto non disponibile. Nuovo tentativo in corso…'};
-  }
- }
- if(control.cancelled)return null;
- return{rows:minute.length?minute:rows,source:'rpc',step:minute.length||!rows.length?60:interval*60,updating:true};
+ const res=await M.pickSeries({
+  server:()=>fetchPriceCandles(asset,interval,300,control),
+  kraken:asset.ohlc?()=>fetchKraken(asset.ohlc,interval,control):null,
+  line:()=>fetchPriceCandles(asset,1,M.LIMITS.line,control)
+ },interval*60,{now:Date.now(),cancelled:()=>control.cancelled});
+ if(!res)return null;
+ return{rows:res.rows,source:res.source,step:res.step,updating:res.source==='line',note:res.note||null,stats:res};
 }
 function preload(asset){
  if(!asset)return Promise.resolve(null);
@@ -291,8 +276,8 @@ async function load(){
  const firstLoad=!my.loaded;
  my.loading=true;my.lastTry=Date.now();
  if(my.loaded){
-  const store=priceStore(),rate=store&&store.rate(my.asset.symbol);
-  if(rate>0)my.pending.push({rate,at:Date.now()});
+  const tick=serverTick(my.asset);
+  if(tick)my.pending.push(tick);
  }
  try{
   const key=my.asset.id+':'+my.interval;
@@ -306,17 +291,19 @@ async function load(){
    if(!my.arr.length)setMsg('Dati non disponibili. Nuovo tentativo in corso…');
    renderStatus();return;
   }
-  const {rows,source,step,updating,warning}=result;
-  my.source=source;my.fallback=source==='rpc';my.step=step;my.updating=updating;
+  const {rows,source,step,updating,note}=result;
+  my.source=source;my.step=step;my.updating=updating;my.note=note;
+  my.fallback=source!=='kraken'||!rows.some(r=>r.v>0);
   my.type=updating?'line':my.userType;
-  my.arr=[];for(const r of rows)M.upsert(my.arr,r);
-  for(const tick of my.pending)applyPrice(tick);
-  my.pending=[];my.loaded=true;
+  my.arr=rows.map(r=>({...r}));
+  my.loaded=true;
+  const pending=my.pending;my.pending=[];
+  for(const tick of pending)if(tickFits(tick))applyPrice(tick);
   my.prec=M.decimalsOf(my.arr);
   buildSeries();
   my.first=firstLoad;my.full=true;
-  my.broken=!!warning;
-  setMsg(warning||null);syncToolbar();renderStatus();schedule();
+  my.broken=false;
+  setMsg(null);syncToolbar();renderStatus();schedule();
  }catch(e){
   if(S!==my||my.token!==token||my.control.cancelled)return;
   my.broken=true;my.pending=[];
@@ -325,35 +312,52 @@ async function load(){
  }finally{if(my.token===token)my.loading=false}
 }
 
+// I tick seguono la fonte del grafico: prezzi server (YEPrices) per lo storico
+// server e la Linea, ticker Kraken (YELivePrices) per le candele Kraken.
+const tickFits=tick=>S.source==='kraken'?tick.src==='kraken':tick.src==='server';
+function serverTick(asset){
+ const store=window.YEPrices,rate=store&&store.rate(asset.symbol);
+ if(!(rate>0))return null;
+ const at=store.at?store.at(asset.symbol):null;
+ return{rate,at:Number.isFinite(at)?at:Date.now(),src:'server'};
+}
 function applyPrice(tick){
- const c=M.candleFromPrice(S.arr[S.arr.length-1],tick.rate,tick.at,S.step);
- if(!c)return;
- const precision=M.decimalsOf([c]);
+ const res=M.applyTick(S.arr,tick.rate,tick.at,S.step);
+ if(res.reload){
+  // Salto oltre il 10%: non si disegna, si ricaricano le candele dalla fonte.
+  const now=Date.now();
+  if(!S.loading&&now-(S.jumpReloadAt||0)>JUMP_RELOAD_MS){S.jumpReloadAt=now;S.lastTry=now;load()}
+  return;
+ }
+ if(res.changed==null)return;
+ const last=S.arr[S.arr.length-1],precision=M.decimalsOf([last]);
  if(precision>S.prec){
   S.prec=precision;
   for(const series of [S.main,S.ma,S.ema])if(series)series.applyOptions({priceFormat:priceFormat()});
  }
- M.upsert(S.arr,c);
- S.minT=S.minT==null?c.t:Math.min(S.minT,c.t);
- if(S.arr.length>MAX_ROWS){S.arr.splice(0,200);S.full=true}
+ S.minT=S.minT==null?res.changed:Math.min(S.minT,res.changed);
+ if(S.arr.length>MAX_ROWS){S.arr.splice(0,S.arr.length-MAX_ROWS+200);S.full=true}
  schedule();
 }
-function onPrices(changes){
+function onTicks(changes,src){
  if(!S)return;
  let selectedChanged=false;
  for(const tick of changes){
   if(tick.code!==S.asset.symbol.toUpperCase())continue;
+  if(src==='kraken'&&tick.source!=='kraken')continue;
   selectedChanged=true;
   if(!Number.isFinite(tick.at))continue;
-  const samples=tick.samples||[tick];
-  for(const sample of samples){
-   if(!S.loaded||S.loading)S.pending.push(sample);
-   applyPrice(sample);
+  for(const sample of tick.samples||[tick]){
+   const t={rate:sample.rate,at:sample.at,src};
+   if(!S.loaded||S.loading){S.pending.push(t);continue}
+   if(tickFits(t))applyPrice(t);
   }
  }
  if(selectedChanged)schedule();
  renderStatus();
 }
+const onServerPrices=changes=>onTicks(changes,'server');
+const onLivePrices=changes=>onTicks(changes,'kraken');
 
 // ---------- stato, polling, watchdog ----------
 function paintStatus(el,text,off){
@@ -373,7 +377,7 @@ function renderStatus(){
 function watchdog(){
  if(!S)return;
  const now=Date.now();
- if(!S.loading&&((!S.loaded||S.broken)&&now-S.lastTry>RETRY_MS||(S.loaded&&S.source==='rpc'&&now-S.lastTry>RPC_REFRESH_MS)))load();
+ if(!S.loading&&((!S.loaded||S.broken)&&now-S.lastTry>RETRY_MS||(S.loaded&&S.source!=='kraken'&&now-S.lastTry>RPC_REFRESH_MS)))load();
  renderStatus();
 }
 
@@ -382,11 +386,11 @@ function select(asset,interval){
  abortAll();
  S.control={ctrls:new Set(),cancelled:false};
  S.token++;S.asset=asset;S.pair=asset.ohlc;S.symbol=asset.kraken;S.interval=interval;S.step=interval*60;
- S.arr=[];S.pending=[];S.loaded=false;S.loading=false;S.fallback=false;S.source=null;S.updating=false;S.type=S.userType;S.minT=null;S.appliedLastT=0;S.displayClose=null;
+ S.arr=[];S.pending=[];S.loaded=false;S.loading=false;S.fallback=false;S.source=null;S.updating=false;S.note=null;S.jumpReloadAt=0;S.type=S.userType;S.minT=null;S.appliedLastT=0;S.displayClose=null;
  S.hover=null;S.broken=false;S.lastTry=Date.now();S.legendHtml='';S.sideHtml='';S.prec=2;S.first=true;
  buildSeries();
  setMsg('Caricamento…');renderLegend();renderSide();syncToolbar();savePrefs();
- const store=priceStore();if(store){const rate=store.rate(asset.symbol),at=store.at(asset.symbol);if(rate>0&&at!=null)onPrices([{code:asset.symbol.toUpperCase(),rate,at:Date.now()}])}
+ const tick=serverTick(asset);if(tick)S.pending.push(tick);
  load();
 }
 function onBarClick(e){
@@ -431,7 +435,10 @@ function show(rootId,asset){
  S.ro.observe(S.chartEl);
  document.addEventListener('fullscreenchange',onFsChange);
  document.addEventListener('keydown',onKey);
- const store=priceStore();S.offPrices=store?store.onChange(onPrices):null;
+ const offs=[];
+ if(window.YEPrices&&window.YEPrices.onChange)offs.push(window.YEPrices.onChange(onServerPrices));
+ if(window.YELivePrices&&window.YELivePrices.onChange)offs.push(window.YELivePrices.onChange(onLivePrices));
+ S.offPrices=()=>offs.forEach(off=>off());
  S.dog=setInterval(watchdog,1000);
  syncToolbar();
  select(asset,S.interval);
