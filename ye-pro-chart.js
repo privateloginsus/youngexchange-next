@@ -10,8 +10,8 @@ if(!M||!LW){console.warn('Grafico non disponibile: libreria assente');return}
 
 const INTERVALS=[[1,'1m'],[5,'5m'],[15,'15m'],[30,'30m'],[60,'1H'],[240,'4H'],[1440,'1G']];
 const TYPES=[['candles','Candele','a candele'],['line','Linea','a linea'],['area','Area','ad area'],['ha','Heikin Ashi','Heikin Ashi']];
-const UP='#19e68c',DOWN='#ff6f6f',MA_COLOR='#f5c451',EMA_COLOR='#6aa8ff';
-const VOL_UP='rgba(25,230,140,.36)',VOL_DOWN='rgba(255,111,111,.36)';
+const UP='#2ee59d',DOWN='#ff5d6c',MA_COLOR='#f5c451',EMA_COLOR='#6aa8ff';
+const VOL_UP='rgba(46,229,157,.36)',VOL_DOWN='rgba(255,93,108,.36)';
 const FLUSH_MS=100,MAX_ROWS=1500,RETRY_MS=5000;
 const PREF_KEY='yeChartPrefs';
 const nfCache=new Map();
@@ -108,11 +108,11 @@ function buildSeries(){
  const pf=priceFormat();
  S.vol=S.chart.addSeries(LW.HistogramSeries,{priceFormat:{type:'volume'},priceScaleId:'vol',lastValueVisible:false,priceLineVisible:false,visible:S.ind.vol&&!S.fallback});
  S.chart.priceScale('vol').applyOptions({scaleMargins:{top:.8,bottom:0},borderVisible:false});
- const common={priceFormat:pf,lastValueVisible:true,priceLineVisible:true,priceLineStyle:LW.LineStyle.Dashed,priceLineWidth:1};
+ const common={priceFormat:pf,lastValueVisible:true,priceLineVisible:true,priceLineSource:LW.PriceLineSource.LastBar,priceLineStyle:LW.LineStyle.Dashed,priceLineWidth:1};
  const accent=S.asset.accent||S.asset.color||UP;
  if(S.type==='line')S.main=S.chart.addSeries(LW.LineSeries,{...common,color:accent,lineWidth:2});
  else if(S.type==='area')S.main=S.chart.addSeries(LW.AreaSeries,{...common,lineColor:accent,topColor:accent+'44',bottomColor:accent+'00',lineWidth:2});
- else S.main=S.chart.addSeries(LW.CandlestickSeries,{...common,upColor:accent,downColor:DOWN,borderUpColor:accent,borderDownColor:DOWN,wickUpColor:accent,wickDownColor:DOWN});
+ else S.main=S.chart.addSeries(LW.CandlestickSeries,{...common,upColor:UP,downColor:DOWN,borderUpColor:UP,borderDownColor:DOWN,wickUpColor:UP,wickDownColor:DOWN});
  const line=color=>({color,lineWidth:1.5,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,priceFormat:pf});
  S.ma=S.chart.addSeries(LW.LineSeries,{...line(MA_COLOR),visible:S.ind.ma});
  S.ema=S.chart.addSeries(LW.LineSeries,{...line(EMA_COLOR),visible:S.ind.ema});
@@ -130,7 +130,11 @@ function fitView(){
  S.chart.timeScale().scrollToRealTime();
 }
 
-const barOf=(r,type)=>type==='line'||type==='area'?{time:r.t,value:r.c}:{time:r.t,open:r.o,high:r.h,low:r.l,close:r.c};
+const barOf=(r,type)=>{
+ if(type==='line'||type==='area')return{time:r.t,value:r.c};
+ const color=r.c>=r.o?UP:DOWN;
+ return{time:r.t,open:r.o,high:r.h,low:r.l,close:r.c,color,borderColor:color,wickColor:color};
+};
 const volOf=r=>r.v==null?{time:r.t}:{time:r.t,value:r.v,color:r.c>=r.o?VOL_UP:VOL_DOWN};
 
 function flush(){
@@ -144,18 +148,19 @@ function flush(){
  const maPts=S.ind.ma?M.sma(arr,20):[],emaPts=S.ind.ema?M.ema(arr,50):[];
  if(!incremental){
   S.main.setData(view.map(r=>barOf(r,S.type)));
-  S.vol.setData(S.fallback?[]:arr.map(volOf));
+  S.vol.setData(S.fallback?[]:view.map(volOf));
   S.ma.setData(maPts.map(p=>({time:p.t,value:p.value})));
   S.ema.setData(emaPts.map(p=>({time:p.t,value:p.value})));
   if(S.first){S.first=false;fitView()}
  }else{
   const from=S.minT;
-  for(let i=0;i<view.length;i++)if(view[i].t>=from){S.main.update(barOf(view[i],S.type));if(!S.fallback)S.vol.update(volOf(arr[i]))}
+  for(let i=0;i<view.length;i++)if(view[i].t>=from){S.main.update(barOf(view[i],S.type));if(!S.fallback)S.vol.update(volOf(view[i]))}
   for(const p of maPts)if(p.t>=from)S.ma.update({time:p.t,value:p.value});
   for(const p of emaPts)if(p.t>=from)S.ema.update({time:p.t,value:p.value});
  }
  S.full=false;S.minT=null;S.appliedLastT=arr[arr.length-1].t;
- const last=arr[arr.length-1],dir=last.c>=last.o?(S.asset.accent||S.asset.color||UP):DOWN;
+ const last=view[view.length-1],dir=last.c>=last.o?(S.asset.accent||S.asset.color||UP):DOWN;
+ S.displayClose=last.c;
  if((S.type==='line'||S.type==='area')&&S.lineDir!==dir){S.lineDir=dir;S.main.applyOptions({priceLineColor:dir,...(S.type==='line'?{color:dir}:{lineColor:dir})})}
  setMsg(null);
  renderLegend();renderSide();
@@ -174,9 +179,10 @@ function forceFlush(){S.full=true;schedule()}
 
 function renderLegend(){
  if(!S||!S.arr.length){if(S)S.legend.innerHTML='<span class="ye-tv-sym">'+esc(S.asset.symbol)+'/EUR</span><span class="ye-tv-int">'+esc(intervalLabel())+'</span>';return}
+ const view=S.type==='ha'?M.heikinAshi(S.arr):S.arr;
  let c=null;
- if(S.hover){const i=findIdx(S.arr,S.hover);if(i>=0)c=S.arr[i]}
- const hovering=!!c;if(!c)c=S.arr[S.arr.length-1];
+ if(S.hover){const i=findIdx(view,S.hover);if(i>=0)c=view[i]}
+ const hovering=!!c;if(!c)c=view[view.length-1];
  if(S.serverHistory){
   const html='<span class="ye-tv-sym">'+esc(S.asset.symbol)+'/EUR</span><span class="ye-tv-when">Storico in costruzione · '+fmtPrice(c.c)+' €</span>';
   if(html!==S.legendHtml){S.legendHtml=html;S.legend.innerHTML=html}
@@ -197,7 +203,8 @@ function renderSide(){
   el.innerHTML=['Apertura','Massimo','Minimo','Chiusura','Variazione','Volume'].map(k=>'<div><span>'+k+'</span><strong>—</strong></div>').join('');
   S.sideHtml=el.innerHTML;return;
  }
- const c=S.arr[S.arr.length-1],chg=(c.c-c.o)/c.o*100,eur=v=>fmtPrice(v)+' €';
+ const view=S.type==='ha'?M.heikinAshi(S.arr):S.arr;
+ const c=view[view.length-1],chg=(c.c-c.o)/c.o*100,eur=v=>fmtPrice(v)+' €';
  if(S.serverHistory){
   const rows=[['Prezzo registrato',eur(c.c)],['Aggiornamento',dtf.full.format(new Date(c.t*1000))],['Osservazioni',String(S.arr.length)]];
   const html=rows.map(([k,v])=>'<div><span>'+k+'</span><strong>'+v+'</strong></div>').join('');
@@ -354,7 +361,7 @@ function select(asset,interval){
  abortAll();
  S.control={ctrls:new Set(),cancelled:false};
  S.token++;S.asset=asset;S.pair=asset.ohlc;S.symbol=asset.kraken;S.interval=interval;S.step=interval*60;
- S.arr=[];S.pending=[];S.loaded=false;S.loading=false;S.fallback=false;S.serverHistory=false;S.minT=null;S.appliedLastT=0;
+ S.arr=[];S.pending=[];S.loaded=false;S.loading=false;S.fallback=false;S.serverHistory=false;S.minT=null;S.appliedLastT=0;S.displayClose=null;
  S.hover=null;S.broken=false;S.lastTry=Date.now();S.legendHtml='';S.sideHtml='';S.prec=2;S.first=true;S.fbLabel='';
  S.main.setData([]);S.vol.setData([]);S.ma.setData([]);S.ema.setData([]);
  applyScaleOptions();
@@ -389,7 +396,7 @@ function show(rootId,asset){
  if(S&&S.root===root&&root.isConnected){select(asset,S.interval);return true}
  destroy();
  const prefs=loadPrefs(),dom=buildDom(root);
- S={root,...dom,asset,pair:asset.ohlc,symbol:asset.kraken,interval:prefs.interval,type:prefs.type,
+ S={root,rootId,...dom,asset,pair:asset.ohlc,symbol:asset.kraken,interval:prefs.interval,type:prefs.type,
   ind:{ma:prefs.ma,ema:prefs.ema,vol:prefs.vol},log:prefs.log,step:prefs.interval*60,prec:2,
   arr:[],pending:[],loaded:false,loading:false,fallback:false,fbLabel:'',token:0,control:{ctrls:new Set(),cancelled:false},
   broken:false,lastTry:0,lastFlush:0,
@@ -429,5 +436,6 @@ function destroy(){
 window.addEventListener('pagehide',()=>{destroy();clearPreload()});
 
 window.YEChart={show,destroy,preload,clearPreload,
+ headerPrice:assetId=>S&&S.rootId==='yeTvMain'&&S.asset.id===assetId?S.displayClose:null,
  _state:()=>S};
 })();

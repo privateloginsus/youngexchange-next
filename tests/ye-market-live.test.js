@@ -62,7 +62,7 @@ async function main() {
     ResizeObserver: class { observe() {} disconnect() {} },
     LightweightCharts: {
       createChart: () => chart, CrosshairMode: { Normal: 0 }, LineStyle: { Dashed: 0 },
-      PriceScaleMode: { Logarithmic: 1, Normal: 0 }
+      PriceScaleMode: { Logarithmic: 1, Normal: 0 }, PriceLineSource: { LastBar: 0 }
     },
     addEventListener() {}, removeEventListener() {},
     fetch: (url, options) => new Promise((resolve, reject) => {

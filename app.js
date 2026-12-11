@@ -150,9 +150,10 @@ function yeStartupPreview(){
 document.addEventListener('visibilitychange',()=>{if(document.hidden)yeStopMarketStream();else if(session){yeStartMarketStream();fetchQuotes(true)}});
 function yeUpdatePriceEl(el){
  const a=assets.find(x=>x.id===el.dataset.yePrice);if(!a)return;
- const t=price(a);if(el.textContent===t)return;
+ const chartClose=el.id==='yeChartPriceMain'&&window.YEChart?YEChart.headerPrice(a.id):null;
+ const t=chartClose!=null?eurPrice(chartClose):price(a);if(el.textContent===t)return;
  // Valore precedente: quello già mostrato dall'elemento o, al primo aggiornamento, l'ultimo prezzo del server.
- const prev=el.dataset.yeRaw?Number(el.dataset.yeRaw):Number(q(a)?.yePrevPrice),cur=Number(q(a)?.current_price);
+ const prev=el.dataset.yeRaw?Number(el.dataset.yeRaw):Number(q(a)?.yePrevPrice),cur=chartClose!=null?chartClose:Number(q(a)?.current_price);
  el.textContent=t;
  if(Number.isFinite(prev)&&Number.isFinite(cur)&&cur!==prev){el.classList.remove('ye-flash-up','ye-flash-down');void el.offsetWidth;el.classList.add(cur>prev?'ye-flash-up':'ye-flash-down')}
  if(Number.isFinite(cur))el.dataset.yeRaw=cur;
