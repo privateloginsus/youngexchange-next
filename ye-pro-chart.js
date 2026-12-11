@@ -117,12 +117,21 @@ function buildSeries(){
  const accent=S.asset.accent||S.asset.color||UP;
  if(S.type==='line')S.main=S.chart.addSeries(LW.LineSeries,{...common,color:accent,lineWidth:2,pointMarkersVisible:!!S.updating&&S.arr.length<30,pointMarkersRadius:3});
  else if(S.type==='area')S.main=S.chart.addSeries(LW.AreaSeries,{...common,lineColor:accent,topColor:accent+'44',bottomColor:accent+'00',lineWidth:2});
- else S.main=S.chart.addSeries(LW.CandlestickSeries,{...common,upColor:UP,downColor:DOWN,borderUpColor:UP,borderDownColor:DOWN,wickUpColor:UP,wickDownColor:DOWN});
+ else S.main=S.chart.addSeries(LW.CandlestickSeries,{...common,upColor:UP,downColor:DOWN,borderUpColor:UP,borderDownColor:DOWN,wickUpColor:UP,wickDownColor:DOWN,autoscaleInfoProvider:robustScale});
  const line=color=>({color,lineWidth:1.5,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,priceFormat:pf});
  S.ma=S.chart.addSeries(LW.LineSeries,{...line(MA_COLOR),visible:S.ind.ma});
  S.ema=S.chart.addSeries(LW.LineSeries,{...line(EMA_COLOR),visible:S.ind.ema});
  S.lineDir=null;S.full=true;S.appliedLastT=0;
  applyScaleOptions();
+}
+// L'asse segue le candele visibili senza allargarsi per un'ombra isolata.
+function robustScale(original){
+ const base=original();
+ if(!S||!S.view||!S.view.length||!base||!base.priceRange)return base;
+ const lr=S.chart.timeScale().getVisibleLogicalRange&&S.chart.timeScale().getVisibleLogicalRange();
+ const rows=lr?S.view.slice(Math.max(0,Math.floor(lr.from)),Math.max(0,Math.ceil(lr.to)+1)):S.view;
+ const r=M.robustRange(rows);
+ return r?{...base,priceRange:{minValue:r.min,maxValue:r.max}}:base;
 }
 function applyScaleOptions(){
  S.chart.priceScale('right').applyOptions({mode:S.log?LW.PriceScaleMode.Logarithmic:LW.PriceScaleMode.Normal,scaleMargins:{top:.1,bottom:S.ind.vol&&!S.fallback?.24:.08}});
@@ -147,9 +156,10 @@ function flush(){
  if(!S||!S.chart)return;
  S.lastFlush=performance.now();
  const arr=S.arr;
- if(!arr.length){S.main.setData([]);S.vol.setData([]);S.ma.setData([]);S.ema.setData([]);S.full=false;S.minT=null;S.appliedLastT=0;S.displayClose=null;renderLegend();renderSide();if(window.YE_HOOKS&&window.YE_HOOKS.refreshHeader)window.YE_HOOKS.refreshHeader();return}
+ if(!arr.length){S.view=null;S.main.setData([]);S.vol.setData([]);S.ma.setData([]);S.ema.setData([]);S.full=false;S.minT=null;S.appliedLastT=0;S.displayClose=null;renderLegend();renderSide();if(window.YE_HOOKS&&window.YE_HOOKS.refreshHeader)window.YE_HOOKS.refreshHeader();return}
  const incremental=!S.full&&S.minT!=null&&S.minT>=S.appliedLastT&&S.appliedLastT>0;
  const view=S.type==='ha'?M.heikinAshi(arr):arr;
+ S.view=view;
  const maPts=S.ind.ma&&!S.updating?M.sma(arr,20):[],emaPts=S.ind.ema&&!S.updating?M.ema(arr,50):[];
  if(!incremental){
   S.main.setData(view.map(r=>barOf(r,S.type)));
@@ -386,7 +396,7 @@ function select(asset,interval){
  abortAll();
  S.control={ctrls:new Set(),cancelled:false};
  S.token++;S.asset=asset;S.pair=asset.ohlc;S.symbol=asset.kraken;S.interval=interval;S.step=interval*60;
- S.arr=[];S.pending=[];S.loaded=false;S.loading=false;S.fallback=false;S.source=null;S.updating=false;S.note=null;S.jumpReloadAt=0;S.type=S.userType;S.minT=null;S.appliedLastT=0;S.displayClose=null;
+ S.arr=[];S.pending=[];S.loaded=false;S.loading=false;S.fallback=false;S.source=null;S.updating=false;S.note=null;S.jumpReloadAt=0;S.view=null;S.type=S.userType;S.minT=null;S.appliedLastT=0;S.displayClose=null;
  S.hover=null;S.broken=false;S.lastTry=Date.now();S.legendHtml='';S.sideHtml='';S.prec=2;S.first=true;
  buildSeries();
  setMsg('Caricamento…');renderLegend();renderSide();syncToolbar();savePrefs();

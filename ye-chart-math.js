@@ -255,6 +255,20 @@ function applyTick(arr,rate,atMs,step){
  return{changed:missing>0?last.t+step:t};
 }
 
+// Scala dei prezzi senza picchi isolati: corpi delle candele più le ombre entro
+// 3 volte l'escursione tipica (mediana di massimo-minimo, almeno lo 0,2% del prezzo).
+function robustRange(rows){
+ const list=(rows||[]).filter(r=>r&&num(r.h)&&num(r.l));
+ if(!list.length)return null;
+ const spans=list.map(r=>r.h-r.l).filter(v=>v>0),typ=spans.length?median(spans):0;
+ let min=Infinity,max=-Infinity;
+ for(const r of list){
+  const bl=Math.min(r.o,r.c),bh=Math.max(r.o,r.c),pad=Math.max(typ*3,bh*.002);
+  min=Math.min(min,Math.max(r.l,bl-pad));max=Math.max(max,Math.min(r.h,bh+pad));
+ }
+ return{min,max};
+}
+
 // Controllo di una serie già pronta: elenco dei problemi trovati (vuoto = OK).
 function verifySeries(rows,step,{line=false}={}){
  const problems=[];
@@ -275,7 +289,7 @@ function verifySeries(rows,step,{line=false}={}){
 }
 
 const api={fromKrakenRest,fromKrakenWs,fromPriceCandle,fromCoinGecko,upsert,candleFromPrice,heikinAshi,sma,ema,decimalsOf,backoffDelay,
- LIMITS,median,fillGaps,clipAnomalies,prepareCandles,prepareLine,pickSeries,applyTick,verifySeries};
+ LIMITS,median,fillGaps,clipAnomalies,prepareCandles,prepareLine,pickSeries,applyTick,verifySeries,robustRange};
 root.YE_CHART_MATH=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

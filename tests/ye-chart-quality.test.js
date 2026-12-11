@@ -54,6 +54,17 @@ const clean = (rows, step = STEP) => assert.deepEqual(M.verifySeries(rows, step)
   clean(r.rows);
 }
 
+// 3b. Scala dei prezzi: un'ombra isolata (es. DAI a 0,856 con prezzo 0,93) non allarga l'asse.
+{
+  const dai = Array.from({ length: 30 }, (_, i) => ({ t: i, o: 0.93, h: 0.9315, l: 0.9285, c: 0.9305 }));
+  dai[12] = { ...dai[12], l: 0.856 };
+  const r = M.robustRange(dai);
+  assert.ok(r.min > 0.92 && r.max <= 0.9315, 'asse sui corpi e sulle ombre tipiche');
+  const normal = base(30);
+  const n = M.robustRange(normal);
+  assert.deepEqual([n.min, n.max], [Math.min(...normal.map(x => x.l)), Math.max(...normal.map(x => x.h))], 'ombre normali incluse');
+}
+
 // 4. Caso Monero: storia ~300 €, ultima candela che apre a 338,8 dopo un buco (fonti mescolate).
 {
   const rows = base(48);
