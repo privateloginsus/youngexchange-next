@@ -27,7 +27,7 @@ async function main() {
   const chart = {
     subscribeCrosshairMove() {}, removeSeries() {}, remove() {}, applyOptions() {},
     priceScale() { return { applyOptions() {} }; },
-    timeScale() { return { applyOptions() {}, scrollToRealTime() {} }; },
+    timeScale() { return { width: () => 536, applyOptions() {}, scrollToRealTime() {}, fitContent() {}, setVisibleLogicalRange() {} }; },
     addSeries(type, options) {
       return {
         type, options, data: [],
@@ -55,7 +55,7 @@ async function main() {
       createChart: () => chart, CrosshairMode: { Normal: 0 }, LineStyle: { Dashed: 0 }, PriceLineSource: { LastBar: 0 },
       PriceScaleMode: { Logarithmic: 1, Normal: 0 }
     },
-    YELivePrices: store, addEventListener() {}, removeEventListener() {},
+    YELivePrices: store, YEPrices: { rate: () => 10, at: () => now, state: () => ({ live: true }), onChange: () => () => {} }, addEventListener() {}, removeEventListener() {},
     fetch: () => new Promise(resolve => { respond = resolve; }),
     YE_HOOKS: { refreshHeader() { header = ctx.YEChart.headerPrice('bitcoin'); } }
   };
@@ -67,7 +67,7 @@ async function main() {
   const start = Math.floor(now / 3600000) * 3600;
   C.show('yeTvMain', { id: 'bitcoin', symbol: 'BTC', ohlc: 'XBTEUR', color: '#ff0000' });
   await new Promise(resolve => setTimeout(resolve, 0));
-  const earlier = Array.from({ length: 57 }, (_, i) => [start - (59 - i) * 3600, 10, 10, 10, 10, 0, 1]);
+  const earlier = Array.from({ length: 147 }, (_, i) => [start - (149 - i) * 3600, 10, 10, 10, 10, 0, 1]);
   respond({ ok: true, json: async () => ({ error: [], result: { XXBTZEUR: [...earlier,
     [start - 7200, 10, 13, 9, 12, 0, 3],
     [start - 3600, 12, 13, 8, 9, 0, 4],
@@ -89,7 +89,7 @@ async function main() {
   assert.equal(state.main.data.at(-1).time, start, 'timestamp in secondi');
   assert.equal(header, state.main.data.at(-1).close, 'prezzo in testata uguale alla serie');
 
-  assert.equal(state.source, 'kraken', 'senza storico server si usano le candele Kraken');
+  assert.equal(state.source, 'kraken', 'storia Kraken lunga e prezzo allineato al server: Kraken');
   tick([{ code: 'BTC', rate: 9.5, at: now + 1000, source: 'kraken' }]);
   await wait();
   assert.equal(state.main.data.at(-1).open, 10, 'il tick conserva l’apertura storica');

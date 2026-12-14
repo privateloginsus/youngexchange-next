@@ -1,0 +1,12 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="ye-pro-chart.css">
+<style>body{background:#03140e;color:#cfe;margin:0;font-family:sans-serif}#yeTvMain{width:900px;height:520px}</style></head>
+<body><div id="yeTvMain"></div><div id="yeChartSummaryMain"></div>
+<script>
+const U='https://vviyfrlvikokmcwhmhys.supabase.co',K='sb_publishable_FnxuSuwQMkEZRw7Q9xK8TA_D1OV4Yri';
+window.sb={rpc:(name,args)=>fetch(U+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:K,'Content-Type':'application/json'},body:JSON.stringify(args)}).then(async r=>({data:await r.json(),error:r.ok?null:{message:'HTTP '+r.status}}))};
+const PR=new Map();window.pricesReady=fetch(U+'/rest/v1/ye_prices?select=currency,eur_rate',{headers:{apikey:K}}).then(r=>r.json()).then(rows=>rows.forEach(r=>PR.set(r.currency,+r.eur_rate)));
+window.YEPrices={rate:c=>PR.get(c)||null,at:()=>Date.now(),state:()=>({live:true}),onChange:()=>()=>{}};
+</script>
+<script src="vendor/lightweight-charts/lightweight-charts.standalone.production.js"></script>
+<script src="ye-coins.js"></script><script src="ye-chart-math.js"></script><script src="ye-pro-chart.js"></script>
+</body></html>

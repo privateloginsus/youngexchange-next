@@ -2,13 +2,13 @@
 // Le pagine termini.html e privacy.html e il footer del sito leggono SOLO da qui.
 // Campo vuoto ("") → sul sito compare "[da inserire]" (la ragione sociale accanto al copyright, se vuota, non compare).
 window.YE_LEGAL_INFO = {
-  ragioneSociale: 'Holding Young Group S.P.A',
-  partitaIvaCodiceFiscale: '11931440017',
-  partitaIvaEuropea: 'IT11931440017',
-  sedeLegale: 'Via Francesco Cigna 96/7, Torino (TO), Italia',
-  numeroRea: 'TO 1251595',
+  ragioneSociale: '',
+  partitaIvaCodiceFiscale: '',
+  partitaIvaEuropea: '',
+  sedeLegale: 'Torino (TO), Italia',
+  numeroRea: '',
   pec: 'youngexchange@pec-dev.it',
-  codiceLei: '815600F1E30AAB016171',
+  codiceLei: '',
   codiceAteco: '62.10.00',
   dataCostituzione: '29 Maggio 2018',
   emailContatti: 'youngexchange@pec-dev.it',

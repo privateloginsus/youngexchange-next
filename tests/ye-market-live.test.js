@@ -37,15 +37,17 @@ async function main() {
     },
     applyOptions() {}
   });
+  let visibleRange = null, fitCount = 0, scaleOptions = null, plotWidth = 536, resizeChart;
   const chart = {
     all: [], subscribeCrosshairMove() {}, removeSeries() {},
     addSeries() { const s = series(); this.all.push(s); return s; },
     priceScale() { return { applyOptions() {} }; },
-    timeScale() { return { applyOptions() {}, scrollToRealTime() {} }; },
+    timeScale() { return { width: () => plotWidth, applyOptions(options) { scaleOptions = options; }, scrollToRealTime() {}, fitContent() { fitCount++; }, setVisibleLogicalRange(range) { visibleRange = range; } }; },
     applyOptions() {}, remove() {}
   };
   let handlers = {}, database = [], requests = [], refreshes = 0, pendingRead = null, poll, chartWatchdog, rpcRows = [], rpcError = null, rpcFailAt = null, rpcJob = null;
   const rpcCalls = [];
+  let krakenAuto = true;
   const sb = {
     from: () => ({ select: () => pendingRead || Promise.resolve({ data: database.map(r => ({ ...r })), error: null }) }),
     rpc(name, args) {
@@ -66,7 +68,7 @@ async function main() {
     setInterval(fn, ms) { if (ms === 60000) poll = fn; if(ms===1000)chartWatchdog=fn; return setInterval(fn, ms); }, clearInterval,
     requestAnimationFrame: fn => setTimeout(fn, 0), cancelAnimationFrame: clearTimeout,
     localStorage: { getItem: () => null, setItem() {} },
-    ResizeObserver: class { observe() {} disconnect() {} },
+    ResizeObserver: class { constructor(cb) { resizeChart = cb; } observe() {} disconnect() {} },
     LightweightCharts: {
       CandlestickSeries: 'candles', HistogramSeries: 'volume', LineSeries: 'line', AreaSeries: 'area',
       createChart: () => chart, CrosshairMode: { Normal: 0 }, LineStyle: { Dashed: 0 },
@@ -75,6 +77,7 @@ async function main() {
     addEventListener() {}, removeEventListener() {},
     fetch: (url, options) => new Promise((resolve, reject) => {
       options.signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+      if (krakenAuto) { resolve({ ok: true, status: 200, json: async () => ({ error: [], result: { X: [] } }) }); return; }
       requests.push({ url, resolve, signal: options.signal });
     }),
     YE_HOOKS: { refreshHeader() { refreshes++; } }
@@ -94,13 +97,13 @@ async function main() {
     const ms = minutes * 60000, last = Math.floor(now / ms) * ms;
     return Array.from({ length: count }, (_, i) => ({ t: new Date(last - (count - 1 - i) * ms).toISOString(), o: price, h: price * 1.004, l: price * 0.996, c: price, n: 5, ...extra }));
   };
-  const answer = (request, data, ok = true, pad = true) => {
+  const answer = (request, data, ok = true, pad = 60) => {
     if (ok && pad && data.result) {
       const key = Object.keys(data.result).find(k => k !== 'last'), rows = data.result[key];
       if (rows && rows.length) {
         const step = Number(new URL(request.url).searchParams.get('interval')) * 60, first = rows[0];
-        data.result[key] = Array.from({ length: Math.max(0, 60 - rows.length) }, (_, i) =>
-          [first[0] - (60 - rows.length - i) * step, first[4], first[4], first[4], first[4], first[5], first[6], 1]).concat(rows);
+        data.result[key] = Array.from({ length: Math.max(0, pad - rows.length) }, (_, i) =>
+          [first[0] - (pad - rows.length - i) * step, first[4], first[4], first[4], first[4], first[5], first[6], 1]).concat(rows);
       }
     }
     request.resolve({ ok, status: ok ? 200 : 503, json: async () => data });
@@ -112,10 +115,20 @@ async function main() {
   assert.equal(P.state().live, true);
   assert.equal(typeof poll, 'function', 'ricarica di sicurezza ogni 60 secondi');
   assert.deepEqual(Object.keys(handlers).sort(), ['DELETE', 'INSERT', 'UPDATE']);
+  tick(row('OLD', 1, now - 3600000));
+  assert.equal(P.state().live, false, 'un asset vecchio resta individuabile');
+  assert.equal(P.marketState().live, true, 'un asset vecchio non ferma il feed globale fresco');
+  now += 5 * 60000;
+  assert.equal(P.marketState().live, false, 'feed globale scaduto dopo cinque minuti');
+  tick(row('BTC', 100, now));
+  assert.equal(P.marketState().live, true, 'la freschezza torna automaticamente al nuovo aggiornamento');
 
   const btc = { id: 'bitcoin', symbol: 'BTC', ohlc: 'XBTEUR', kraken: 'BTC/EUR' };
   // (a) Storico server con almeno 40 candele: fonte unica, niente Kraken.
-  rpcRows = args => args.p_currency === 'BTC' ? candles(args.p_minutes, 50, 100) : [];
+  rpcRows = args => args.p_currency === 'BTC' ? candles(args.p_minutes, 50, 100).concat({
+    t: new Date(Math.floor(now / (args.p_minutes * 60000)) * args.p_minutes * 60000 + args.p_minutes * 120000).toISOString(),
+    o: 1000, h: 1000, l: 1000, c: 1000, n: 1
+  }) : [];
   const preload = C.preload(btc);
   C.show('chart', btc);
   tick(row('BTC', 105));
@@ -123,13 +136,19 @@ async function main() {
   await wait();
   let state = C._state();
   assert.equal(rpcCalls.length, 1, 'il montaggio riusa la richiesta anticipata');
-  assert.equal(requests.length, 0, 'con lo storico server sufficiente Kraken non viene interrogato');
+  assert.equal(state.stats.tried[0].reason, 'short', 'Kraken caricato in parallelo ma senza 150 candele: storico server');
   assert.equal(state.source, 'rpc');
   assert.equal(state.arr.at(-1).c, 105);
   assert.equal(state.arr.at(-1).h, 105);
+  assert.ok(state.arr.every(r => r.t <= Math.floor(now / 3600000) * 3600), 'nessuna candela futura');
   assert.match(summary.innerHTML, /105,00/);
   assert.match(summary.innerHTML, /Volume<\/span><strong>—/, 'volume non disponibile mostrato come trattino');
   assert.ok(refreshes > 0);
+  const beforeReload = fitCount;
+  now += 61000;
+  chartWatchdog();
+  await wait();
+  assert.ok(fitCount > beforeReload, 'ogni ricarica dei dati riadatta il grafico');
 
   tick(row('BTC', 96, now + 1000));
   tick(row('ETH', 25, now + 1000));
@@ -141,8 +160,8 @@ async function main() {
   now += 3600000;
   tick(row('BTC', 104));
   await wait();
-  assert.equal(state.arr.at(-1).o, 100, 'la nuova candela apre alla chiusura precedente');
-  assert.equal(state.arr.at(-2).o, 96);
+  assert.equal(state.arr.at(-1).o, 104, 'la nuova candela apre al primo prezzo osservato');
+  assert.equal(state.arr.at(-2).o, 100);
   assert.equal(state.arr.at(-2).c, 100);
   assert.equal(state.main.data.at(-1).close, 104);
   assert.deepEqual(Array.from(context.YE_CHART_MATH.verifySeries(state.arr, 3600)), [], 'serie continua dopo i tick');
@@ -166,23 +185,42 @@ async function main() {
   assert.ok(state.arr.every(r => r.h < 120), 'nessuna candela disegnata verso il prezzo anomalo');
   assert.ok(rpcCalls.length > before, 'il salto ricarica le candele dal server');
 
-  // (b) Storico server insufficiente: candele Kraken (almeno 60) e nessun prezzo server mescolato.
+  // (b) Kraken con almeno 150 candele e chiusura entro l'1% dal prezzo server: fonte unica Kraken.
   const eth = { id: 'ethereum', symbol: 'ETH', ohlc: 'ETHEUR', kraken: 'ETH/EUR' };
   const start = Math.floor(now / 3600000) * 3600;
   onBarClick({ target: { closest: () => ({ dataset: { act: 'int:60' } }) } });
   await wait();
+  krakenAuto = false;
   C.show('chart', eth);
   await flushJobs();
-  answer(requests.shift(), { error: [], result: { XETHZEUR: [[start, 20, 20.1, 19.9, 20, 0, 1, 4]], last: start } });
+  answer(requests.shift(), { error: [], result: { XETHZEUR: [[start, 25.1, 25.2, 25, 25.1, 0, 1, 4], [start + 7200, 500, 500, 500, 500, 0, 1, 4]], last: start } }, true, 201);
   await wait();
   state = C._state();
   assert.equal(state.source, 'kraken');
-  assert.equal(state.arr.at(-1).c, 20);
-  tick(row('ETH', 21, now + 1000));
+  assert.equal(state.arr.at(-1).c, 25.1);
+  assert.ok(visibleRange.from > 110 && visibleRange.from < 120 && visibleRange.to > 199, 'finestra adattata alla larghezza senza eliminare lo storico');
+  assert.equal(scaleOptions.minBarSpacing, 6);
+  assert.equal(state.arr.length, 200);
+  const beforeResize = fitCount;
+  plotWidth = 256;
+  resizeChart([{ contentRect: { width: 320, height: 300 } }]);
   await wait();
-  assert.equal(state.arr.at(-1).c, 20, 'le candele Kraken non usano il prezzo server');
+  assert.ok(fitCount > beforeResize && visibleRange.from > 150, 'resize ricalcola la finestra');
+  const times = new Set(state.arr.map(r => r.t));
+  assert.ok(state.ma.data.every(r => times.has(r.time)) && state.ema.data.every(r => times.has(r.time)), 'medie senza punti esterni alle candele');
+  plotWidth = 536;
+  assert.doesNotMatch(summary.innerHTML, /Volume<\/span><strong>—/, 'Kraken fornisce il volume');
+  tick(row('ETH', 25.5, now + 1000));
+  await wait();
+  assert.equal(state.arr.at(-1).c, 25.1, 'le candele Kraken non usano il prezzo server');
   tick(row('BTC', 120, now + 1000));
-  assert.equal(state.arr.at(-1).c, 20);
+  assert.equal(state.arr.at(-1).c, 25.1);
+  C.show('chart', eth);
+  await flushJobs();
+  answer(requests.shift(), { error: [], result: { XETHZEUR: [[start, 26, 26.1, 25.9, 26, 0, 1, 4]], last: start } }, true, 150);
+  await wait();
+  assert.equal(state.source, 'line', 'chiusura Kraken oltre l’1% dal prezzo server: niente Kraken');
+  assert.equal(state.stats.tried[0].reason, 'drift');
   tick(row('ETH', 0, now + 1000));
   assert.equal(P.rate('ETH'), null);
   assert.equal(P.codes().includes('ETH'), false);
@@ -210,9 +248,11 @@ async function main() {
   // (c) Né server né Kraken sufficienti: Linea con i punti a 1 minuto.
   tick(row('BTC', 140, now));
   rpcRows = args => args.p_minutes === 1 ? candles(1, 30, 132) : candles(args.p_minutes, 3, 132);
+  krakenAuto = false;
   C.show('chart', btc);
   await flushJobs();
   answer(requests.shift(), {}, false);
+  krakenAuto = true;
   await wait();
   state = C._state();
   assert.equal(state.source, 'line');
@@ -286,8 +326,9 @@ async function main() {
   assert.equal(state.step, 1800);
   assert.equal(state.fallback, true, 'storico server senza volumi');
 
-  // Kraken con meno di 60 candele e server in errore: nessuna candela mescolata, errore e nuovo tentativo.
+  // Kraken con meno di 150 candele e server in errore: nessuna candela mescolata, errore e nuovo tentativo.
   rpcError = { message: 'Servizio non disponibile' };
+  krakenAuto = false;
   C.show('chart', btc);
   await flushJobs();
   const shortHistory = Array.from({ length: 19 }, (_, i) => [Math.floor(now / 1800000) * 1800 - (18 - i) * 1800, 2, 2, 2, 2, 0, 1, 3]);
@@ -296,6 +337,7 @@ async function main() {
   assert.match(msg.textContent, /temporaneamente non disponibile/);
   rpcError = null;
   now += 6000;
+  krakenAuto = true;
   chartWatchdog();
   await wait();
   assert.equal(state.source, 'rpc', 'la RPC viene ritentata dopo un errore');
@@ -337,10 +379,11 @@ async function main() {
   L.start();
   socket.onopen();
   rpcRows = [];
+  krakenAuto = false;
   C.show('chart', eth);
   await flushJobs();
   const hour = Math.floor(now / 3600000) * 3600;
-  answer(requests.shift(), { error: [], result: { XETHZEUR: [[hour, 30, 30.2, 29.8, 30, 0, 1, 4]], last: hour } });
+  answer(requests.shift(), { error: [], result: { XETHZEUR: [[hour, 30, 30.2, 29.8, 30, 0, 1, 4]], last: hour } }, true, 150);
   const marketTick = rate => socket.onmessage({ data: JSON.stringify({ channel: 'ticker', data: [{ symbol: 'ETH/EUR', last: rate, change_pct: 2 }] }) });
   marketTick(31);
   await wait();

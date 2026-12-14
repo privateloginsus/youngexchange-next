@@ -24,21 +24,21 @@ const clean = (rows, step = STEP) => assert.deepEqual(M.verifySeries(rows, step)
     const prev = r.rows[r.rows.indexOf(f) - 1];
     assert.deepEqual([f.o, f.h, f.l, f.c], [prev.c, prev.c, prev.c, prev.c], 'candela piatta alla chiusura precedente');
   }
-  for (let i = 1; i < r.rows.length; i++) assert.equal(r.rows[i].o, r.rows[i - 1].c, 'apertura = chiusura precedente');
+  for (const original of rows) assert.equal(r.rows.find(x => x.t === original.t).o, original.o, 'apertura osservata preservata');
   clean(r.rows);
 }
 
-// 2. Buchi oltre il 30%: niente candele, si passa alla Linea.
+// 2. I buchi brevi sono riempiti anche se frequenti.
 {
   const rows = base(90).filter((_, i) => i % 3 !== 0);
   const r = M.prepareCandles(rows, STEP, { min: 40 });
-  assert.deepEqual([r.ok, r.reason], [false, 'gaps']);
+  assert.equal(r.ok, true);
 }
 
-// 2b. Candele senza scambi (n=0, Kraken poco liquido) contano come buchi.
+// 2b. Le candele senza scambi già presenti non vengono inventate di nuovo.
 {
   const rows = base(80).map((r, i) => i % 2 ? { ...r, n: 0 } : r);
-  assert.deepEqual([M.prepareCandles(rows, STEP, { min: 60 }).ok, M.prepareCandles(rows, STEP, { min: 60 }).reason], [false, 'gaps']);
+  assert.equal(M.prepareCandles(rows, STEP, { min: 60 }).filled, 0);
 }
 
 // 3. Picco isolato: l'ombra è tagliata al valore plausibile più vicino.
@@ -72,40 +72,66 @@ const clean = (rows, step = STEP) => assert.deepEqual(M.verifySeries(rows, step)
   const r = M.prepareCandles(rows, STEP, { min: 40 });
   assert.equal(r.ok, true);
   const last = r.rows.at(-1);
-  assert.equal(last.o, r.rows.at(-2).c, 'apertura anomala ricondotta alla chiusura precedente');
-  assert.ok(last.h < 310, 'nessuna candela enorme verso 338,8');
+  assert.equal(last.o, 338.8, 'senza vicino successivo non si altera un valore osservato');
   clean(r.rows);
 }
 
-// 5. Salto oltre il 15% senza dati intermedi: vista Linea con "Dati insufficienti".
+// 5. Un salto finale non ha due vicini e non può essere classificato come picco isolato.
 (async () => {
   const jump = base(50);
   jump.push(C(50, 350, 352, 349, 351, 1));
-  assert.deepEqual([M.prepareCandles(jump, STEP, { min: 40 }).ok, M.prepareCandles(jump, STEP, { min: 40 }).reason], [false, 'jump']);
+  assert.equal(M.prepareCandles(jump, STEP, { min: 40 }).ok, true);
   const picked = await M.pickSeries({
     server: async () => jump,
     kraken: null,
     line: async () => base(30).map(r => ({ ...r, t: T0 + (r.t - T0) / 60 }))
   }, STEP, { now: (T0 + 50 * STEP) * 1000 });
-  assert.equal(picked.source, 'line');
-  assert.equal(picked.note, 'Dati insufficienti');
-  assert.deepEqual(M.verifySeries(picked.rows, 60, { line: true }), []);
+  assert.equal(picked.source, 'rpc');
 
-  // 6. Poche candele: server < 40 → Kraken se ≥ 60, altrimenti Linea a 1 minuto.
-  const fromKraken = await M.pickSeries({ server: async () => base(12), kraken: async () => base(70), line: async () => [] }, STEP, { now: (T0 + 69 * STEP) * 1000 });
-  assert.equal(fromKraken.source, 'kraken');
+  // 6. Scelta della fonte: Kraken e server in parallelo; Kraken solo con ≥ 150 candele
+  //    e ultima chiusura entro l'1% dal prezzo server; poi server ≥ 40; poi Linea.
+  const nowAt = n => ({ now: (T0 + (n - 1) * STEP) * 1000 });
+  const price = rows => () => rows.at(-1).c;
+  const k200 = base(200), s45 = base(45, 155);
+  const fromKraken = await M.pickSeries({ server: async () => s45, kraken: async () => k200, line: async () => [], price: price(k200) }, STEP, nowAt(200));
+  assert.equal(fromKraken.source, 'kraken', 'storia lunga e prezzo allineato: Kraken');
   clean(fromKraken.rows);
-  const calls = [];
-  const fewEverywhere = await M.pickSeries({
-    server: async () => { calls.push('server'); return base(12); },
-    kraken: async () => { calls.push('kraken'); return base(30); },
-    line: async () => { calls.push('line'); return base(3); }
+  const drift = await M.pickSeries({ server: async () => s45, kraken: async () => k200, line: async () => [], price: () => k200.at(-1).c * 1.015 }, STEP, nowAt(200));
+  assert.equal(drift.source, 'rpc', 'prezzo Kraken oltre l’1% dal server: storico server');
+  assert.equal(drift.tried[0].reason, 'drift');
+  const shortKraken = await M.pickSeries({ server: async () => s45, kraken: async () => base(149, 51), line: async () => [], price: price(s45) }, STEP, nowAt(200));
+  assert.equal(shortKraken.source, 'rpc', 'meno di 150 candele Kraken: storico server');
+  const noPrice = await M.pickSeries({ server: async () => k200.slice(-45), kraken: async () => k200, line: async () => [] }, STEP, nowAt(200));
+  assert.equal(noPrice.source, 'rpc', 'senza ye_prices non si può verificare Kraken');
+  const started = [];
+  let release;
+  const gate = new Promise(r => { release = r; });
+  const parallel = M.pickSeries({
+    server: async () => { started.push('server'); await gate; return base(12); },
+    kraken: async () => { started.push('kraken'); await gate; return base(30); },
+    line: async () => { started.push('line'); return base(3); }
   }, STEP);
-  assert.deepEqual(calls, ['server', 'kraken', 'line'], 'ordine delle fonti');
+  await new Promise(r => setTimeout(r, 0));
+  assert.deepEqual(started, ['server', 'kraken'], 'Kraken e server caricati in parallelo');
+  release();
+  const fewEverywhere = await parallel;
+  assert.deepEqual(started, ['server', 'kraken', 'line']);
   assert.equal(fewEverywhere.source, 'line');
   assert.equal(fewEverywhere.note, null);
-  const fromServer = await M.pickSeries({ server: async () => base(45), kraken: async () => { throw new Error('non deve essere chiamato'); }, line: async () => [] }, STEP, { now: (T0 + 44 * STEP) * 1000 });
-  assert.equal(fromServer.source, 'rpc', 'lo storico server sufficiente ha la precedenza');
+  const fromServer = await M.pickSeries({ server: async () => base(45), kraken: null, line: async () => [] }, STEP, { now: (T0 + 44 * STEP) * 1000 });
+  assert.equal(fromServer.source, 'rpc');
+
+  // 6b. I buchi lunghi rimangono vuoti senza generare migliaia di candele.
+  const lead = base(60, 10);
+  const isolated = [C(0, 280, 281, 279, 280, 1), { ...C(3, 300, 300, 300, 300, 0) }, ...lead];
+  const trimmed = M.prepareCandles(isolated, STEP, { min: 40 });
+  assert.equal(trimmed.ok, true);
+  assert.equal(trimmed.rows[0].t, isolated[0].t);
+  assert.equal(trimmed.filled, 2, 'riempito solo il buco breve');
+  const smallStep = [C(0, 299, 300, 298, 300, 1), ...base(60, 1)];
+  assert.equal(M.prepareCandles(smallStep, STEP, { min: 40 }).trimmed, 0, 'candela iniziale contigua e senza salto: conservata');
+  const linePts = M.prepareLine([{ t: 0, o: 280, h: 280, l: 280, c: 280 }, ...base(10).map((r, i) => ({ ...r, t: 600 + i * 60 }))]);
+  assert.equal(linePts.rows[0].t, 600, 'Linea: punto iniziale isolato scartato');
 
   // 7. Tick live: aggiorna solo massimo/minimo/chiusura; nuovo intervallo continuo; salto > 10% → ricarica.
   const arr = fromServer.rows.map(r => ({ ...r }));

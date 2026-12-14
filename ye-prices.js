@@ -200,9 +200,17 @@
   function rate(code) { const r = rows.get(String(code || '').toUpperCase()); return code === 'EUR' && !r ? 1 : r ? r.rate : null; }
   function at(code) { const r = rows.get(String(code || '').toUpperCase()); return r ? r.at : null; }
   function history(code) { return (historyRows.get(String(code || '').toUpperCase()) || []).map(r => ({ ...r })); }
-  function state() {
-    const f = freshness([...rows.values()], null, serverNow());
+  function state(enabled) {
+    const f = freshness([...rows.values()], enabled, serverNow());
     return Object.assign(f, { loaded, offset: 0, text: loaded || rows.size ? statusText(f.live) : 'Caricamento mercati', newestLocal: toLocal(f.newest), oldestLocal: toLocal(f.oldest) });
+  }
+  function marketState(enabled) {
+    const set = enabled && enabled.length ? new Set(enabled.map(c => String(c).toUpperCase())) : null;
+    const eligible = [...rows.values()].filter(r => r.code !== 'EUR' && (!set || set.has(r.code)) && r.at != null);
+    const newest = eligible.length ? Math.max(...eligible.map(r => r.at)) : null;
+    const age = newest == null ? null : Math.max(0, serverNow() - newest), live = age != null && age < STALE_MS;
+    return { ...state(enabled), newest, newestLocal: newest, age, live,
+      text: loaded || rows.size ? statusText(live) : 'Caricamento mercati' };
   }
   function onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); }
   // Lampeggio di 600 ms: verde se il prezzo sale, rosso se scende.
@@ -217,7 +225,7 @@
 
   return Object.assign({}, pure, {
     init(c) { cfg = c; },
-    start, stop, load, rate, at, history, state, onChange, flash, serverNow, toLocal,
+    start, stop, load, rate, at, history, state, marketState, onChange, flash, serverNow, toLocal,
     loaded: () => loaded,
     codes: () => [...rows.keys()]
   });

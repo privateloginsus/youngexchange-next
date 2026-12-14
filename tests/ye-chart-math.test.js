@@ -15,6 +15,7 @@ eq(M.fromKrakenWs({interval_begin:'2026-12-02T15:07:00.000000000Z',open:2,high:3
 eq(M.fromKrakenWs({open:1}),null,'WS: senza interval_begin scartato');
 eq(M.fromPriceCandle({t:'2026-12-02T15:07:00Z',o:'2',h:'3',l:'1',c:'2.5',n:12}),{...C(Date.parse('2026-12-02T15:07:00Z')/1000,2,3,1,2.5,null),n:12},'RPC: timestamptz e OHLC senza volume');
 eq(M.fromPriceCandle({t:'non valida',o:2,h:3,l:1,c:2}),null,'RPC: timestamp non valido scartato');
+eq(M.fromPriceCandle({t:1796169600000,o:2,h:3,l:1,c:2}).t,1796169600,'RPC: timestamp millisecondi convertito in secondi');
 eq(M.fromCoinGecko([60000,1,2,0.5,1.5]),C(60,1,2,0.5,1.5,0),'CoinGecko: ms → s, volume 0');
 
 const a=[];
@@ -44,6 +45,35 @@ eq(M.ema([C(1,1,1,1,1)],3),[],'EMA: dati insufficienti');
 eq(M.decimalsOf([C(1,55146.7,55150,55100,55120)]),2,'Decimali: BTC → 2');
 eq(M.decimalsOf([C(1,0.9204,0.9205,0.9201,0.92)]),4,'Decimali: stablecoin → 4');
 eq([0,1,2,3,4,5,6,9].map(M.backoffDelay),[1000,2000,4000,8000,16000,30000,30000,30000],'Backoff 1s…30s');
+
+{
+ const start=1796169600,step=1800;
+ const p=(t,c)=>({t,o:c,h:c,l:c,c,v:null});
+ const raw=[p((start+40)*1000,101),p(start+10,100),p(start+10,100),p(start+step+2,102)];
+ const built=M.buildCandles(raw,step);
+ eq(built.rows.map(r=>[r.t,r.o,r.h,r.l,r.c]),[[start,100,101,100,101],[start+step,102,102,102,102]],'bucket, millisecondi, secondi e duplicati');
+ const ticks=[];
+ M.applyTick(ticks,100,(start+1)*1000,step);
+ M.applyTick(ticks,101,(start+5)*1000,step);
+ M.applyTick(ticks,99,(start+15)*1000,step);
+ eq(ticks.map(r=>[r.t,r.o,r.h,r.l,r.c]),[[start,100,101,99,99]],'più tick nello stesso bucket');
+ M.applyTick(ticks,100,(start+step+5)*1000,step);
+ eq(ticks.map(r=>r.t),[start,start+step],'nuovo tick nel bucket successivo');
+ const gaps=M.buildCandles([p(start,1),p(start+3*step,1),p(start+100*step,1)],step);
+ eq(gaps.rows.map(r=>r.t),[start,start+step,start+2*step,start+3*step,start+100*step],'riempie solo buchi brevi');
+ const spikes=M.buildCandles([p(start,1),p(start+step,.945),p(start+2*step,1)],step,{stable:true});
+ eq(spikes.rows.map(r=>r.c),[1,1,1],'picco isolato stablecoin filtrato');
+ const dai=M.buildCandles([p(start,.93),p(start+step,.945),p(start+2*step,.93)],step,{stable:true});
+ eq(dai.rows.map(r=>r.c),[.93,.93,.93],'picco DAI isolato filtrato');
+ const volatility=M.buildCandles([p(start,1),p(start+step,1.1),p(start+2*step,1.2)],step);
+ eq(volatility.rows.map(r=>r.c),[1,1.1,1.2],'trend reale non filtrato');
+ const old=JSON.stringify(raw);
+ M.buildCandles(raw,step);
+ eq(JSON.stringify(raw),old,'costruzione pura: dati originali invariati');
+ const distant=[p(start,1)];
+ M.applyTick(distant,1,(start+100*step)*1000,step);
+ eq(distant.map(r=>r.t),[start,start+100*step],'tick dopo buco lungo senza candele in eccesso');
+}
 
 if(failed){console.log('\n'+failed+' test falliti');process.exit(1)}
 console.log('\nTutti i test superati');

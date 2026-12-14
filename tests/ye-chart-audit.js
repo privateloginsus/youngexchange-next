@@ -1,7 +1,9 @@
 // Audit dei grafici su tutti gli asset attivi e sugli intervalli 5m, 30m, 1H, 4H, 1G.
 // Usa la stessa scelta della fonte del sito (YE_CHART_MATH.pickSeries).
 //   node tests/ye-chart-audit.js          dati simulati (nessuna rete)
-//   node tests/ye-chart-audit.js --live   dati reali: ye_price_candles + Kraken REST.
+//   node tests/ye-chart-audit.js --live   dati reali: ye_price_candles + Kraken REST + ye_prices.
+//   --diagnostic stampa gli stadi della pipeline DAI a 30 minuti.
+//   Filtri facoltativi: --assets=BTC,ETH  --intervals=30,60,240
 //     Elenco asset da ye_list_assets() se è impostato YE_ACCESS_TOKEN (JWT di un
 //     utente), altrimenti dai codici attivi della tabella pubblica ye_prices.
 // Esce con codice 1 solo se ci sono problemi che dipendono dal codice.
@@ -12,7 +14,11 @@ const M = require('../ye-chart-math.js');
 
 const ROOT = path.join(__dirname, '..');
 const LIVE = process.argv.includes('--live');
-const INTERVALS = [[5, '5m'], [30, '30m'], [60, '1H'], [240, '4H'], [1440, '1G']];
+const ALL_INTERVALS = [[5, '5m'], [30, '30m'], [60, '1H'], [240, '4H'], [1440, '1G']];
+const arg = name => { const a = process.argv.find(x => x.startsWith('--' + name + '=')); return a ? a.split('=')[1].split(',').filter(Boolean) : null; };
+const ONLY_ASSETS = arg('assets') && arg('assets').map(x => x.toUpperCase());
+const DIAGNOSTIC = process.argv.includes('--diagnostic');
+const INTERVALS = arg('intervals') ? ALL_INTERVALS.filter(([m]) => arg('intervals').includes(String(m))) : ALL_INTERVALS;
 const SOURCE_LABEL = { rpc: 'server', kraken: 'Kraken', line: 'linea' };
 
 function catalog() {
@@ -44,6 +50,10 @@ async function liveAssets(cfg) {
   const rows = await rest(cfg, '/rest/v1/ye_prices?select=currency,eur_rate');
   return { from: 'ye_prices (imposta YE_ACCESS_TOKEN per usare ye_list_assets)', codes: rows.filter(r => Number(r.eur_rate) > 0).map(r => String(r.currency).toUpperCase()).filter(c => c !== 'EUR').sort() };
 }
+async function livePrices(cfg) {
+  const rows = await rest(cfg, '/rest/v1/ye_prices?select=currency,eur_rate,updated_at');
+  return new Map(rows.map(r => [String(r.currency).toUpperCase(), { rate: Number(r.eur_rate), at: Date.parse(r.updated_at) }]));
+}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let krakenAt = 0;
 async function kraken(pair, minutes) {
@@ -58,11 +68,12 @@ async function kraken(pair, minutes) {
   for (const raw of key ? j.result[key] : []) { const r = M.fromKrakenRest(raw); if (r) M.upsert(out, r); }
   return out;
 }
-function liveSource(cfg) {
+function liveSource(cfg, prices) {
   const candles = async (code, minutes, limit) => {
     const rows = await rest(cfg, '/rest/v1/rpc/ye_price_candles', { p_currency: code, p_minutes: minutes, p_limit: limit });
+    if (DIAGNOSTIC && code === 'DAI' && minutes === 30 && limit === 300) describe('grezzi', rows);
     const out = [];
-    for (const raw of rows) { const r = M.fromPriceCandle(raw); if (r) M.upsert(out, r); }
+    for (const raw of rows) { const r = M.fromPriceCandle(raw); if (r) out.push(r); }
     return out;
   };
   return (code, minutes) => {
@@ -70,9 +81,24 @@ function liveSource(cfg) {
     return {
       server: () => candles(code, minutes, 300),
       kraken: pair ? () => kraken(pair, minutes) : null,
-      line: () => candles(code, 1, M.LIMITS.line)
+      line: () => candles(code, 1, M.LIMITS.line),
+      price: () => prices.get(code)?.rate || null,
+      priceAt: () => prices.get(code)?.at
     };
   };
+}
+function describe(stage, rows) {
+  const raw = rows.map(r => r.t);
+  const times = raw.map(t => typeof t === 'string' ? Date.parse(t) / 1000 : Number(t) >= 1e11 ? Number(t) / 1000 : Number(t));
+  const deltas = times.slice(1).map((t, i) => t - times[i]);
+  console.log('\nDAI 30m ' + stage + ': ' + JSON.stringify({
+    count: rows.length, first: times.length ? new Date(times[0] * 1000).toISOString() : null,
+    last: times.length ? new Date(times.at(-1) * 1000).toISOString() : null,
+    duplicates: times.length - new Set(times).size,
+    order: deltas.every(d => d > 0) ? 'crescente' : deltas.every(d => d < 0) ? 'decrescente' : 'misto',
+    units: [...new Set(raw.map(t => typeof t === 'string' ? 'ISO' : Number(t) >= 1e11 ? 'ms' : 's'))],
+    intervalsSeconds: [...new Set(deltas)].sort((a, b) => a - b)
+  }));
 }
 
 // ---------- dati simulati (deterministici) ----------
@@ -104,7 +130,9 @@ function simulatedSource(now) {
     return {
       server: async () => server(),
       kraken: pair ? async () => walk(seed + 7, scenario === 'empty' ? 10 : 300, step, endT, 100).map(r => ({ ...r, v: 1 })) : null,
-      line: async () => walk(seed + 13, scenario === 'empty' ? 0 : 200, 60, Math.floor(now / 60000) * 60, 100)
+      line: async () => walk(seed + 13, scenario === 'empty' ? 0 : 200, 60, Math.floor(now / 60000) * 60, 100),
+      // Prezzo server: allineato a Kraken salvo nello scenario 'jump' (fonti divergenti).
+      price: () => pair && scenario !== 'jump' ? walk(seed + 7, 300, step, endT, 100).at(-1).c : null
     };
   };
 }
@@ -118,6 +146,8 @@ function dataReason(res, code) {
     else if (t.reason === 'gaps') parts.push(name + ' con troppi buchi');
     else if (t.reason === 'jump') parts.push(name + ' con salto senza dati intermedi');
     else if (t.reason === 'error') parts.push(name + ' non disponibile (' + t.error.message + ')');
+    else if (t.reason === 'drift') parts.push(name + ' a ' + (t.drift * 100).toFixed(1) + '% dal prezzo server');
+    else if (t.reason === 'price') parts.push(name + ' senza prezzo server di confronto');
   }
   if (!meta(code).ohlc) parts.push('nessuna coppia EUR su Kraken');
   if (!res.rows.length) parts.push('nessun punto a 1 minuto');
@@ -129,19 +159,42 @@ async function main() {
   if (LIVE) {
     const cfg = liveConfig();
     ({ codes, from } = await liveAssets(cfg));
-    source = liveSource(cfg);
+    source = liveSource(cfg, await livePrices(cfg));
   } else {
     codes = coins.map(c => c.symbol.toUpperCase());
     from = 'catalogo ye-coins.js (simulazione di ye_list_assets)';
     source = simulatedSource(now);
   }
+  if (ONLY_ASSETS) codes = codes.filter(c => ONLY_ASSETS.includes(c));
   console.log('Audit grafici · ' + (LIVE ? 'dati reali' : 'dati simulati') + ' · asset da ' + from + ' · ' + codes.length + ' asset\n');
   const rows = [], codeIssues = [], dataIssues = [];
   for (const [index, code] of codes.entries()) {
     for (const [minutes, label] of INTERVALS) {
       let res, outcome, detail = '';
       try {
-        res = await M.pickSeries(source(code, minutes, index), minutes * 60, { now });
+        const get = source(code, minutes, index);
+        const diagnostic = DIAGNOSTIC && code === 'DAI' && minutes === 30 ? describe : null;
+        res = await M.pickSeries(get, minutes * 60, { now, stable: !!meta(code).stable, diagnostic });
+        if (diagnostic && res) {
+          if (res.source === 'rpc') {
+            const rate = get.price();
+            const at = get.priceAt ? get.priceAt() : now;
+            if (rate > 0 && Number.isFinite(at)) M.applyTick(res.rows, rate, at, res.step);
+          } else if (LIVE && res.source === 'kraken') {
+            try {
+              const response = await fetch('https://api.kraken.com/0/public/Ticker?pair=' + encodeURIComponent(meta(code).ohlc));
+              const ticker = await response.json();
+              if (!response.ok || ticker.error && ticker.error.length) throw new Error('ticker Kraken non disponibile');
+              const key = Object.keys(ticker.result || {})[0], rate = Number(key && ticker.result[key].c[0]);
+              if (!(rate > 0)) throw new Error('ticker Kraken non valido');
+              M.applyTick(res.rows, rate, Date.now(), res.step);
+            } catch (e) {
+              console.warn('Diagnostica tick live non disponibile: ' + e.message);
+            }
+          }
+          res.count = res.rows.length;
+          describe('unione tick live (' + res.source + ')', res.rows);
+        }
       } catch (e) {
         res = null;
         outcome = 'DA CONTROLLARE';
@@ -152,14 +205,19 @@ async function main() {
         const problems = M.verifySeries(res.rows, res.step, { line: res.source === 'line' });
         if (problems.length) { outcome = 'DA CONTROLLARE'; detail = 'codice: ' + problems.slice(0, 3).join(', '); codeIssues.push([code, label, detail]); }
         else if (res.source === 'line') { outcome = 'DA CONTROLLARE'; detail = 'dati: ' + dataReason(res, code) + (res.note ? ' → ' + res.note : ''); dataIssues.push([code, label, detail]); }
+        else if (res.rows.length && res.rows.at(-1).t < Math.floor(now / 1000 / res.step) * res.step - res.step) {
+          outcome = 'DA CONTROLLARE'; detail = 'dati: storico non aggiornato'; dataIssues.push([code, label, detail]);
+        }
         else outcome = 'OK';
       }
-      rows.push([code, label, res ? SOURCE_LABEL[res.source] : '—', res ? res.count : 0, res ? res.filled : 0, res ? res.clipped : 0, outcome]);
+      const why = res ? res.tried.filter(t => t.reason !== 'ok').map(t => SOURCE_LABEL[t.source] + ': ' + (t.reason === 'drift' ? 'scarto ' + (t.drift * 100).toFixed(1) + '%' : t.reason === 'short' ? t.count + ' candele' : t.reason === 'gaps' ? 'buchi' : t.reason === 'jump' ? 'salto' : t.reason === 'price' ? 'senza prezzo' : 'errore')).join(', ') : '';
+      const mean = res && res.rows.length > 1 ? ((res.rows.at(-1).t - res.rows[0].t) / (res.rows.length - 1) / 60).toFixed(1) : '—';
+      rows.push([code, label, res ? SOURCE_LABEL[res.source] : '—', res ? res.count : 0, res ? res.filled : 0, res ? res.clipped : 0, outcome, why, mean]);
       if (LIVE) process.stdout.write('.');
     }
   }
   if (LIVE) process.stdout.write('\n\n');
-  const head = ['Asset', 'Intervallo', 'Fonte', 'Candele', 'Buchi riempiti', 'Anomale tagliate', 'Esito'];
+  const head = ['Asset', 'Intervallo', 'Fonte', 'Candele', 'Buchi riempiti', 'Anomale tagliate', 'Esito', 'Fonti scartate', 'Media min'];
   const width = head.map((h, i) => Math.max(h.length, ...rows.map(r => String(r[i]).length)));
   const line = r => r.map((v, i) => String(v).padEnd(width[i])).join(' │ ');
   console.log(line(head));

@@ -145,11 +145,12 @@ function yeSyncQuotes(changes=[]){
  }else if(old)delete old.current_price}
 }
 function yeMarketCount(){const store=window.YELivePrices||window.YEPrices;return store?store.codes().filter(c=>c!=='EUR'&&store.rate(c)>0).length:0}
-const yePxLive=()=>{const store=window.YELivePrices||window.YEPrices;return !!(store&&store.state().live)};
-// Stato live: tick Kraken recente o prezzi del server aggiornati.
+const yeServerState=()=>window.YEPrices?(YEPrices.marketState||YEPrices.state)(assets.filter(a=>a.available!==false).map(a=>a.symbol)):null;
+const yePxLive=()=>!!yeServerState()?.live;
+// Stato live basato su updated_at dei prezzi server.
 function yeMarketStatus(){
- const el=$('marketStatus'),store=window.YELivePrices||window.YEPrices;if(!el||!store)return;
- const s=store.state(),box=el.closest('.market-status'),dot=box&&box.querySelector('.dot');
+ const el=$('marketStatus'),s=yeServerState();if(!el||!s)return;
+ const box=el.closest('.market-status'),dot=box&&box.querySelector('.dot');
  if(el.textContent!==s.text)el.textContent=s.text;
  if(dot){const waiting=s.text==='Caricamento mercati'||s.text==='Dati di mercato in aggiornamento';dot.classList.toggle('is-late',!waiting&&!s.live);dot.classList.toggle('is-wait',waiting)}
  if(box){const t=s.text+(s.oldest?' · prezzo più vecchio: ore '+new Date(s.oldest).toLocaleTimeString('it-IT'):'');if(box.title!==t){box.title=t;box.setAttribute('aria-label',t)}}
@@ -183,12 +184,13 @@ window.YE_HOOKS={refreshHeader(){
 }};
 function yeMarketRefreshUI(){
  if(!session||document.hidden)return;
- const stale=!yePxLive();
+ const state=yeServerState(),stale=!!(state&&state.age!=null&&state.age>=5*60*1000);
  yeMarketStatus();
  document.querySelectorAll('[data-ye-stale]').forEach(el=>{el.hidden=!stale});
  yeHeatClock();
  // Al cambio di stato del feed i calcoli vengono sospesi/riattivati subito.
- if(stale!==yeLastStale){yeLastStale=stale;if($('yeToolOut'))yeToolsRecalc()}
+ const toolStale=yeStaleNow();
+ if(toolStale!==yeLastStale){yeLastStale=toolStale;if($('yeToolOut'))yeToolsRecalc()}
  if(window.YEWallet)YEWallet.onTick();
  if(!yeMarketDirty)return;yeMarketDirty=false;
  const key=location.hash.slice(1).split('?')[0]||'dashboard';
@@ -363,12 +365,17 @@ function yeBindMarkets(){
 }
 // ===== Pannello "Strumenti di mercato": convertitore, profitto/perdita, obiettivo =====
 // Calcoli in ye-tools-calc.js (precisione decimale, testati). Prezzi: gli stessi
-// del pannello Mercati; con feed fermo da oltre 30 s i calcoli sono sospesi.
+// del pannello Mercati; con prezzi server vecchi oltre 5 minuti i calcoli sono sospesi.
 const YC=window.YE_CALC;
 const TM=window.YE_TREND_MATH;
 let yeTool='conv',yeLastStale=false;
 const yeToolState={conv:{amount:'',from:'EUR',to:'BTC'},pnl:{coin:'BTC',qty:'',buy:'',sell:'',fee:'0,1',sellTouched:false},target:{coin:'BTC',pct:'',price:'',spend:''}};
-const yeStaleNow=()=>!yePxLive();
+const yeStaleNow=()=>{
+ const store=window.YEPrices,s=yeToolState[yeTool];
+ if(!store||!yePxLive())return true;
+ const symbols=yeTool==='conv'?[s.from,s.to]:[s.coin];
+ return symbols.some(code=>{if(code==='EUR')return false;const at=store.at(code);return at==null||Date.now()-at>=5*60*1000});
+};
 function yeDecimals(sym){
  if(sym==='EUR')return 2;if(sym==='BTC')return 8;if(sym==='ETH')return 6;
  const a=assets.find(x=>x.symbol===sym);
@@ -2044,7 +2051,7 @@ async function yeGetOhlc(assetId){
   }finally{clearTimeout(timer)}
  })();yeOhlcInFlight.set(assetId,job);try{return await job}finally{yeOhlcInFlight.delete(assetId)}
 }
-function yeUpdateFooterLive(){const el=$('yeFooterQuotes');if(!el)return;const store=window.YELivePrices||window.YEPrices,s=store?store.state():null,live=!!(s&&s.live);el.textContent=!s||s.text==='Caricamento mercati'||s.text==='Dati di mercato in aggiornamento'?'Quotazioni in aggiornamento':live?'Quotazioni in tempo reale':'Quotazioni in ritardo';el.classList.toggle('ye-live',live)}
+function yeUpdateFooterLive(){const el=$('yeFooterQuotes');if(!el)return;const s=yeServerState(),live=!!(s&&s.live);el.textContent=!s||s.text==='Caricamento mercati'||s.text==='Dati di mercato in aggiornamento'?'Quotazioni in aggiornamento':live?'Quotazioni in tempo reale':'Quotazioni in ritardo';el.classList.toggle('ye-live',live)}
 setInterval(yeUpdateFooterLive,2000);
 function yeChartControls(id){return `<div class="ye-chart-controls" data-chart="${id}"><div class="ye-timeframes">${[['1','1m'],['5','5m'],['15','15m'],['30','30m'],['60','1H'],['240','4H'],['1440','1G']].map(([v,l])=>`<button type="button" data-interval="${v}" class="${v==='60'?'is-on':''}">${l}</button>`).join('')}</div><div class="ye-chart-tools"><button type="button" data-ma="toggle" class="is-on" title="Mostra/nascondi media mobile">MA20</button><button type="button" data-cross="1" class="is-on" title="Mirino e valori candela">⊕</button><button type="button" data-zoom="in" title="Ingrandisci">＋</button><button type="button" data-zoom="out" title="Riduci">－</button><button type="button" data-live="1">● LIVE</button><button type="button" data-fullscreen="1" title="Schermo intero">⛶</button></div></div>`}
 function yeMarketTitle(){const el=$('yeMarketChartTitle');if(el)el.textContent=(assets.find(a=>a.id===selected)?.name||'Asset')+' · grafico a candele'}

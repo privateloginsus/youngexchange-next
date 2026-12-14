@@ -89,7 +89,7 @@ function createChart(){
   layout:{background:{type:'solid',color:'rgba(0,0,0,0)'},textColor:'#8fb0a0',fontFamily:"'DM Sans',system-ui,sans-serif",fontSize:11,attributionLogo:false},
   grid:{vertLines:{color:'rgba(120,170,148,.055)'},horzLines:{color:'rgba(120,170,148,.055)'}},
   rightPriceScale:{borderVisible:false,scaleMargins:{top:.1,bottom:.24},minimumWidth:64},
-  timeScale:{borderVisible:false,timeVisible:true,secondsVisible:false,rightOffset:6,barSpacing:10,minBarSpacing:2,tickMarkFormatter:tickFmt},
+  timeScale:{borderVisible:false,timeVisible:true,secondsVisible:false,rightOffset:5,barSpacing:10,minBarSpacing:6,fixLeftEdge:false,tickMarkFormatter:tickFmt},
   localization:{locale:'it-IT',timeFormatter:t=>(S&&S.step>=86400?dtf.fullD:dtf.full).format(new Date(t*1000))},
   crosshair:{mode:LW.CrosshairMode.Normal,
    vertLine:{color:'rgba(190,255,225,.32)',style:LW.LineStyle.Dashed,labelBackgroundColor:'#0d5a40'},
@@ -138,10 +138,16 @@ function applyScaleOptions(){
  S.chart.applyOptions({timeScale:{timeVisible:S.step<86400}});
 }
 function fitView(){
- const w=S.chartEl.clientWidth||600;
+ const ts=S.chart.timeScale(),count=S.arr.length,width=ts.width();
  S.chart.priceScale('right').applyOptions({autoScale:true});
- S.chart.timeScale().applyOptions({barSpacing:Math.max(6,Math.min(14,w/70))});
- S.chart.timeScale().scrollToRealTime();
+ if(!count||width<=0)return;
+ ts.fitContent();
+ ts.applyOptions({rightOffset:5,minBarSpacing:6,maxBarSpacing:width});
+ if(count===1){ts.setVisibleLogicalRange({from:-.5,to:.5});return}
+ // Riserva il 3% per lato ai centri delle barre, mantenendo almeno 6 px tra loro.
+ const visible=Math.min(count,160,Math.max(2,Math.floor(width*.94/6)+1));
+ const padding=(visible-1)*.03/.94;
+ ts.setVisibleLogicalRange({from:count-visible+.5-padding,to:count-1-.5+padding});
 }
 
 const barOf=(r,type)=>{
@@ -230,16 +236,37 @@ async function getJson(url,timeout=10000,control){
  try{const r=await fetch(url,{signal:ctrl.signal,cache:'no-store',headers:{accept:'application/json'}});if(!r.ok)throw Error('HTTP '+r.status);return await r.json()}
  finally{clearTimeout(timer);control.ctrls.delete(ctrl)}
 }
-function normalizedRows(rows,normalize){
- const result=[];
- for(const raw of rows){const row=normalize(raw);if(row)M.upsert(result,row)}
+function normalizedRows(rows,normalize,interval){
+ const result=[];let future=0;
+ const lastBucket=Math.floor(Date.now()/(interval*60000))*interval*60;
+ for(const raw of rows){
+  const row=normalize(raw),t=row&&(row.t>=1e11?row.t/1000:row.t);
+  if(row&&Math.floor(t/(interval*60))*interval*60<=lastBucket)result.push(row);
+  else if(row)future++;
+ }
+ if(future)console.warn('[YEChart] Candele future ignorate:',future,'intervallo:',interval);
  return result;
+}
+function debugCandles(stage,rows){
+ const times=rows.map(r=>typeof r.t==='string'?Date.parse(r.t)/1000:Number(r.t)).filter(Number.isFinite);
+ const seconds=times.map(t=>t>=1e11?t/1000:t),deltas=seconds.slice(1).map((t,i)=>t-seconds[i]);
+ console.debug('[grafico DAI 30m]',stage,{
+  count:rows.length,first:seconds.length?new Date(seconds[0]*1000).toISOString():null,
+  last:seconds.length?new Date(seconds[seconds.length-1]*1000).toISOString():null,
+  duplicates:seconds.length-new Set(seconds).size,
+  order:deltas.every(d=>d>0)?'crescente':deltas.every(d=>d<0)?'decrescente':'misto',
+  units:[...new Set(rows.map(r=>typeof r.t==='string'?'ISO':Number(r.t)>=1e11?'ms':'s'))],
+  intervalsSeconds:[...new Set(deltas)].sort((a,b)=>a-b)
+ });
+}
+function debugEnabled(asset,interval){
+ try{return asset.symbol.toUpperCase()==='DAI'&&interval===30&&localStorage.getItem('ye-chart-debug')==='1'}catch(e){return false}
 }
 async function fetchKraken(pair,interval,control){
  const j=await getJson('https://api.kraken.com/0/public/OHLC?pair='+encodeURIComponent(pair)+'&interval='+interval,10000,control);
  if(j.error&&j.error.length)throw Error(j.error.join(', '));
  const key=Object.keys(j.result||{}).find(k=>k!=='last');if(!key)throw Error('OHLC assente');
- return normalizedRows(j.result[key],M.fromKrakenRest);
+ return normalizedRows(j.result[key],M.fromKrakenRest,interval);
 }
 async function fetchPriceCandles(asset,interval,limit,control){
  if(!window.sb||typeof window.sb.rpc!=='function')throw Error('Servizio storico non disponibile');
@@ -252,16 +279,18 @@ async function fetchPriceCandles(asset,interval,limit,control){
   const res=await Promise.race([Promise.resolve(req),timeout]);
   if(!res||res.error)throw Error(res?.error?.message||'Risposta storico non disponibile');
   if(!Array.isArray(res.data))throw Error('Risposta storico non valida');
-  return normalizedRows(res.data,M.fromPriceCandle);
+  if(limit===300&&debugEnabled(asset,interval))debugCandles('grezzi',res.data);
+  return normalizedRows(res.data,M.fromPriceCandle,interval);
  }finally{clearTimeout(timer);control.ctrls.delete(ctrl)}
 }
-// Una sola fonte per grafico, mai mescolata (vedi M.pickSeries).
+// Una sola fonte per grafico, mai mescolata: Kraken e server in parallelo (vedi M.pickSeries).
 async function fetchHistory(asset,interval,control){
  const res=await M.pickSeries({
   server:()=>fetchPriceCandles(asset,interval,300,control),
   kraken:asset.ohlc?()=>fetchKraken(asset.ohlc,interval,control):null,
-  line:()=>fetchPriceCandles(asset,1,M.LIMITS.line,control)
- },interval*60,{now:Date.now(),cancelled:()=>control.cancelled});
+  line:()=>fetchPriceCandles(asset,1,M.LIMITS.line,control),
+  price:()=>window.YEPrices?window.YEPrices.rate(asset.symbol):null
+ },interval*60,{now:Date.now(),cancelled:()=>control.cancelled,stable:!!asset.stable,diagnostic:debugEnabled(asset,interval)?debugCandles:null});
  if(!res)return null;
  return{rows:res.rows,source:res.source,step:res.step,updating:res.source==='line',note:res.note||null,stats:res};
 }
@@ -283,7 +312,6 @@ function clearPreload(){
 async function load(){
  const my=S,token=my.token;
  if(my.loading)return;
- const firstLoad=!my.loaded;
  my.loading=true;my.lastTry=Date.now();
  if(my.loaded){
   const tick=serverTick(my.asset);
@@ -302,16 +330,17 @@ async function load(){
    renderStatus();return;
   }
   const {rows,source,step,updating,note}=result;
-  my.source=source;my.step=step;my.updating=updating;my.note=note;
+  my.source=source;my.step=step;my.updating=updating;my.note=note;my.stats=result.stats;
   my.fallback=source!=='kraken'||!rows.some(r=>r.v>0);
   my.type=updating?'line':my.userType;
   my.arr=rows.map(r=>({...r}));
   my.loaded=true;
   const pending=my.pending;my.pending=[];
   for(const tick of pending)if(tickFits(tick))applyPrice(tick);
+  if(debugEnabled(my.asset,my.interval))debugCandles('unione tick live ('+source+')',my.arr);
   my.prec=M.decimalsOf(my.arr);
   buildSeries();
-  my.first=firstLoad;my.full=true;
+  my.first=true;my.full=true;
   my.broken=false;
   setMsg(null);syncToolbar();renderStatus();schedule();
  }catch(e){
@@ -332,6 +361,7 @@ function serverTick(asset){
  return{rate,at:Number.isFinite(at)?at:Date.now(),src:'server'};
 }
 function applyPrice(tick){
+ if(Math.floor(tick.at/1000/S.step)!==Math.floor(Date.now()/1000/S.step))return;
  const res=M.applyTick(S.arr,tick.rate,tick.at,S.step);
  if(res.reload){
   // Salto oltre il 10%: non si disegna, si ricaricano le candele dalla fonte.
@@ -340,6 +370,7 @@ function applyPrice(tick){
   return;
  }
  if(res.changed==null)return;
+ if(debugEnabled(S.asset,S.interval))debugCandles('unione tick live ('+S.source+')',S.arr);
  const last=S.arr[S.arr.length-1],precision=M.decimalsOf([last]);
  if(precision>S.prec){
   S.prec=precision;
@@ -376,13 +407,14 @@ function paintStatus(el,text,off){
  el.classList.toggle('is-off',off);el.innerHTML='<i></i> '+esc(text);
 }
 function renderStatus(){
- const store=priceStore(),marketLive=!!(store&&store.state().live);
- const alive=marketLive&&store.rate(S.asset.symbol)>0;
+ const store=window.YEPrices,marketLive=!!(store&&(store.marketState||store.state)().live);
+ const at=store&&store.at(S.asset.symbol);
+ const alive=!!(at!=null&&Date.now()-at<5*60*1000&&store.rate(S.asset.symbol)>0);
  const text=alive?'LIVE':S.broken?'Connessione ai dati interrotta':'MERCATO';
  paintStatus(document.getElementById('yeChartStatus'),text,!alive);
  paintStatus(document.querySelector('.pl-ticker .pl-live-indicator'),marketLive?'LIVE':'MERCATO',!marketLive);
  const side=document.getElementById('yeSideLive');
- if(side){setText(side,alive?'● LIVE':'● FERMO');side.classList.toggle('is-off',!alive)}
+ if(side){setText(side,alive?'● LIVE':at==null?'● IN ATTESA':'● FERMO');side.classList.toggle('is-off',!alive)}
 }
 function watchdog(){
  if(!S)return;
@@ -434,13 +466,21 @@ function show(rootId,asset){
   ind:{ma:prefs.ma,ema:prefs.ema,vol:prefs.vol},log:prefs.log,step:prefs.interval*60,prec:2,
   arr:[],pending:[],loaded:false,loading:false,fallback:false,token:0,control:{ctrls:new Set(),cancelled:false},
   broken:false,lastTry:0,lastFlush:0,
-  timer:0,raf:0,minT:null,appliedLastT:0,full:true,first:true,hover:null,legendHtml:'',sideHtml:'',ariaAt:0,
+  timer:0,raf:0,resizeRaf:0,minT:null,appliedLastT:0,full:true,first:true,hover:null,legendHtml:'',sideHtml:'',ariaAt:0,
   fs:false,pseudoFs:false};
  createChart();
  S.bar.addEventListener('click',onBarClick);
  S.ro=new ResizeObserver(entries=>{
   const r=entries[0].contentRect;
-  if(S&&S.chart&&r.width>0&&r.height>0)S.chart.applyOptions({width:Math.floor(r.width),height:Math.floor(r.height)});
+  if(S&&S.chart&&r.width>0&&r.height>0){
+   const my=S;
+   my.chart.applyOptions({width:Math.floor(r.width),height:Math.floor(r.height)});
+   cancelAnimationFrame(my.resizeRaf);
+   my.resizeRaf=requestAnimationFrame(()=>{
+    my.resizeRaf=0;
+    if(S===my&&my.loaded&&my.arr.length)fitView();
+   });
+  }
  });
  S.ro.observe(S.chartEl);
  document.addEventListener('fullscreenchange',onFsChange);
@@ -459,7 +499,7 @@ function destroy(){
  const my=S;
  abortAll();
  if(my.offPrices)my.offPrices();
- clearInterval(my.dog);clearTimeout(my.timer);cancelAnimationFrame(my.raf);
+ clearInterval(my.dog);clearTimeout(my.timer);cancelAnimationFrame(my.raf);cancelAnimationFrame(my.resizeRaf);
  my.ro.disconnect();
  document.removeEventListener('fullscreenchange',onFsChange);
  document.removeEventListener('keydown',onKey);
