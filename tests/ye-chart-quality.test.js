@@ -54,11 +54,11 @@ const clean = (rows, step = STEP) => assert.deepEqual(M.verifySeries(rows, step)
   clean(r.rows);
 }
 
-// 3b. Scala dei prezzi: un'ombra isolata (es. DAI a 0,856 con prezzo 0,93) non allarga l'asse.
+// 3b. Scala dei prezzi: un'ombra isolata (es. stablecoin a 0,856 con prezzo 0,93) non allarga l'asse.
 {
-  const dai = Array.from({ length: 30 }, (_, i) => ({ t: i, o: 0.93, h: 0.9315, l: 0.9285, c: 0.9305 }));
-  dai[12] = { ...dai[12], l: 0.856 };
-  const r = M.robustRange(dai);
+  const peg = Array.from({ length: 30 }, (_, i) => ({ t: i, o: 0.93, h: 0.9315, l: 0.9285, c: 0.9305 }));
+  peg[12] = { ...peg[12], l: 0.856 };
+  const r = M.robustRange(peg);
   assert.ok(r.min > 0.92 && r.max <= 0.9315, 'asse sui corpi e sulle ombre tipiche');
   const normal = base(30);
   const n = M.robustRange(normal);
@@ -128,10 +128,11 @@ const clean = (rows, step = STEP) => assert.deepEqual(M.verifySeries(rows, step)
   assert.equal(trimmed.ok, true);
   assert.equal(trimmed.rows[0].t, isolated[0].t);
   assert.equal(trimmed.filled, 2, 'riempito solo il buco breve');
+  assert.equal(M.maxGap(trimmed.rows, STEP), 6, 'buco lungo lasciato vuoto');
   const smallStep = [C(0, 299, 300, 298, 300, 1), ...base(60, 1)];
   assert.equal(M.prepareCandles(smallStep, STEP, { min: 40 }).trimmed, 0, 'candela iniziale contigua e senza salto: conservata');
   const linePts = M.prepareLine([{ t: 0, o: 280, h: 280, l: 280, c: 280 }, ...base(10).map((r, i) => ({ ...r, t: 600 + i * 60 }))]);
-  assert.equal(linePts.rows[0].t, 600, 'Linea: punto iniziale isolato scartato');
+  assert.equal(linePts.rows[0].t, 0, 'Linea: primo dato reale preservato');
 
   // 7. Tick live: aggiorna solo massimo/minimo/chiusura; nuovo intervallo continuo; salto > 10% → ricarica.
   const arr = fromServer.rows.map(r => ({ ...r }));

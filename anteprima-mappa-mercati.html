@@ -58,7 +58,7 @@ body{margin:0;min-height:100vh;background:radial-gradient(900px 500px at 30% 0,#
 </div>
 <script>
 // DATI DI ESEMPIO (solo anteprima). Sul sito: stessi dati del pannello Mercati.
-var COINS=[["BTC","Bitcoin",92150,1.84],["ETH","Ethereum",3120,2.41],["USDT","Tether",.92,0.01],["BNB","BNB",610,-0.72],["USDC","USD Coin",.92,0],["SOL","Solana",178,4.35],["TRX","TRON",.24,1.12],["ZEC","Zcash",48,-2.9],["DOGE","Dogecoin",.31,3.08],["XMR","Monero",165,0.55],["LINK","Chainlink",15.2,-1.4],["ADA","Cardano",.62,-3.6],["BCH","Bitcoin Cash",430,0.9],["DAI","Dai",.92,-0.02],["NEAR","NEAR",5.1,5.7],["LTC","Litecoin",78,-0.3],["UNI","Uniswap",4.54,6.3],["XRP","XRP",2.1,1.7],["AVAX","Avalanche",34,-1.9],["DOT","Polkadot",6.2,-2.2],["TON","Toncoin",5.4,0.4],["SHIB","Shiba Inu",0.00002,2.6],["MATIC","Polygon",.45,-0.8]];
+var COINS=[["BTC","Bitcoin",92150,1.84],["ETH","Ethereum",3120,2.41],["USDT","Tether",.92,0.01],["BNB","BNB",610,-0.72],["USDC","USD Coin",.92,0],["SOL","Solana",178,4.35],["TRX","TRON",.24,1.12],["ZEC","Zcash",48,-2.9],["DOGE","Dogecoin",.31,3.08],["XMR","Monero",165,0.55],["LINK","Chainlink",15.2,-1.4],["ADA","Cardano",.62,-3.6],["BCH","Bitcoin Cash",430,0.9],["NEAR","NEAR",5.1,5.7],["LTC","Litecoin",78,-0.3],["UNI","Uniswap",4.54,6.3],["XRP","XRP",2.1,1.7],["AVAX","Avalanche",34,-1.9],["DOT","Polkadot",6.2,-2.2],["TON","Toncoin",5.4,0.4],["SHIB","Shiba Inu",0.00002,2.6],["MATIC","Polygon",.45,-0.8]];
 var fmt=function(v){return (v>0?"+":"")+v.toFixed(2).replace(".",",")+"%"};
 function color(c){var a=Math.min(Math.abs(c)/6,1),b=.14+a*.62;
   if(c>=0)return"rgba(46,230,166,"+b.toFixed(2)+")";return"rgba(229,72,77,"+b.toFixed(2)+")"}

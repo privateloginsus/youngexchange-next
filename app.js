@@ -29,7 +29,7 @@ function cryptoAddressHint(network){
  return 'un indirizzo '+network+' è 0x seguito da 40 caratteri esadecimali';
 }
 function cryptoAbbr(address){const s=String(address||'');return s.length>18?s.slice(0,10)+'…'+s.slice(-6):s}
-const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=(n,d=2)=>Number(n||0).toLocaleString('it-IT',{minimumFractionDigits:d,maximumFractionDigits:d});const eur=n=>'€ '+fmt(n);const assets=(window.YE_COINS||[]).map(c=>({...c}));let isAdmin=false,adminChecked=false,adminSelectedUser=null,adminStatusFilter='',session=null,profile=null,wallets=[],quotes={},history=[],selected='bitcoin',mode='login',lastFetch=0,loading=false;const toast=msg=>{const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),5500)};
+const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=(n,d=2)=>Number(n||0).toLocaleString('it-IT',{minimumFractionDigits:d,maximumFractionDigits:d});const eur=n=>'€ '+fmt(n);const assets=[];let isAdmin=false,adminChecked=false,adminSelectedUser=null,adminStatusFilter='',session=null,profile=null,wallets=[],quotes={},history=[],selected='bitcoin',mode='login',lastFetch=0,loading=false;const toast=msg=>{const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),5500)};
 // Icona moneta dal catalogo YE_COINS: SVG open source (CC0) oppure cerchio nel
 // colore ufficiale del marchio con il glifo/simbolo. Nessun logo disegnato a mano.
 function coinIcon(a,size=29){
@@ -42,11 +42,11 @@ function yeApplyAssetList(rows){
  if(!Array.isArray(rows))return;
  const catalog=window.YE_COINS||[];
  const next=rows.filter(r=>r&&String(r.code||'').trim()&&String(r.code).toUpperCase()!=='EUR').map(r=>{
-  const symbol=String(r.code).trim().toUpperCase(),meta=catalog.find(a=>a.symbol===symbol)||{};
+  const symbol=String(r.code).trim().toUpperCase(),meta=catalog.find(a=>String(a.symbol||'').toUpperCase()===symbol)||{};
   const codeColor=window.YEOps&&YEOps.assetColor?YEOps.assetColor(symbol):'#1c8f66';
   return{...meta,id:meta.id||'rpc-'+symbol.toLowerCase(),symbol,name:String(r.name||meta.name||symbol),color:meta.color||codeColor,
    fg:meta.fg||'#fff',glyph:meta.glyph||symbol.slice(0,2),kraken:meta.kraken||null,ohlc:meta.ohlc||null,
-   stable:!!meta.stable||/stable/i.test(String(r.kind||'')),kind:String(r.kind||''),decimals:r.decimals!=null&&r.decimals!==''&&Number.isInteger(Number(r.decimals))?Math.max(0,Math.min(8,Number(r.decimals))):8,
+   stable:!!meta.stable||/stable/i.test(String(r.kind||'')+' '+String(r.category||'')),kind:String(r.kind||''),decimals:r.decimals!=null&&r.decimals!==''&&Number.isInteger(Number(r.decimals))?Math.max(0,Math.min(8,Number(r.decimals))):8,
    eur_rate:Number(r.eur_rate)>0?Number(r.eur_rate):null,available:r.available===true};
  });
  assets.splice(0,assets.length,...next);
@@ -108,16 +108,17 @@ async function enter(s){
  const mail=s.user.email||'';$('avatar').textContent=mail.charAt(0).toUpperCase()||'Y';
  ycCloseDrawer();yeSyncQuotes();yeMarketStatus();yeUpdateFooterLive();yeStartupPreview();
  yeStartMarketStream();
- const main=assets.find(a=>a.id===mainAsset)||assets.find(a=>a.ohlc&&a.kraken);
- Promise.all([window.YEPrices?YEPrices.start():null,window.YEOps?YEOps.listAssets(true):null,window.YEChart?YEChart.preload(main):null])
-  .then(([,assetResult])=>{if(assetResult&&!assetResult.error)yeApplyAssetList(assetResult.list)})
+ // L'elenco degli asset arriva solo da ye_list_assets: le pagine dell'account lo attendono, prezzi e grafico no.
+ const assetJob=(window.YEOps?Promise.resolve(YEOps.listAssets(true)):Promise.resolve(null))
+  .then(r=>{if(r&&!r.error&&yeEnterSeq===enterSeq)yeApplyAssetList(r.list)})
+  .catch(()=>console.warn('Elenco asset non disponibile'));
+ Promise.all([window.YEPrices?YEPrices.start():null,assetJob.then(()=>{if(yeEnterSeq!==enterSeq)return;fetchQuotes();const main=assets.find(a=>a.id===mainAsset)||assets.find(a=>a.ohlc&&a.kraken);return window.YEChart&&main?YEChart.preload(main):null})])
   .catch(()=>console.warn('Caricamento iniziale dei mercati non riuscito'));
- fetchQuotes();
- await Promise.all([loadPrivate(),checkAdmin(),window.YEKyc?YEKyc.start(s.user.id):null]);
+ await Promise.all([loadPrivate(),checkAdmin(),window.YEKyc?YEKyc.start(s.user.id):null,assetJob]);
  if(yeEnterSeq!==enterSeq||!session||session.user.id!==s.user.id)return;
  yeAccountReady=true;if(window.YEOps)YEOps.startClientRealtime(s.user.id);yeAdmDepRealtime(isAdmin);route();yeLoadBadgeData();
 }
-function exit(){yeEnterSeq++;yeAccountReady=false;if(window.YEOps)YEOps.stopClientRealtime();if(window.YEPrices)YEPrices.stop();if(window.YEKyc)YEKyc.stop();if(window.YEWallet)YEWallet.unmount();if(window.YESec)YESec.unmount();yeAdmDepRealtime(false);if(window.YEChart){YEChart.destroy();YEChart.clearPreload()}yeStopMarketStream();document.getElementById('yeCorner')?.remove();isAdmin=false;adminChecked=false;adminSelectedUser=null;const adminLink=$('adminNavLink');if(adminLink){adminLink.hidden=true;adminLink.style.display='none'};session=null;profile=null;wallets=[];$('appScreen').hidden=true;$('authScreen').hidden=false;authEmail='';$('password').value='';if(window.YE_LOGIN)YE_LOGIN.show();authMode('login')}
+function exit(){yeEnterSeq++;yeAccountReady=false;if(window.YEOps)YEOps.stopClientRealtime();if(window.YEPrices)YEPrices.stop();if(window.YEKyc)YEKyc.stop();if(window.YEWallet)YEWallet.unmount();if(window.YESec)YESec.unmount();yeAdmDepRealtime(false);if(window.YEChart){YEChart.destroy();YEChart.clearPreload()}yeStopMarketStream();assets.length=0;document.getElementById('yeCorner')?.remove();isAdmin=false;adminChecked=false;adminSelectedUser=null;const adminLink=$('adminNavLink');if(adminLink){adminLink.hidden=true;adminLink.style.display='none'};session=null;profile=null;wallets=[];$('appScreen').hidden=true;$('authScreen').hidden=false;authEmail='';$('password').value='';if(window.YE_LOGIN)YE_LOGIN.show();authMode('login')}
 async function loadPrivate(){if(!sb||!session)return;const id=session.user.id;const [p,w]=await Promise.all([sb.from('profiles').select('id,display_name,phone_verified,created_at').eq('id',id).maybeSingle(),sb.from('wallets').select('id,currency,balance,locked_balance').eq('user_id',id)]);if(p.error)toast('Profilo non disponibile: '+p.error.message);if(w.error)toast('Wallet non disponibili: '+w.error.message);profile=p.data||null;wallets=w.data||[]}
 async function checkAdmin(){isAdmin=false;adminChecked=false;try{const {data,error}=await sb.rpc('is_youngexchange_admin');if(error)throw error;isAdmin=data===true}catch(e){console.warn('Controllo amministratore non disponibile',e)}adminChecked=true;const link=$('adminNavLink');if(link){link.hidden=!isAdmin;link.style.display=isAdmin?'':'none'}}
 $('signout').addEventListener('click',async()=>{if(sb)await sb.auth.signOut();exit()});$('menuToggle').addEventListener('click',()=>document.querySelector('.sidebar').classList.toggle('open'));document.querySelectorAll('#nav a').forEach(a=>a.addEventListener('click',()=>document.querySelector('.sidebar').classList.remove('open')));
@@ -399,7 +400,7 @@ function yePriceTime(symbols){
 const yeToolOpts=(sel,withEur)=>((withEur?['EUR']:[]).concat(assets.map(a=>a.symbol))).map(s=>'<option'+(s===sel?' selected':'')+'>'+s+'</option>').join('');
 // Selettore moneta con icona e ricerca (Convertitore, Profitto/Perdita, Obiettivo).
 const YE_EURO={symbol:'EUR',name:'Euro',color:'#1c7a57',fg:'#fff',glyph:'€'};
-const yePickerAsset=sym=>sym==='EUR'?YE_EURO:(assets.find(x=>x.symbol===sym)||assets[0]);
+const yePickerAsset=sym=>sym==='EUR'?YE_EURO:(assets.find(x=>x.symbol===sym)||assets[0]||{symbol:sym||'—',name:sym||'—'});
 function yePickerOptions(withEur,qstr){
  const list=(withEur==='1'?[YE_EURO]:[]).concat(assets);
  const s=String(qstr||'').trim().toLocaleLowerCase();
@@ -896,7 +897,7 @@ function yeTickerInit(){
 let yeTickerResizeT=0;
 window.addEventListener('resize',()=>{clearTimeout(yeTickerResizeT);yeTickerResizeT=setTimeout(()=>{if($('yeTicker'))yeTickerInit()},200)});
 function dashboard(){
- const mainA=assets.find(a=>a.id===mainAsset)||assets[0];
+ const mainA=assets.find(a=>a.id===mainAsset)||assets[0]||{id:'',symbol:'—',name:'Mercati',glyph:'—'};
  const kpi=[['◈','Patrimonio complessivo',eur(total()),'Valore stimato EUR'],['▣','Saldo disponibile',eur(balance('EUR')),'Conto EUR'],['◎','Portafogli attivi',wallets.length,'Asset del conto'],['▥','Mercati monitorati',yeMarketCount(),'Quotazioni disponibili']];
  const cards=kpi.map(([icon,label,value,note],i)=>`<section class="pl-kpi"><span class="pl-kpi-icon">${icon}</span><div><div class="pl-kpi-label">${label}</div><div class="pl-kpi-value"${i===3?' id="yeMarketCount"':''}>${value}</div><small>${note}</small></div></section>`).join('');
  return `<div class="pl-dashboard"><div class="pl-ticker"><span class="pl-ticker-label">PLATINUM <i>◆</i></span><div class="ye-ticker" id="yeTicker" role="marquee" aria-label="Quotazioni in tempo reale">${yeTickerHtml()}</div><span class="pl-live-indicator"><i></i> LIVE</span></div><div class="pl-intro"><div><span class="pl-eyebrow">YOUNGEXCHANGE / PLATINUM EXPERIENCE</span><h1>Panoramica<span class="pl-head-spark">✦</span></h1><p>Il tuo spazio finanziario, in una nuova dimensione.</p></div><span class="pl-intro-chip">✧ PLATINUM WORKSPACE</span></div><div class="pl-kpi-grid">${cards}</div><div class="pl-main-grid"><div class="ye-left-stack"><section class="pl-panel pl-chart-panel"><div class="pl-chart-heading"><div><span class="pl-eyebrow">ANALISI DEI MERCATI</span><h2 id="yeMainPairTitle">${coinIcon(mainA,24)} ${esc(mainA.name)} / EUR <small>${mainA.symbol}/EUR</small></h2><div class="pl-price-line"><span id="yeChartPriceMain" data-ye-price="${mainA.id}">${price(mainA)}</span><span data-ye-change="${mainA.id}">${change(mainA)}</span></div></div><span class="pl-live-indicator is-off" id="yeChartStatus"><i></i> MERCATO</span></div><div class="ye-tv-workspace"><div class="ye-tv-main" id="yeTvMain"></div><aside class="ye-chart-side ye-tv-side"><div class="ye-side-title">Panoramica <span id="yeSideLive">● LIVE</span></div><div id="yeChartSummaryMain" class="ye-summary-rows">Caricamento dati di mercato…</div><p class="ye-tv-note">Dati di mercato indicativi</p></aside></div></section>${yeToolsPanel()}</div><section class="pl-panel pl-markets-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">PANORAMICA ASSET</span><h2>Mercati <span class="pl-green">↗</span></h2></div><span class="ye-stale" data-ye-stale hidden>Dati non aggiornati</span><a href="#markets">Esplora tutti ↗</a></div>${yeMktControls()}<div class="pl-market-tabs" data-ye-mkt-tabs>${yeMktTabsHtml()}</div><div class="pl-market-list" id="yeMktPanelList">${yeMarketRows()}</div><div class="ye-badge" id="yeBadge" tabindex="0" hidden aria-roledescription="carosello" aria-label="Messaggi informativi YoungExchange"></div><div class="ye-heat" id="yeHeat"><div class="ye-heat-head"><span class="ye-heat-title">Mappa dei mercati · 24h</span><span class="ye-heat-clock"><i id="yeHeatDot" class="is-stale" aria-hidden="true"></i><span id="yeHeatTime">—</span></span></div><div class="ye-heat-grid" id="yeHeatGrid" role="group" aria-label="Mappa delle variazioni 24 ore"></div><div class="ye-heat-detail" id="yeHeatDetail" role="status" aria-live="polite"><span>Passa sopra una moneta</span><strong>&nbsp;</strong></div><div class="ye-heat-bar" id="yeHeatBar"></div><div class="ye-heat-cards" id="yeHeatCards"></div></div></section></div><div class="pl-bottom-grid"><section class="pl-panel pl-activity-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">WORKSPACE</span><h2>Attività recenti</h2></div><a href="#activity">Apri attività ↗</a></div><div class="pl-empty"><span>▤</span><div><strong>Le tue operazioni, in un unico posto</strong><p>Consulta lo storico delle richieste e dei movimenti nella sezione Attività.</p></div></div><a class="pl-inline-link" href="#activity">Visualizza attività →</a></section><section class="pl-panel pl-wallet-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">PORTAFOGLIO</span><h2>I tuoi saldi</h2></div><a href="#wallet">Apri wallet ↗</a></div><div class="pl-wallet-total" data-ye-total>${eur(total())}</div><div class="pl-wallet-list">${['EUR','USDT','BTC','ETH'].map(c=>`<div><span>${c==='EUR'?'€':c==='USDT'?'₮':c==='BTC'?'₿':'Ξ'} &nbsp; ${c}</span><strong>${c==='EUR'?eur(balance(c)):fmt(balance(c),c==='BTC'||c==='ETH'?6:2)+' '+c}</strong></div>`).join('')}</div></section><section class="pl-panel pl-actions-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">OPERAZIONI</span><h2>Azioni rapide</h2></div><span class="pl-green">✦</span></div><div class="actions">${actions()}</div><div class="pl-security-line">♢ &nbsp; Le operazioni richiedono autorizzazioni e verifiche.</div></section></div></div>`;
@@ -1131,7 +1132,7 @@ let activeAdminSection='overview';
 let yeIbanTab='iban'; // scheda attiva nella sezione "IBAN clienti": 'iban' | 'crypto'
 function adminTable(rows,columns){return '<div class="table-wrap"><table><thead><tr>'+columns.map(c=>'<th>'+esc(c[0])+'</th>').join('')+'</tr></thead><tbody>'+(rows.length?rows.map(r=>'<tr>'+columns.map(c=>'<td>'+c[1](r)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan="'+columns.length+'">Nessun dato disponibile.</td></tr>')+'</tbody></table></div>'}
 function yeAdmPriceTable(){
- const codes=[...new Set([...assets.map(a=>a.symbol.toUpperCase()),...(window.YEPrices?YEPrices.codes():[])])].filter(c=>c!=='EUR').sort();
+ const codes=[...new Set(assets.map(a=>a.symbol.toUpperCase()))].filter(c=>c!=='EUR').sort();
  const rows=codes.map(c=>{const a=assets.find(x=>x.symbol.toUpperCase()===c);return {name:a?a.name:c,symbol:a?a.symbol:c,price:window.YEPrices?YEPrices.rate(c):null,at:window.YEPrices?YEPrices.at(c):null,change:a?q(a)?.price_change_percentage_24h:null}});
  return adminTable(rows,[['Asset',a=>adminCell(a.name)+' ('+adminCell(a.symbol)+')'],['Prezzo EUR',a=>a.price==null?'—':eurPrice(a.price)],['Aggiornato',a=>adminCell(adminDate(a.at))],['Variazione 24h',a=>a.change==null?'—':fmt(a.change)+'%']]);
 }
@@ -2029,12 +2030,12 @@ async function passwordReset(){if(!sb||!session?.user.email)return;const {error}
 if(!document.getElementById('ye-chart-style')){const s=document.createElement('style');s.id='ye-chart-style';s.textContent="[data-ye-price],[data-ye-change]{transition:color .15s ease}.positive{color:#19e68c}.negative{color:#ff5c5c}\n/* YoungExchange | grafici professionali */\n.ye-chart-tooltip{position:absolute;z-index:4;pointer-events:none;padding:10px 13px;border:1px solid #326d50;border-radius:11px;background:#102b20;color:#eafff2;box-shadow:0 12px 30px #0008;font:600 12px 'DM Sans',sans-serif;white-space:nowrap}\n.ye-chart-tooltip[hidden]{display:none!important}\n.ye-candle-tip{position:absolute;z-index:5;pointer-events:none;max-width:calc(100% - 12px);padding:9px 12px;border:1px solid #357456;border-radius:8px;background:#0b2019ee;color:#e6fff1;box-shadow:0 8px 28px #0008;font:600 11px system-ui,sans-serif;white-space:normal}\n.ye-candle-tip[hidden]{display:none!important}\n.chart{height:285px;cursor:crosshair;touch-action:pan-y}\n.chart-tall{height:390px}\n@media(max-width:600px){.chart{height:240px}.chart-tall{height:300px}}\n";document.head.appendChild(s)}
 // Grafici YoungExchange: serie storica reale CoinGecko (7 giorni) e ultimo prezzo live separato.
 // Candlestick OHLC REALI da Kraken; nessuna candela sintetica.
-const yeOhlcPairs=Object.fromEntries(assets.filter(a=>a.ohlc).map(a=>[a.id,a.ohlc]));
+const yeOhlcPair=id=>assets.find(a=>a.id===id)?.ohlc||null;
 const yeOhlcCache=new Map();
 const yeOhlcInFlight=new Map();
 function yeCandlePrice(v){return Number(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:v<1?5:2})+' €'}
 async function yeGetOhlc(assetId){
- const pair=yeOhlcPairs[assetId];if(!pair)throw Error('Mercato OHLC non disponibile per questo asset');
+ const pair=yeOhlcPair(assetId);if(!pair)throw Error('Mercato OHLC non disponibile per questo asset');
  const saved=yeOhlcCache.get(assetId);if(saved&&Date.now()-saved.at<60000)return saved.data;
  if(yeOhlcInFlight.has(assetId))return yeOhlcInFlight.get(assetId);
  const job=(async()=>{
@@ -2057,7 +2058,7 @@ function yeChartControls(id){return `<div class="ye-chart-controls" data-chart="
 function yeMarketTitle(){const el=$('yeMarketChartTitle');if(el)el.textContent=(assets.find(a=>a.id===selected)?.name||'Asset')+' · grafico a candele'}
 const yeChartState=new Map();
 async function yeLoadChartRows(assetId,interval){
- const pair=yeOhlcPairs[assetId];if(!pair)throw Error('Candele non disponibili per questo asset');
+ const pair=yeOhlcPair(assetId);if(!pair)throw Error('Candele non disponibili per questo asset');
  const key=assetId+':'+interval, saved=yeOhlcCache.get(key);
  if(saved&&Date.now()-saved.at<45000)return saved.data;
  const ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),11000);

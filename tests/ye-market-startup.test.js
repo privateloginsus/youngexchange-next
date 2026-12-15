@@ -23,6 +23,7 @@ const deferred = () => {
     esc: String, price: () => '€ 100,00',
     yeSyncQuotes() {}, yeMarketStatus() {}, yeUpdateFooterLive() {}, ycCloseDrawer() {},
     yeStartMarketStream() { calls.push('socket'); },
+    yeApplyAssetList(list) { calls.push('apply:' + list.map(a => a.code).join(',')); },
     fetchQuotes() {}, loadPrivate() { calls.push('private'); return privateJob.promise; },
     checkAdmin() { calls.push('admin'); return admin.promise; },
     yeAdmDepRealtime() {}, route() { calls.push('route'); }, yeLoadBadgeData() {},
@@ -40,14 +41,19 @@ const deferred = () => {
   assert.ok(performance.now() - start < 300, 'la prima anteprima non attende la rete');
   assert.match(elements.pageContent.innerHTML, /BTC/);
   assert.match(elements.pageContent.innerHTML, /100,00/);
-  assert.deepEqual(calls, ['socket', 'prices', 'assets', 'chart', 'private', 'admin', 'kyc']);
+  assert.deepEqual(calls, ['socket', 'assets', 'prices', 'private', 'admin', 'kyc']);
   assert.ok(!calls.includes('route'), 'le pagine dell’account attendono i controlli');
   const gate = { session: {}, yeAccountReady: false };
   vm.createContext(gate);
   vm.runInContext(route + '\nroute();', gate);
   privateJob.resolve(); admin.resolve(); kyc.resolve();
+  await new Promise(r => setTimeout(r, 0));
+  assert.ok(!calls.includes('route'), 'le pagine attendono l’elenco di ye_list_assets');
+  assetsJob.resolve({ list: [{ code: 'BTC' }, { code: 'ETH' }], error: null });
   await job;
-  assert.ok(calls.includes('route'), 'il rendering non attende le richieste dei mercati');
-  prices.resolve(); assetsJob.resolve(); chart.resolve();
+  assert.ok(calls.indexOf('apply:BTC,ETH') < calls.indexOf('route'), 'elenco asset applicato prima del rendering');
+  assert.ok(calls.includes('chart'), 'grafico precaricato dopo l’elenco asset');
+  assert.ok(calls.includes('route'), 'il rendering non attende prezzi né grafico');
+  prices.resolve(); chart.resolve();
   console.log('Avvio parallelo e anteprima mercati: OK');
 })().catch(err => { console.error(err); process.exitCode = 1; });

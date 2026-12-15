@@ -39,7 +39,10 @@ function loadPrefs(){
  return d;
 }
 function savePrefs(){
- try{localStorage.setItem(PREF_KEY,JSON.stringify({interval:S.interval,type:S.userType,ma:S.ind.ma,ema:S.ind.ema,vol:S.ind.vol,log:S.log}))}catch(e){}
+ try{
+  const p=S.asset.stable?loadPrefs():{type:S.userType,ma:S.ind.ma,ema:S.ind.ema};
+  localStorage.setItem(PREF_KEY,JSON.stringify({...p,interval:S.interval,vol:S.ind.vol,log:S.log}));
+ }catch(e){}
 }
 
 // ---------- utilità ----------
@@ -105,19 +108,20 @@ function createChart(){
  buildSeries();
 }
 function priceFormat(){
- const min=Math.pow(10,-S.prec);
- return{type:'custom',minMove:min,formatter:v=>fmtPrice(v)};
+ const precision=S.asset.stable?Math.max(4,S.prec):S.prec,min=Math.pow(10,-precision);
+ return{type:'custom',minMove:min,formatter:v=>S.asset.stable?nf(2,precision).format(v):fmtPrice(v)};
 }
 function buildSeries(){
  for(const k of['vol','main','ma','ema'])if(S[k]){S.chart.removeSeries(S[k]);S[k]=null}
  const pf=priceFormat();
  S.vol=S.chart.addSeries(LW.HistogramSeries,{priceFormat:{type:'volume'},priceScaleId:'vol',lastValueVisible:false,priceLineVisible:false,visible:S.ind.vol&&!S.fallback});
  S.chart.priceScale('vol').applyOptions({scaleMargins:{top:.8,bottom:0},borderVisible:false});
- const common={priceFormat:pf,lastValueVisible:true,priceLineVisible:true,priceLineSource:LW.PriceLineSource.LastBar,priceLineStyle:LW.LineStyle.Dashed,priceLineWidth:1};
+ const common={priceFormat:pf,lastValueVisible:true,priceLineVisible:true,priceLineSource:LW.PriceLineSource.LastBar,priceLineStyle:LW.LineStyle.Dashed,priceLineWidth:1,
+  ...(S.asset.stable?{autoscaleInfoProvider:stableScale}:{})};
  const accent=S.asset.accent||S.asset.color||UP;
  if(S.type==='line')S.main=S.chart.addSeries(LW.LineSeries,{...common,color:accent,lineWidth:2,pointMarkersVisible:!!S.updating&&S.arr.length<30,pointMarkersRadius:3});
  else if(S.type==='area')S.main=S.chart.addSeries(LW.AreaSeries,{...common,lineColor:accent,topColor:accent+'44',bottomColor:accent+'00',lineWidth:2});
- else S.main=S.chart.addSeries(LW.CandlestickSeries,{...common,upColor:UP,downColor:DOWN,borderUpColor:UP,borderDownColor:DOWN,wickUpColor:UP,wickDownColor:DOWN,autoscaleInfoProvider:robustScale});
+ else S.main=S.chart.addSeries(LW.CandlestickSeries,{...common,upColor:UP,downColor:DOWN,borderUpColor:UP,borderDownColor:DOWN,wickUpColor:UP,wickDownColor:DOWN,autoscaleInfoProvider:S.asset.stable?stableScale:robustScale});
  const line=color=>({color,lineWidth:1.5,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,priceFormat:pf});
  S.ma=S.chart.addSeries(LW.LineSeries,{...line(MA_COLOR),visible:S.ind.ma});
  S.ema=S.chart.addSeries(LW.LineSeries,{...line(EMA_COLOR),visible:S.ind.ema});
@@ -132,6 +136,18 @@ function robustScale(original){
  const rows=lr?S.view.slice(Math.max(0,Math.floor(lr.from)),Math.max(0,Math.ceil(lr.to)+1)):S.view;
  const r=M.robustRange(rows);
  return r?{...base,priceRange:{minValue:r.min,maxValue:r.max}}:base;
+}
+function stableScale(original){
+ const base=original();
+ if(!S||!S.view||!S.view.length||!base||!base.priceRange)return base;
+ const range=S.chart.timeScale().getVisibleLogicalRange();
+ if(range&&(range.to<0||range.from>=S.view.length))return base;
+ const index=range?Math.min(S.view.length-1,Math.floor(range.to)):S.view.length-1;
+ const price=S.view[index].c;
+ return {...base,priceRange:{
+  minValue:Math.min(base.priceRange.minValue,price*.997),
+  maxValue:Math.max(base.priceRange.maxValue,price*1.003)
+ }};
 }
 function applyScaleOptions(){
  S.chart.priceScale('right').applyOptions({mode:S.log?LW.PriceScaleMode.Logarithmic:LW.PriceScaleMode.Normal,scaleMargins:{top:.1,bottom:S.ind.vol&&!S.fallback?.24:.08}});
@@ -156,6 +172,7 @@ const barOf=(r,type)=>{
  return{time:r.t,open:r.o,high:r.h,low:r.l,close:r.c,color,borderColor:color,wickColor:color};
 };
 const volOf=r=>r.v==null?{time:r.t}:{time:r.t,value:r.v,color:r.c>=r.o?VOL_UP:VOL_DOWN};
+const indicatorOf=p=>p.value==null?{time:p.t}:{time:p.t,value:p.value};
 
 function flush(){
  S.raf=0;
@@ -166,18 +183,18 @@ function flush(){
  const incremental=!S.full&&S.minT!=null&&S.minT>=S.appliedLastT&&S.appliedLastT>0;
  const view=S.type==='ha'?M.heikinAshi(arr):arr;
  S.view=view;
- const maPts=S.ind.ma&&!S.updating?M.sma(arr,20):[],emaPts=S.ind.ema&&!S.updating?M.ema(arr,50):[];
+ const maPts=S.ind.ma&&!S.updating?M.sma(arr,20,S.step):[],emaPts=S.ind.ema&&!S.updating?M.ema(arr,50,S.step):[];
  if(!incremental){
   S.main.setData(view.map(r=>barOf(r,S.type)));
   S.vol.setData(S.fallback?[]:view.map(volOf));
-  S.ma.setData(maPts.map(p=>({time:p.t,value:p.value})));
-  S.ema.setData(emaPts.map(p=>({time:p.t,value:p.value})));
+  S.ma.setData(maPts.map(indicatorOf));
+  S.ema.setData(emaPts.map(indicatorOf));
   if(S.first){S.first=false;fitView()}
  }else{
   const from=S.minT;
   for(let i=0;i<view.length;i++)if(view[i].t>=from){S.main.update(barOf(view[i],S.type));if(!S.fallback)S.vol.update(volOf(view[i]))}
-  for(const p of maPts)if(p.t>=from)S.ma.update({time:p.t,value:p.value});
-  for(const p of emaPts)if(p.t>=from)S.ema.update({time:p.t,value:p.value});
+  for(const p of maPts)if(p.t>=from)S.ma.update(indicatorOf(p));
+  for(const p of emaPts)if(p.t>=from)S.ema.update(indicatorOf(p));
  }
  S.full=false;S.minT=null;S.appliedLastT=arr[arr.length-1].t;
  const last=view[view.length-1],dir=last.c>=last.o?(S.asset.accent||S.asset.color||UP):DOWN;
@@ -247,10 +264,15 @@ function normalizedRows(rows,normalize,interval){
  if(future)console.warn('[YEChart] Candele future ignorate:',future,'intervallo:',interval);
  return result;
 }
-function debugCandles(stage,rows){
+// Diagnostica: localStorage 'ye-chart-debug' = simbolo dell'asset (es. 'BTC').
+function debugFor(asset,interval){
+ try{if(localStorage.getItem('ye-chart-debug')!==asset.symbol.toUpperCase())return null}catch(e){return null}
+ return(stage,rows)=>debugCandles(asset.symbol.toUpperCase()+' '+interval+'m',stage,rows);
+}
+function debugCandles(label,stage,rows){
  const times=rows.map(r=>typeof r.t==='string'?Date.parse(r.t)/1000:Number(r.t)).filter(Number.isFinite);
  const seconds=times.map(t=>t>=1e11?t/1000:t),deltas=seconds.slice(1).map((t,i)=>t-seconds[i]);
- console.debug('[grafico DAI 30m]',stage,{
+ console.debug('[grafico '+label+']',stage,{
   count:rows.length,first:seconds.length?new Date(seconds[0]*1000).toISOString():null,
   last:seconds.length?new Date(seconds[seconds.length-1]*1000).toISOString():null,
   duplicates:seconds.length-new Set(seconds).size,
@@ -258,9 +280,6 @@ function debugCandles(stage,rows){
   units:[...new Set(rows.map(r=>typeof r.t==='string'?'ISO':Number(r.t)>=1e11?'ms':'s'))],
   intervalsSeconds:[...new Set(deltas)].sort((a,b)=>a-b)
  });
-}
-function debugEnabled(asset,interval){
- try{return asset.symbol.toUpperCase()==='DAI'&&interval===30&&localStorage.getItem('ye-chart-debug')==='1'}catch(e){return false}
 }
 async function fetchKraken(pair,interval,control){
  const j=await getJson('https://api.kraken.com/0/public/OHLC?pair='+encodeURIComponent(pair)+'&interval='+interval,10000,control);
@@ -279,7 +298,7 @@ async function fetchPriceCandles(asset,interval,limit,control){
   const res=await Promise.race([Promise.resolve(req),timeout]);
   if(!res||res.error)throw Error(res?.error?.message||'Risposta storico non disponibile');
   if(!Array.isArray(res.data))throw Error('Risposta storico non valida');
-  if(limit===300&&debugEnabled(asset,interval))debugCandles('grezzi',res.data);
+  const debug=limit===300?debugFor(asset,interval):null;if(debug)debug('grezzi',res.data);
   return normalizedRows(res.data,M.fromPriceCandle,interval);
  }finally{clearTimeout(timer);control.ctrls.delete(ctrl)}
 }
@@ -290,7 +309,7 @@ async function fetchHistory(asset,interval,control){
   kraken:asset.ohlc?()=>fetchKraken(asset.ohlc,interval,control):null,
   line:()=>fetchPriceCandles(asset,1,M.LIMITS.line,control),
   price:()=>window.YEPrices?window.YEPrices.rate(asset.symbol):null
- },interval*60,{now:Date.now(),cancelled:()=>control.cancelled,stable:!!asset.stable,diagnostic:debugEnabled(asset,interval)?debugCandles:null});
+ },interval*60,{now:Date.now(),cancelled:()=>control.cancelled,stable:!!asset.stable,diagnostic:debugFor(asset,interval)});
  if(!res)return null;
  return{rows:res.rows,source:res.source,step:res.step,updating:res.source==='line',note:res.note||null,stats:res};
 }
@@ -335,12 +354,12 @@ async function load(){
   my.type=updating?'line':my.userType;
   my.arr=rows.map(r=>({...r}));
   my.loaded=true;
+  my.minT=null;my.full=true;my.first=true;
   const pending=my.pending;my.pending=[];
   for(const tick of pending)if(tickFits(tick))applyPrice(tick);
-  if(debugEnabled(my.asset,my.interval))debugCandles('unione tick live ('+source+')',my.arr);
+  {const debug=debugFor(my.asset,my.interval);if(debug)debug('unione tick live ('+source+')',my.arr)}
   my.prec=M.decimalsOf(my.arr);
   buildSeries();
-  my.first=true;my.full=true;
   my.broken=false;
   setMsg(null);syncToolbar();renderStatus();schedule();
  }catch(e){
@@ -370,7 +389,7 @@ function applyPrice(tick){
   return;
  }
  if(res.changed==null)return;
- if(debugEnabled(S.asset,S.interval))debugCandles('unione tick live ('+S.source+')',S.arr);
+ {const debug=debugFor(S.asset,S.interval);if(debug)debug('unione tick live ('+S.source+')',S.arr)}
  const last=S.arr[S.arr.length-1],precision=M.decimalsOf([last]);
  if(precision>S.prec){
   S.prec=precision;
@@ -459,9 +478,14 @@ function onKey(e){if(e.key==='Escape'&&S&&S.pseudoFs)setPseudoFs(false)}
 function show(rootId,asset){
  const root=document.getElementById(rootId);
  if(!root||!asset)return false;
- if(S&&S.root===root&&root.isConnected){select(asset,S.interval);return true}
+ if(S&&S.root===root&&root.isConnected){
+  if(asset.stable){S.userType='line';S.ind.ma=false;S.ind.ema=false}
+  else if(S.asset.stable){const p=loadPrefs();S.userType=p.type;S.ind.ma=p.ma;S.ind.ema=p.ema}
+  select(asset,S.interval);return true;
+ }
  destroy();
  const prefs=loadPrefs(),dom=buildDom(root);
+ if(asset.stable){prefs.type='line';prefs.ma=false;prefs.ema=false}
  S={root,rootId,...dom,asset,pair:asset.ohlc,symbol:asset.kraken,interval:prefs.interval,type:prefs.type,userType:prefs.type,
   ind:{ma:prefs.ma,ema:prefs.ema,vol:prefs.vol},log:prefs.log,step:prefs.interval*60,prec:2,
   arr:[],pending:[],loaded:false,loading:false,fallback:false,token:0,control:{ctrls:new Set(),cancelled:false},

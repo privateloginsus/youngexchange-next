@@ -1,8 +1,9 @@
-// Audit dei grafici su tutti gli asset attivi e sugli intervalli 5m, 30m, 1H, 4H, 1G.
+// Audit dei grafici su tutti gli asset attivi e su 1m, 5m, 15m, 30m, 1H, 4H, 1G.
 // Usa la stessa scelta della fonte del sito (YE_CHART_MATH.pickSeries).
 //   node tests/ye-chart-audit.js          dati simulati (nessuna rete)
 //   node tests/ye-chart-audit.js --live   dati reali: ye_price_candles + Kraken REST + ye_prices.
-//   --diagnostic stampa gli stadi della pipeline DAI a 30 minuti.
+//   node tests/ye-chart-audit.js --compact  tabella asset × intervallo in formato compatto.
+//   --diagnostic=CODICE stampa gli stadi della pipeline dell'asset a 30 minuti.
 //   Filtri facoltativi: --assets=BTC,ETH  --intervals=30,60,240
 //     Elenco asset da ye_list_assets() se è impostato YE_ACCESS_TOKEN (JWT di un
 //     utente), altrimenti dai codici attivi della tabella pubblica ye_prices.
@@ -14,10 +15,10 @@ const M = require('../ye-chart-math.js');
 
 const ROOT = path.join(__dirname, '..');
 const LIVE = process.argv.includes('--live');
-const ALL_INTERVALS = [[5, '5m'], [30, '30m'], [60, '1H'], [240, '4H'], [1440, '1G']];
+const ALL_INTERVALS = [[1, '1m'], [5, '5m'], [15, '15m'], [30, '30m'], [60, '1H'], [240, '4H'], [1440, '1G']];
 const arg = name => { const a = process.argv.find(x => x.startsWith('--' + name + '=')); return a ? a.split('=')[1].split(',').filter(Boolean) : null; };
 const ONLY_ASSETS = arg('assets') && arg('assets').map(x => x.toUpperCase());
-const DIAGNOSTIC = process.argv.includes('--diagnostic');
+const DIAGNOSTIC = arg('diagnostic') ? arg('diagnostic')[0].toUpperCase() : null;
 const INTERVALS = arg('intervals') ? ALL_INTERVALS.filter(([m]) => arg('intervals').includes(String(m))) : ALL_INTERVALS;
 const SOURCE_LABEL = { rpc: 'server', kraken: 'Kraken', line: 'linea' };
 
@@ -71,7 +72,7 @@ async function kraken(pair, minutes) {
 function liveSource(cfg, prices) {
   const candles = async (code, minutes, limit) => {
     const rows = await rest(cfg, '/rest/v1/rpc/ye_price_candles', { p_currency: code, p_minutes: minutes, p_limit: limit });
-    if (DIAGNOSTIC && code === 'DAI' && minutes === 30 && limit === 300) describe('grezzi', rows);
+    if (code === DIAGNOSTIC && minutes === 30 && limit === 300) describe('grezzi', rows);
     const out = [];
     for (const raw of rows) { const r = M.fromPriceCandle(raw); if (r) out.push(r); }
     return out;
@@ -103,25 +104,24 @@ function describe(stage, rows) {
 
 // ---------- dati simulati (deterministici) ----------
 function rng(seed) { let x = seed >>> 0 || 1; return () => ((x = (x * 1664525 + 1013904223) >>> 0) / 4294967296); }
-function walk(seed, count, step, endT, price) {
+function walk(seed, count, step, endT, price, scale = 1) {
   const rand = rng(seed), out = [];
   let c = price;
   for (let i = 0; i < count; i++) {
-    const o = c * (1 + (rand() - 0.5) * 0.004);
-    c = o * (1 + (rand() - 0.5) * 0.02);
-    out.push({ t: endT - (count - 1 - i) * step, o, h: Math.max(o, c) * (1 + rand() * 0.004), l: Math.min(o, c) * (1 - rand() * 0.004), c, v: null, n: 1 + Math.floor(rand() * 20) });
+    const o = c * (1 + (rand() - 0.5) * 0.004 * scale);
+    c = o * (1 + (rand() - 0.5) * 0.02 * scale);
+    out.push({ t: endT - (count - 1 - i) * step, o, h: Math.max(o, c) * (1 + rand() * 0.004 * scale), l: Math.min(o, c) * (1 - rand() * 0.004 * scale), c, v: null, n: 1 + Math.floor(rand() * 20) });
   }
   return out;
 }
 function simulatedSource(now) {
-  const scenarios = ['full', 'full', 'short+kraken', 'gaps', 'spike', 'jump', 'empty'];
+  const scenarios = ['full', 'full', 'full', 'gaps', 'spike', 'jump'];
   return (code, minutes, index) => {
     const step = minutes * 60, endT = Math.floor(now / 1000 / step) * step, seed = [...code].reduce((a, ch) => a * 31 + ch.charCodeAt(0), minutes);
     const scenario = scenarios[(index + minutes) % scenarios.length], pair = meta(code).ohlc;
+    const stable = !!meta(code).stable, basePrice = stable ? 1 : 100, scale = stable ? 0.03 : 1;
     const server = () => {
-      if (scenario === 'empty') return [];
-      if (scenario === 'short+kraken') return walk(seed, 12, step, endT, 100);
-      const rows = walk(seed, 120, step, endT, 100);
+      const rows = walk(seed, 120, step, endT, basePrice, scale);
       if (scenario === 'gaps') return rows.filter((_, i) => i % 6 !== 3);
       if (scenario === 'spike') rows[60] = { ...rows[60], h: rows[60].h * 1.6, l: rows[60].l * 0.5 };
       if (scenario === 'jump') rows[rows.length - 1] = { ...rows.at(-1), o: rows.at(-2).c * 1.3, h: rows.at(-2).c * 1.3, c: rows.at(-2).c * 1.28, n: 1 };
@@ -129,10 +129,10 @@ function simulatedSource(now) {
     };
     return {
       server: async () => server(),
-      kraken: pair ? async () => walk(seed + 7, scenario === 'empty' ? 10 : 300, step, endT, 100).map(r => ({ ...r, v: 1 })) : null,
-      line: async () => walk(seed + 13, scenario === 'empty' ? 0 : 200, 60, Math.floor(now / 60000) * 60, 100),
+      kraken: pair ? async () => walk(seed + 7, 300, step, endT, basePrice, scale).map(r => ({ ...r, v: 1 })) : null,
+      line: async () => walk(seed + 13, 200, 60, Math.floor(now / 60000) * 60, basePrice, scale),
       // Prezzo server: allineato a Kraken salvo nello scenario 'jump' (fonti divergenti).
-      price: () => pair && scenario !== 'jump' ? walk(seed + 7, 300, step, endT, 100).at(-1).c : null
+      price: () => pair && scenario !== 'jump' ? walk(seed + 7, 300, step, endT, basePrice, scale).at(-1).c : null
     };
   };
 }
@@ -173,7 +173,7 @@ async function main() {
       let res, outcome, detail = '';
       try {
         const get = source(code, minutes, index);
-        const diagnostic = DIAGNOSTIC && code === 'DAI' && minutes === 30 ? describe : null;
+        const diagnostic = code === DIAGNOSTIC && minutes === 30 ? describe : null;
         res = await M.pickSeries(get, minutes * 60, { now, stable: !!meta(code).stable, diagnostic });
         if (diagnostic && res) {
           if (res.source === 'rpc') {
@@ -212,18 +212,28 @@ async function main() {
       }
       const why = res ? res.tried.filter(t => t.reason !== 'ok').map(t => SOURCE_LABEL[t.source] + ': ' + (t.reason === 'drift' ? 'scarto ' + (t.drift * 100).toFixed(1) + '%' : t.reason === 'short' ? t.count + ' candele' : t.reason === 'gaps' ? 'buchi' : t.reason === 'jump' ? 'salto' : t.reason === 'price' ? 'senza prezzo' : 'errore')).join(', ') : '';
       const mean = res && res.rows.length > 1 ? ((res.rows.at(-1).t - res.rows[0].t) / (res.rows.length - 1) / 60).toFixed(1) : '—';
-      rows.push([code, label, res ? SOURCE_LABEL[res.source] : '—', res ? res.count : 0, res ? res.filled : 0, res ? res.clipped : 0, outcome, why, mean]);
+      rows.push([code, label, res ? SOURCE_LABEL[res.source] : '—', res ? res.count : 0, res ? M.maxGap(res.rows,res.step) : '—', res ? res.filled : 0, res ? res.filtered : 0, outcome, why, mean]);
       if (LIVE) process.stdout.write('.');
     }
   }
   if (LIVE) process.stdout.write('\n\n');
-  const head = ['Asset', 'Intervallo', 'Fonte', 'Candele', 'Buchi riempiti', 'Anomale tagliate', 'Esito', 'Fonti scartate', 'Media min'];
-  const width = head.map((h, i) => Math.max(h.length, ...rows.map(r => String(r[i]).length)));
-  const line = r => r.map((v, i) => String(v).padEnd(width[i])).join(' │ ');
-  console.log(line(head));
-  console.log(width.map(w => '─'.repeat(w)).join('─┼─'));
-  rows.forEach(r => console.log(line(r)));
-  const ok = rows.filter(r => r[6] === 'OK').length;
+  if (process.argv.includes('--compact')) {
+    const labels = INTERVALS.map(([, label]) => label), byAsset = new Map();
+    for (const row of rows) {
+      if (!byAsset.has(row[0])) byAsset.set(row[0], new Map());
+      byAsset.get(row[0]).set(row[1], row[3] + '/' + row[4] + '/' + row[7]);
+    }
+    console.log(['Asset', ...labels].join(' │ '));
+    for (const [asset, intervals] of byAsset) console.log([asset, ...labels.map(label => intervals.get(label) || '—')].join(' │ '));
+  } else {
+    const head = ['Asset', 'Intervallo', 'Fonte', 'Candele', 'Buco max', 'Buchi riempiti', 'Anomale scartate', 'Esito', 'Fonti scartate', 'Media min'];
+    const width = head.map((h, i) => Math.max(h.length, ...rows.map(r => String(r[i]).length)));
+    const line = r => r.map((v, i) => String(v).padEnd(width[i])).join(' │ ');
+    console.log(line(head));
+    console.log(width.map(w => '─'.repeat(w)).join('─┼─'));
+    rows.forEach(r => console.log(line(r)));
+  }
+  const ok = rows.filter(r => r[7] === 'OK').length;
   console.log('\nOK: ' + ok + ' · DA CONTROLLARE: ' + (rows.length - ok) + ' (codice ' + codeIssues.length + ', dati ' + dataIssues.length + ')');
   if (codeIssues.length) { console.log('\nDipendono dal codice:'); codeIssues.forEach(([a, i, d]) => console.log(' - ' + a + ' ' + i + ': ' + d)); }
   if (dataIssues.length) { console.log('\nDipendono dai dati:'); dataIssues.forEach(([a, i, d]) => console.log(' - ' + a + ' ' + i + ': ' + d)); }

@@ -80,23 +80,52 @@ function heikinAshi(rows){
 }
 
 // Media mobile semplice: un punto per candela a partire dalla n-esima.
-function sma(rows,n){
- const out=[];let sum=0;
- for(let i=0;i<rows.length;i++){
-  sum+=rows[i].c;if(i>=n)sum-=rows[i-n].c;
-  if(i>=n-1)out.push({t:rows[i].t,value:sum/n});
+function indicatorSegments(rows,step){
+ const real=(rows||[]).filter(r=>r&&!r.filled),segments=[];let segment=[];
+ for(const r of real){
+  const prev=segment[segment.length-1],gap=prev?Math.round((r.t-prev.t)/step)-1:0;
+  if(prev&&gap>LIMITS.maxFill){segments.push(segment);segment=[]}
+  segment.push(r);
  }
- return out;
+ if(segment.length)segments.push(segment);
+ return segments;
+}
+function indicatorPoints(rows,n,step,average){
+ const real=(rows||[]).filter(r=>r&&!r.filled),times=new Map(real.map(r=>[r.t,r]));
+ if(!(step>0)){
+  const deltas=real.slice(1).map((r,i)=>r.t-real[i].t).filter(v=>v>0);
+  step=deltas.length?median(deltas):1;
+ }
+ const out=[];let previous=null;
+ for(const segment of indicatorSegments(real,step)){
+  if(previous&&segment[0].t-previous.t>step*(LIMITS.maxFill+1))out.push({t:previous.t+step});
+  out.push(...average(segment,n));
+  previous=segment[segment.length-1];
+ }
+ return out.filter((p,i)=>!i||p.t>out[i-1].t);
+}
+// Le medie ignorano candele di riempimento e si interrompono sui buchi lunghi.
+function sma(rows,n,step){
+ return indicatorPoints(rows,n,step,segment=>{
+  const out=[];let sum=0;
+  for(let i=0;i<segment.length;i++){
+   sum+=segment[i].c;if(i>=n)sum-=segment[i-n].c;
+   if(i>=n-1)out.push({t:segment[i].t,value:sum/n});
+  }
+  return out;
+ });
 }
 
 // Media mobile esponenziale, inizializzata con la media semplice delle prime n.
-function ema(rows,n){
- const out=[];if(rows.length<n)return out;
- const k=2/(n+1);let prev=0;
- for(let i=0;i<n;i++)prev+=rows[i].c;prev/=n;
- out.push({t:rows[n-1].t,value:prev});
- for(let i=n;i<rows.length;i++){prev=rows[i].c*k+prev*(1-k);out.push({t:rows[i].t,value:prev})}
- return out;
+function ema(rows,n,step){
+ return indicatorPoints(rows,n,step,segment=>{
+  const out=[];if(segment.length<n)return out;
+  const k=2/(n+1);let prev=0;
+  for(let i=0;i<n;i++)prev+=segment[i].c;prev/=n;
+  out.push({t:segment[n-1].t,value:prev});
+  for(let i=n;i<segment.length;i++){prev=segment[i].c*k+prev*(1-k);out.push({t:segment[i].t,value:prev})}
+  return out;
+ });
 }
 
 // Decimali realmente presenti nei prezzi (min 2, max 8) per formattare gli assi.
@@ -119,8 +148,8 @@ function median(a){const s=a.slice().sort((x,y)=>x-y),m=s.length>>1;return s.len
 const rel=(a,b)=>Math.abs(a-b)/b;
 const flat=(t,p,v)=>({t,o:p,h:p,l:p,c:p,v:v==null?null:0,n:0,filled:true});
 
-// Riempie solo buchi brevi con candele piatte alla chiusura precedente.
-function fillGaps(rows,step,untilT){
+// Riempie solo i buchi fino a tre intervalli; i buchi più lunghi restano vuoti.
+function fillGaps(rows,step,untilT,blocked=new Set()){
  const out=[],afterGap=new Set();let filled=0;
  for(const r of rows){
   const prev=out[out.length-1];
@@ -128,8 +157,12 @@ function fillGaps(rows,step,untilT){
    if(r.t<=prev.t)continue;
    const missing=Math.round((r.t-prev.t)/step)-1;
    if(missing>0&&missing<=LIMITS.maxFill){
-    for(let k=1;k<=missing;k++){out.push(flat(prev.t+k*step,prev.c,prev.v));filled++}
-    afterGap.add(r.t);
+    let containsRejected=false;
+    for(let k=1;k<=missing;k++)if(blocked.has(prev.t+k*step))containsRejected=true;
+    if(!containsRejected){
+     for(let k=1;k<=missing;k++){out.push(flat(prev.t+k*step,prev.c,prev.v));filled++}
+     afterGap.add(r.t);
+    }
    }
   }
   out.push({...r});
@@ -143,6 +176,19 @@ function fillGaps(rows,step,untilT){
 }
 
 // Aggrega gli OHLC per bucket, colma i buchi brevi e filtra i picchi isolati.
+function filterOutliers(rows,stable){
+ const threshold=stable?.01:.05,keep=new Set(rows),filtered=[];
+ for(let i=5;i<rows.length-5;i++){
+  const neighbors=rows.slice(i-5,i).concat(rows.slice(i+1,i+6));
+  const reference=median(neighbors.map(r=>r.c)),row=rows[i];
+  if(row.h>reference*(1+threshold)||row.l<reference*(1-threshold)){
+   keep.delete(row);filtered.push(row);
+  }
+ }
+ return{rows:rows.filter(r=>keep.has(r)),filtered};
+}
+
+// Normalizza, aggrega, filtra anomalie e riempie solo buchi brevi.
 function buildCandles(input,step,{stable=false,diagnostic=null}={}){
  if(!(step>0))throw new RangeError('Intervallo candele non valido');
  const sorted=(input||[]).filter(Boolean).map(r=>{
@@ -154,27 +200,15 @@ function buildCandles(input,step,{stable=false,diagnostic=null}={}){
   const t=Math.floor(r.t/step)*step,last=rows[rows.length-1];
   if(last&&last.t===t){
    last.h=Math.max(last.h,r.h);last.l=Math.min(last.l,r.l);last.c=r.c;
+   if(last.v!=null&&r.v!=null)last.v+=r.v;else if(r.v!=null)last.v=r.v;
   }else rows.push({...r,t,h:Math.max(r.h,r.o,r.c),l:Math.min(r.l,r.o,r.c)});
  }
  if(diagnostic)diagnostic('normalizzati',rows);
- const f=fillGaps(rows,step);
+ const filtered=filterOutliers(rows,stable);
+ if(diagnostic)diagnostic('filtro anomalie',filtered.rows);
+ const f=fillGaps(filtered.rows,step,null,new Set(filtered.filtered.map(r=>r.t)));
  if(diagnostic)diagnostic('riempimento buchi',f.rows);
- const threshold=stable?.01:.06,original=f.rows.map(r=>({...r}));
- let clipped=0;
- for(let i=1;i<original.length-1;i++){
-  const a=original[i-1],r=original[i],b=original[i+1];
-  if(a.filled||b.filled||r.filled||r.t-a.t!==step||b.t-r.t!==step||rel(a.c,b.c)>threshold/2)continue;
-  const reference=(a.c+b.c)/2,target=f.rows[i];
-  if(rel(r.c,reference)>threshold){
-   target.o=target.h=target.l=target.c=a.c;target.filtered=true;clipped++;continue;
-  }
-  let changed=false;
-  if(r.h>reference*(1+threshold)&&r.h>Math.max(a.h,b.h)*(1+threshold/2)){target.h=Math.max(target.o,target.c,a.h,b.h);changed=true}
-  if(r.l<reference*(1-threshold)&&r.l<Math.min(a.l,b.l)*(1-threshold/2)){target.l=Math.min(target.o,target.c,a.l,b.l);changed=true}
-  if(changed)clipped++;
- }
- if(diagnostic)diagnostic('filtro anomalie',f.rows);
- return{rows:f.rows,observed:rows.length,filled:f.filled,clipped};
+ return{rows:f.rows,observed:filtered.rows.length,filled:f.filled,clipped:filtered.filtered.length,filtered:filtered.filtered.length};
 }
 
 function prepareCandles(input,step,{min=LIMITS.server,stable=false,diagnostic=null}={}){
@@ -183,21 +217,10 @@ function prepareCandles(input,step,{min=LIMITS.server,stable=false,diagnostic=nu
  return{ok:true,count:result.rows.length,trimmed:0,...result};
 }
 
-// Vista Linea (punti a 1 minuto): chiusure in ordine; un picco isolato (oltre il 12% dalla mediana
-// delle 5 vicine) è riportato alla mediana.
+// Vista Linea: usa lo stesso bucket, filtro anomalie e gestione buchi delle candele.
 function prepareLine(input,{stable=false}={}){
- let rows=buildCandles(input,60,{stable}).rows;
- // Punti iniziali isolati (dopo di loro un intervallo vuoto e un salto oltre il 3%).
- while(rows.length>1&&rows[1].t-rows[0].t>90&&rel(rows[1].c,rows[0].c)>LIMITS.lead)rows=rows.slice(1);
- let clipped=0;
- const closes=rows.map(r=>r.c);
- for(let i=0;i<rows.length;i++){
-  const win=closes.slice(Math.max(0,i-2),i+3);
-  if(win.length<5)continue;
-  const med=median(win);
-  if(rel(closes[i],med)>LIMITS.wick){const r=rows[i];r.c=r.o=r.h=r.l=med;clipped++}
- }
- return{rows,count:rows.length,clipped};
+ const result=buildCandles(input,60,{stable});
+ return{rows:result.rows,count:result.rows.length,clipped:result.filtered,filtered:result.filtered};
 }
 
 // Fonte unica per grafico. Kraken e ye_price_candles sono caricati in parallelo:
@@ -230,7 +253,7 @@ async function pickSeries(get,step,{now=Date.now(),cancelled=()=>false,stable=fa
  try{pts=await get.line()}catch(e){if(cancelled())return null;throw srv&&srv.error&&!(kr&&kr.rows)?srv.error:e}
  if(cancelled())return null;
  const L=prepareLine(pts,{stable});
- return{source:'line',step:60,rows:L.rows,count:L.count,filled:0,clipped:L.clipped,tried,
+ return{source:'line',step:60,rows:L.rows,count:L.count,filled:L.rows.filter(r=>r.filled).length,clipped:L.clipped,filtered:L.filtered,tried,
   note:tried.some(t=>t.reason==='jump')?'Dati insufficienti':null};
 }
 
@@ -244,7 +267,7 @@ function applyTick(arr,rate,atMs,step){
  if(t<last.t)return{changed:null};
  if(rel(rate,last.c)>LIMITS.tick)return{changed:null,reload:true};
  if(t===last.t){arr[arr.length-1]=buildCandles([last,point],step).rows[0];return{changed:t}}
- const gap=Math.round((t-last.t)/step)-1,missing=gap<=LIMITS.maxFill?gap:0;
+ const gap=Math.round((t-last.t)/step)-1,missing=gap>0&&gap<=LIMITS.maxFill?gap:0;
  for(let k=1;k<=missing;k++)arr.push(flat(last.t+k*step,last.c,last.v));
  arr.push(buildCandles([point],step).rows[0]);
  return{changed:missing>0?last.t+step:t};
@@ -269,14 +292,21 @@ function verifySeries(rows,step,{line=false}={}){
  const problems=[];
  for(let i=0;i<rows.length;i++){
    const r=rows[i],p=rows[i-1];
-   if((p&&r.t<=p.t)||(!line&&r.t%step!==0))problems.push('tempo non valido a '+r.t);
+   if((p&&r.t<=p.t)||(!line&&r.t%step!==0)||(!line&&p&&Math.abs((r.t-p.t)/step-Math.round((r.t-p.t)/step))>1e-8))problems.push('tempo non valido a '+r.t);
    if(![r.o,r.h,r.l,r.c].every(v=>num(v)&&v>0)||r.h<Math.max(r.o,r.c)||r.l>Math.min(r.o,r.c))problems.push('OHLC non valido a '+r.t);
+   if(r.filled&&(!p||r.t-p.t!==step||i+1>=rows.length||rows[i+1].t-r.t!==step))problems.push('riempimento non valido a '+r.t);
  }
  return problems;
 }
 
+function maxGap(rows,step){
+ let max=0;
+ for(let i=1;i<(rows||[]).length;i++)max=Math.max(max,Math.max(0,Math.round((rows[i].t-rows[i-1].t)/step)-1));
+ return max;
+}
+
 const api={fromKrakenRest,fromKrakenWs,fromPriceCandle,fromCoinGecko,upsert,candleFromPrice,heikinAshi,sma,ema,decimalsOf,backoffDelay,
- LIMITS,median,fillGaps,buildCandles,prepareCandles,prepareLine,pickSeries,applyTick,verifySeries,robustRange};
+ LIMITS,median,fillGaps,filterOutliers,buildCandles,prepareCandles,prepareLine,pickSeries,applyTick,verifySeries,maxGap,robustRange};
 root.YE_CHART_MATH=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -78,6 +78,7 @@ eq(W.epcPayload({ iban: 'IT60X0542811101000000123456' }), 'IT60X0542811101000000
 
 // Asset mostrati e prezzi (feed mercati / eur_rate di ye_list_assets)
 eq(W.walletCodes([{ currency: 'SOL', balance: 2 }, { currency: 'XRP', balance: 0 }, { currency: 'BTC', balance: 0 }, { currency: 'PEPE', balance: '10' }]), ['EUR', 'BTC', 'ETH', 'USDT', 'SOL', 'PEPE'], 'base sempre, altri asset solo con saldo > 0');
+eq(W.walletCodes([{ currency: 'DAI', balance: 5 }, { currency: 'SOL', balance: 1 }], ['BTC', 'SOL']), ['EUR', 'BTC', 'SOL'], 'con ye_list_assets: asset non attivi nascosti anche con saldo');
 eq(W.assetPrice('EUR', null), 1, 'EUR vale 1');
 eq(W.assetPrice('BTC', 59000), 59000, 'BTC: prezzo del server (ye_prices)');
 eq(W.assetPrice('SOL', '149.5'), 149.5, 'altri asset: prezzo del server');

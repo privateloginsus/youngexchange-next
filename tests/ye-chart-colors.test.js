@@ -24,10 +24,11 @@ async function main() {
     getElementById: id => ({ yeTvMain: root, yeChartSummaryMain: summary })[id] || null,
     querySelector: () => null, addEventListener() {}, removeEventListener() {}
   };
+  let logicalRange = null;
   const chart = {
     subscribeCrosshairMove() {}, removeSeries() {}, remove() {}, applyOptions() {},
     priceScale() { return { applyOptions() {} }; },
-    timeScale() { return { width: () => 536, applyOptions() {}, scrollToRealTime() {}, fitContent() {}, setVisibleLogicalRange() {} }; },
+    timeScale() { return { width: () => 536, applyOptions() {}, scrollToRealTime() {}, fitContent() {}, setVisibleLogicalRange() {}, getVisibleLogicalRange: () => logicalRange }; },
     addSeries(type, options) {
       return {
         type, options, data: [],
@@ -44,11 +45,12 @@ async function main() {
     rate: () => 10, at: () => now, state: () => ({ live: true }),
     onChange(fn) { tick = fn; return () => {}; }
   };
+  const storage = new Map();
   const ctx = {
     console, document, Date: Clock, Intl, Number, Math, Map, Set, JSON, Promise, AbortController,
     performance, setTimeout, clearTimeout, setInterval, clearInterval,
     requestAnimationFrame: fn => setTimeout(fn, 0), cancelAnimationFrame: clearTimeout,
-    localStorage: { getItem: () => null, setItem() {} },
+    localStorage: { getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value) },
     ResizeObserver: class { observe() {} disconnect() {} },
     LightweightCharts: {
       CandlestickSeries: 'candles', HistogramSeries: 'volume', LineSeries: 'line', AreaSeries: 'area',
@@ -107,6 +109,44 @@ async function main() {
   assert.notEqual(state.main.data.at(-1).close, state.arr.at(-1).c, 'la chiusura Heikin Ashi è distinta dal prezzo sottostante');
   assert.equal(header, state.main.data.at(-1).close, 'Heikin Ashi usa la chiusura visualizzata');
   assert.match(summary.innerHTML, /Chiusura/);
+
+  ctx.sb = { rpc: (_name, args) => Promise.resolve({ data: Array.from({ length: 60 }, (_, i) => {
+    const time = Math.floor(now / (args.p_minutes * 60000)) * args.p_minutes * 60000 - (59 - i) * args.p_minutes * 60000;
+    const value = 10 + i * 0.00001;
+    return { t: new Date(time).toISOString(), o: value, h: value, l: value, c: value, n: 1 };
+  }), error: null }) };
+  const stable = { id: 'usd-coin', symbol: 'USDC', stable: true, ohlc: null };
+  C.show('yeTvMain', stable);
+  await wait();
+  state = C._state();
+  assert.equal(state.type, 'line', 'stablecoin inizialmente a linea');
+  assert.deepEqual([state.ind.ma, state.ind.ema], [false, false], 'medie inizialmente nascoste');
+  const close = state.arr.at(-1).c, provider = state.main.options.autoscaleInfoProvider;
+  const base = { priceRange: { minValue: close - .0001, maxValue: close + .0001 } };
+  const scale = provider(() => base);
+  assert.ok(scale.priceRange.minValue <= close * .997 && scale.priceRange.maxValue >= close * 1.003, 'scala almeno ±0,3%');
+  const wide = provider(() => ({ priceRange: { minValue: close * .95, maxValue: close * 1.05 } }));
+  assert.deepEqual([wide.priceRange.minValue, wide.priceRange.maxValue], [close * .95, close * 1.05], 'variazioni reali non tagliate');
+  assert.match(state.main.options.priceFormat.formatter(1.0001), /0001/, 'precisione asse per stablecoin');
+  logicalRange = { from: 0, to: 10 };
+  const historical = state.arr[10].c, historicScale = provider(() => ({ priceRange: { minValue: historical, maxValue: historical } }));
+  assert.ok(historicScale.priceRange.minValue <= historical * .997 && historicScale.priceRange.maxValue >= historical * 1.003, 'scala centrata sul prezzo visibile');
+  logicalRange = null;
+  click({ target: { closest: () => ({ dataset: { act: 'type:candles' } }) } });
+  click({ target: { closest: () => ({ dataset: { act: 'ind:ma' } }) } });
+  await wait();
+  assert.equal(state.type, 'candles', 'candele selezionabili');
+  assert.equal(state.ind.ma, true, 'media attivabile');
+  assert.equal(state.main.data.at(-1).close, close, 'nessuna variazione inventata');
+  click({ target: { closest: () => ({ dataset: { act: 'int:30' } }) } });
+  await wait();
+  assert.equal(state.type, 'candles', 'preferenza esplicita conservata al cambio intervallo');
+  assert.equal(state.ind.ma, true);
+  ctx.fetch = async () => ({ ok: true, json: async () => ({ error: [], result: { X: [] } }) });
+  C.show('yeTvMain', { id: 'bitcoin', symbol: 'BTC', ohlc: 'XBTEUR', color: '#ff0000' });
+  await wait();
+  assert.equal(state.type, 'ha', 'preferenza degli asset non stabili preservata');
+  assert.equal(state.ind.ma, true);
   C.destroy();
   console.log('Colori e prezzi del grafico: OK');
 }

@@ -366,7 +366,9 @@
     let deb = null;
     const meta = c => (st.list || []).find(x => x.code === c) || null;
     const dec = c => { const a = meta(c); return a ? a.decimals : Math.min(DEC[c] ?? MAX_DEC, MAX_DEC); };
-    const owned = () => ((ctx.wallets && ctx.wallets()) || []).map(x => x.currency).filter(c => c && avail(c) > 0);
+    // Con l'elenco di ye_list_assets caricato si propongono solo gli asset attivi.
+    const listed = c => c === 'EUR' || !st.list || st.list.some(x => x.code === c);
+    const owned = () => ((ctx.wallets && ctx.wallets()) || []).map(x => x.currency).filter(c => c && listed(c) && avail(c) > 0);
     st.f = preset || (avail('BTC') > 0 ? 'BTC' : owned()[0] || 'EUR');
     st.t = st.f === 'EUR' ? 'BTC' : 'EUR';
 
@@ -412,6 +414,11 @@
         st.listErr = { text: 'Non riesco a caricare gli asset', reason: techReason(error) };
       } else if (list.length) {
         st.list = list; st.listErr = null;
+        if (!listed(st.f)) {
+          st.f = owned().find(c => c !== st.t) || 'EUR'; st.a = ''; st.q = null;
+          const am = m.querySelector('#yeopAm'); if (am) am.value = '';
+        }
+        if (!listed(st.t) || st.t === st.f) { st.t = st.f === 'EUR' ? 'BTC' : 'EUR'; st.q = null; }
       } else {
         st.list = null; st.listErr = { text: 'Nessun asset disponibile.', reason: '' };
       }

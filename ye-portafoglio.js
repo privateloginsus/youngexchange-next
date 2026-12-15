@@ -202,12 +202,13 @@
     return { pts, contrib, change, changeCents, pct: pts[0].v > 0 ? change / pts[0].v * 100 : null };
   }
 
-  // Asset mostrati: EUR/BTC/ETH/USDT sempre, gli altri solo con saldo > 0.
+  // Asset mostrati: con l'elenco di ye_list_assets solo EUR + asset attivi (gli altri wallet restano nel database);
+  // senza elenco EUR/BTC/ETH/USDT sempre e gli altri solo con saldo > 0.
   function walletCodes(ws, assetCodes) {
+    if (assetCodes) return ['EUR', ...assetCodes].filter((c, i, a) => a.indexOf(c) === i);
     const qty = {};
     for (const w of ws || []) if (w && w.currency) qty[w.currency] = (qty[w.currency] || 0) + (Number(w.balance) || 0);
-    const listed = assetCodes ? ['EUR', ...assetCodes].filter((c, i, a) => a.indexOf(c) === i) : BASE;
-    return listed.concat(Object.keys(qty).filter(c => !listed.includes(c) && qty[c] > 0));
+    return BASE.concat(Object.keys(qty).filter(c => !BASE.includes(c) && qty[c] > 0));
   }
   // Prezzo in € per 1 unità: solo dallo store dei prezzi del server (ye_prices). null se nessun prezzo.
   function assetPrice(c, rate) {

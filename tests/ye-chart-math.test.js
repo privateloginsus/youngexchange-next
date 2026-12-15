@@ -61,10 +61,12 @@ eq([0,1,2,3,4,5,6,9].map(M.backoffDelay),[1000,2000,4000,8000,16000,30000,30000,
  eq(ticks.map(r=>r.t),[start,start+step],'nuovo tick nel bucket successivo');
  const gaps=M.buildCandles([p(start,1),p(start+3*step,1),p(start+100*step,1)],step);
  eq(gaps.rows.map(r=>r.t),[start,start+step,start+2*step,start+3*step,start+100*step],'riempie solo buchi brevi');
- const spikes=M.buildCandles([p(start,1),p(start+step,.945),p(start+2*step,1)],step,{stable:true});
- eq(spikes.rows.map(r=>r.c),[1,1,1],'picco isolato stablecoin filtrato');
- const dai=M.buildCandles([p(start,.93),p(start+step,.945),p(start+2*step,.93)],step,{stable:true});
- eq(dai.rows.map(r=>r.c),[.93,.93,.93],'picco DAI isolato filtrato');
+ const spikes=M.buildCandles(Array.from({length:11},(_,i)=>p(start+i*step,i===5?1.02:1)),step,{stable:true});
+ eq(spikes.rows.some(r=>r.t===start+5*step),false,'candela stablecoin oltre l’1% scartata con 5 vicini per lato');
+ const peg=M.buildCandles(Array.from({length:11},(_,i)=>p(start+i*step,i===5?.945:.93)),step,{stable:true});
+ eq(peg.rows.some(r=>r.t===start+5*step),false,'candela stablecoin isolata scartata');
+ const spike=M.buildCandles(Array.from({length:11},(_,i)=>i===5?{...p(start+i*step,1),h:1.06}:p(start+i*step,1)),step);
+ eq(spike.rows.some(r=>r.t===start+5*step),false,'massimo oltre il 5% scarta l’intera candela');
  const volatility=M.buildCandles([p(start,1),p(start+step,1.1),p(start+2*step,1.2)],step);
  eq(volatility.rows.map(r=>r.c),[1,1.1,1.2],'trend reale non filtrato');
  const old=JSON.stringify(raw);
@@ -73,6 +75,14 @@ eq([0,1,2,3,4,5,6,9].map(M.backoffDelay),[1000,2000,4000,8000,16000,30000,30000,
  const distant=[p(start,1)];
  M.applyTick(distant,1,(start+100*step)*1000,step);
  eq(distant.map(r=>r.t),[start,start+100*step],'tick dopo buco lungo senza candele in eccesso');
+ const longGap=[p(start,1),p(start+step,2),p(start+10*step,3),p(start+11*step,4)];
+ const ma=M.sma(longGap,2,step),ema=M.ema(longGap,2,step);
+ eq(ma.filter(x=>x.value!=null).map(x=>x.t),[start+step,start+11*step],'MA usa candele reali e si azzera oltre un buco lungo');
+ eq(ma.some(x=>x.t===start+2*step&&x.value==null),true,'MA interrompe la linea con whitespace nel buco');
+ eq(ema.filter(x=>x.value!=null).map(x=>x.t),[start+step,start+11*step],'EMA usa segmenti reali senza attraversare buchi lunghi');
+ const shortGap=M.buildCandles([p(start,1),p(start+2*step,3),p(start+3*step,4)],step);
+ eq(shortGap.rows.filter(x=>x.filled).length,1,'riempie solo il bucket mancante entro 3 intervalli');
+ eq(M.sma(shortGap.rows,2,step).some(x=>x.value!=null&&shortGap.rows.find(r=>r.t===x.t).filled),false,'le medie non usano candele di riempimento');
 }
 
 if(failed){console.log('\n'+failed+' test falliti');process.exit(1)}

@@ -95,7 +95,7 @@ vm.runInContext(source.slice(source.indexOf('function yeApplyAssetList('), sourc
   source.slice(source.indexOf('function yeCryptoWalletOptions('), source.indexOf('\n// Preferiti dei Mercati')) +
   '\nthis.api={yeApplyAssetList,yeCryptoWalletOptions};', listCtx);
 const added = { HYPE: '#97FCE4', ZEC: '#F4B728', NEAR: '#000000', RLUSD: '#1E5BFF', CC: '#F5C400', XAUT: '#D9A441', USDG: '#1FA37A', PYUSD: '#0070E0', SUI: '#4DA2FF', UNI: '#FF007A', GRAM: '#0098EA' };
-listCtx.api.yeApplyAssetList(['BTC', ...Object.keys(added), 'NEWX'].map(code => ({ code, name: code === 'GRAM' ? 'Gram' : null, kind: 'crypto', decimals: 8, available: code !== 'XAUT' })));
+listCtx.api.yeApplyAssetList(['BTC', ...Object.keys(added), 'usdc', 'NEWX', 'NEWSTABLE'].map(code => ({ code, name: code === 'GRAM' ? 'Gram' : null, kind: 'crypto', category: code === 'NEWSTABLE' ? 'stablecoin' : '', decimals: 8, available: code !== 'XAUT' })));
 const bySym = Object.fromEntries(listCtx.assets.map(a => [a.symbol, a]));
 for (const [sym, color] of Object.entries(added)) {
   assert.equal(bySym[sym].color, color, sym + ': colore del marchio');
@@ -108,6 +108,10 @@ assert.equal(bySym.SUI.ohlc, 'SUIEUR', 'SUI ha la coppia EUR su Kraken');
 assert.equal(bySym.GRAM.ohlc, null, 'GRAM senza coppia Kraken: candele da ye_price_candles');
 assert.equal(bySym.XAUT.available, false, 'asset senza prezzo resta in elenco come non disponibile');
 assert.equal(bySym.NEWX.glyph, 'NE', 'asset futuro senza catalogo: iniziali del simbolo');
+assert.equal(bySym.USDC.stable, true, 'USDC usa i metadati del catalogo senza distinzione maiuscole');
+assert.equal(bySym.USDC.ohlc, 'USDCEUR');
+assert.deepEqual(listCtx.assets.map(a => a.symbol), ['BTC', ...Object.keys(added), 'USDC', 'NEWX', 'NEWSTABLE'], 'solo gli asset di ye_list_assets, nessuno aggiunto dal catalogo');
+assert.equal(bySym.NEWSTABLE.stable, true, 'categoria stablecoin dal database');
 const walletOpts = listCtx.api.yeCryptoWalletOptions();
 assert.match(walletOpts, /<option value="BTC">BTC<\/option>/);
 assert.match(walletOpts, /value="SUI" disabled>SUI — Rete non configurata/);
