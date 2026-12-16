@@ -11,8 +11,7 @@
 //   color2    secondo colore per gradienti (solo SOL)
 //   fg        colore del glifo/testo dentro il cerchio
 //   glyph     glifo testuale riusato dalle icone già presenti nel sito
-//   img       icona SVG open source (pacchetto cryptocurrency-icons, CC0-1.0,
-//             uso commerciale consentito; file salvati in icons/)
+//   img       icona SVG open source salvata in icons/ (vedi icons/LICENSE.txt)
 //   kraken    simbolo ticker sul WebSocket pubblico Kraken v2 (null = non quotata)
 //   ohlc      coppia REST Kraken per il grafico a candele (null = grafico non disponibile)
 //   stable    true per le stablecoin (scheda "Stabili")
@@ -44,8 +43,10 @@ window.YE_COINS=[
  // nei colori dei marchi (NEAR: simbolo bianco su nero; Canton: giallo con testo scuro).
  {id:'chainlink',   symbol:'LINK',name:'Chainlink',    color:'#2A5ADA',fg:'#fff',    img:'icons/link.svg',  kraken:'LINK/EUR',ohlc:'LINKEUR',stable:false,depositi:false},
  {id:'cardano',     symbol:'ADA', name:'Cardano',      color:'#0033AD',fg:'#fff',    glyph:'₳',             kraken:'ADA/EUR', ohlc:'ADAEUR', stable:false,depositi:false},
+ {id:'ethena-usde', symbol:'USDE',name:'Ethena USDe',  color:'#17191d',fg:'#fff',    img:'icons/usde.svg',  kraken:'USDE/EUR',ohlc:'USDEEUR',stable:true, depositi:false},
  {id:'stellar',     symbol:'XLM', name:'Stellar',      color:'#000',   fg:'#fff',    img:'icons/xlm.svg',   kraken:'XLM/EUR', ohlc:'XLMEUR', stable:false,depositi:false},
  {id:'bitcoin-cash',symbol:'BCH', name:'Bitcoin Cash', color:'#8DC351',fg:'#fff',    img:'icons/bch.svg',   kraken:'BCH/EUR', ohlc:'BCHEUR', stable:false,depositi:false},
+ {id:'dai',         symbol:'DAI', name:'Dai',          color:'#F5AC37',fg:'#fff',    img:'icons/dai.svg',   kraken:'DAI/EUR', ohlc:'DAIEUR', stable:true, depositi:false},
  {id:'near',        symbol:'NEAR',name:'NEAR Protocol',color:'#000000',fg:'#FFFFFF', glyph:'NEAR',          kraken:'NEAR/EUR',ohlc:'NEAREUR',stable:false,depositi:false,accent:'#FFFFFF'},
  {id:'litecoin',    symbol:'LTC', name:'Litecoin',     color:'#BFBBBB',fg:'#fff',    img:'icons/ltc.svg',   kraken:'LTC/EUR', ohlc:'LTCEUR', stable:false,depositi:false},
  {id:'canton-network',symbol:'CC',name:'Canton',       color:'#F5C400',fg:'#1B1B1B', glyph:'CC',            kraken:'CC/EUR',  ohlc:'CCEUR',  stable:false,depositi:false},
@@ -64,6 +65,9 @@ window.YE_COINS=[
  {id:'pieverse',    symbol:'PIEVERSE',name:'Pieverse',color:'#6D5DFC',fg:'#FFFFFF',glyph:'PI',kraken:null,ohlc:null,stable:false,depositi:false},
  {id:'aave',        symbol:'AAVE',name:'Aave',color:'#B6509E',fg:'#FFFFFF',glyph:'AA',kraken:null,ohlc:null,stable:false,depositi:false},
  {id:'ethena',      symbol:'ENA', name:'Ethena',color:'#A5A5A5',fg:'#171717',glyph:'EN',kraken:null,ohlc:null,stable:false,depositi:false},
+ {id:'polkadot',    symbol:'DOT', name:'Polkadot',color:'#E6007A',fg:'#FFFFFF',glyph:'DOT',kraken:'DOT/EUR',ohlc:'DOTEUR',stable:false,depositi:false},
+ {id:'cosmos',      symbol:'ATOM',name:'Cosmos',color:'#2E3148',fg:'#FFFFFF',glyph:'ATOM',kraken:'ATOM/EUR',ohlc:'ATOMEUR',stable:false,depositi:false},
+ {id:'avalanche-2', symbol:'AVAX',name:'Avalanche',color:'#E84142',fg:'#FFFFFF',glyph:'AVAX',kraken:'AVAX/EUR',ohlc:'AVAXEUR',stable:false,depositi:false},
  // Asset della classifica aggiunti nel database (HYPE, ZEC, NEAR, CC e UNI sono già sopra).
  // Nessuna icona nel pacchetto: cerchio brand + iniziali. Senza coppia EUR su Kraken
  // (XAUT, USDG, PYUSD, GRAM) prezzi da ye_prices e candele da ye_price_candles.

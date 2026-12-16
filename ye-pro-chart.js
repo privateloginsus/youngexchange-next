@@ -381,9 +381,9 @@ function serverTick(asset){
 }
 function applyPrice(tick){
  if(Math.floor(tick.at/1000/S.step)!==Math.floor(Date.now()/1000/S.step))return;
- const res=M.applyTick(S.arr,tick.rate,tick.at,S.step);
+ const res=M.applyTick(S.arr,tick.rate,tick.at,S.step,{stable:!!S.asset.stable});
  if(res.reload){
-  // Salto oltre il 10%: non si disegna, si ricaricano le candele dalla fonte.
+  // Tick anomalo: non si disegna, si ricaricano le candele dalla fonte.
   const now=Date.now();
   if(!S.loading&&now-(S.jumpReloadAt||0)>JUMP_RELOAD_MS){S.jumpReloadAt=now;S.lastTry=now;load()}
   return;

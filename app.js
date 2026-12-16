@@ -30,7 +30,7 @@ function cryptoAddressHint(network){
 }
 function cryptoAbbr(address){const s=String(address||'');return s.length>18?s.slice(0,10)+'…'+s.slice(-6):s}
 const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=(n,d=2)=>Number(n||0).toLocaleString('it-IT',{minimumFractionDigits:d,maximumFractionDigits:d});const eur=n=>'€ '+fmt(n);const assets=[];let isAdmin=false,adminChecked=false,adminSelectedUser=null,adminStatusFilter='',session=null,profile=null,wallets=[],quotes={},history=[],selected='bitcoin',mode='login',lastFetch=0,loading=false;const toast=msg=>{const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),5500)};
-// Icona moneta dal catalogo YE_COINS: SVG open source (CC0) oppure cerchio nel
+// Icona moneta dal catalogo YE_COINS: SVG open source oppure cerchio nel
 // colore ufficiale del marchio con il glifo/simbolo. Nessun logo disegnato a mano.
 function coinIcon(a,size=29){
  if(a.img)return '<img class="ye-cicon" src="'+a.img+'" alt="" width="'+size+'" height="'+size+'" loading="lazy">';
@@ -65,6 +65,10 @@ function yeAssetOptions({withdrawal=false}={}){
   options.push('<option value="'+esc(a.symbol)+'"'+(unavailable||unsupportedWithdrawal?' disabled':'')+'>'+esc(a.symbol+suffix)+'</option>');
  }
  return options.join('');
+}
+function yeTransferAssetPreview(symbol){
+ const a=symbol==='EUR'?{symbol:'EUR',name:'Euro',color:'#1c7a57',fg:'#fff',glyph:'€'}:assets.find(x=>x.symbol===symbol);
+ return a?coinIcon(a,24)+' <span>'+esc(a.symbol)+' · '+esc(a.name)+'</span>':'';
 }
 // Valute per i wallet crypto dei clienti: elenco da ye_list_assets, attive solo quelle con rete configurata.
 function yeCryptoWalletOptions(){
@@ -989,7 +993,7 @@ function ycOpenCoin(id){
  const a=assets.find(x=>x.id===id);if(!a||a.available===false)return;const item=q(a),chart=!!window.YEChart;
  const body='<div class="yc-row" style="align-items:baseline;margin-bottom:10px"><span class="yc-coin-price" data-ye-price="'+a.id+'">'+price(a)+'</span><span data-ye-change="'+a.id+'">'+change(a)+'</span><span class="yc-mut">24 ore</span></div>'
   +(chart?'<div class="yc-coin-chart" style="--ye-asset-accent:'+(a.accent||a.color||'#00de8d')+'"><div class="ye-tv-main" id="ycCoinChart"></div></div><div class="yc-card yc-coin-sum"><div class="yc-row" style="margin-bottom:8px"><b>Prezzi registrati</b><span class="yc-sp"></span><span class="yc-mut" id="yeSideLive">● LIVE</span></div><div id="yeChartSummaryMain" class="ye-summary-rows">Caricamento dati di mercato…</div></div>':'<p class="yc-mut">Grafico non disponibile.</p>')
-  +'<h3 class="yc-h2 yc-sub">Dati di mercato</h3><div class="yc-kv"><span>Variazione 7 giorni</span><div data-ye-change7="'+a.id+'">'+change7(a)+'</div><span>Capitalizzazione</span><div>'+(item?.market_cap!=null?eur(item.market_cap):'—')+'</div><span>Volume 24 ore</span><div>'+(item?.total_volume!=null?eur(item.total_volume):'—')+'</div><span>Il tuo saldo</span><div>'+(wallet(a.symbol)?esc(fmt(balance(a.symbol),a.decimals||8)+' '+a.symbol):'—')+'</div></div><p class="yc-mut" style="margin:14px 0 0">Dati di mercato indicativi: da questo grafico non viene eseguito alcun ordine.</p>';
+  +'<h3 class="yc-h2 yc-sub">Dati di mercato</h3><div class="yc-kv"><span>Variazione 7 giorni</span><div data-ye-change7="'+a.id+'">'+change7(a)+'</div><span>Capitalizzazione</span><div>'+(item?.market_cap!=null?eur(item.market_cap):'—')+'</div><span>Volume 24 ore</span><div>'+(item?.total_volume!=null?eur(item.total_volume):'—')+'</div><span>Il tuo saldo</span><div>'+(wallet(a.symbol)?esc(fmt(balance(a.symbol),a.decimals??8)+' '+a.symbol):'—')+'</div></div><p class="yc-mut" style="margin:14px 0 0">Dati di mercato indicativi: da questo grafico non viene eseguito alcun ordine.</p>';
  const foot='<div class="yc-row"><button type="button" class="yc-btn sm" data-yc-coin-op="swap">Converti</button><button type="button" class="yc-btn sm" data-yc-coin-op="deposit">Deposita</button></div>';
  const dr=ycDrawer(coinIcon(a,24)+'<span>'+esc(a.name)+' <span class="yc-mut">'+a.symbol+'/EUR</span></span>',body,{foot,wide:true,onClose:()=>{if(window.YEChart&&$('ycCoinChart'))YEChart.destroy()}});
  dr.querySelectorAll('[data-yc-coin-op]').forEach(b=>b.onclick=()=>{const t=b.dataset.ycCoinOp;ycCloseDrawer();ycOp(t,t==='deposit'?a.symbol:'')});
@@ -1991,7 +1995,7 @@ function openOperation(type,preset){
  const overlay=document.createElement('div');overlay.className='modal-overlay';
  const currencies=yeAssetOptions();
  const field=(label,html)=>'<label>'+label+html+'</label>';
- const currency=field('Valuta','<select name="currency">'+currencies+'</select>');
+ const currency=field('Valuta','<select name="currency">'+currencies+'</select>')+(type==='transfer'?'<div class="yc-row" data-transfer-asset aria-live="polite"></div>':'');
  const amount=field('Importo','<input name="amount" type="number" min="0.00000001" step="any" required placeholder="0,00">');
  const common=field('Riferimento / causale','<input name="reference" maxlength="150" placeholder="Riferimento operazione">');
  const destination=type==='transfer'?field('ID destinatario YoungExchange','<input name="recipient" required placeholder="UUID del conto destinatario">'):type==='withdraw'?field('Destinazione del prelievo','<input name="destination" required placeholder="IBAN o indirizzo destinazione">'):'';
@@ -2000,6 +2004,11 @@ function openOperation(type,preset){
  overlay.innerHTML='<div class="modal ye-operation" role="dialog" aria-modal="true" aria-label="'+esc(title)+'"><button class="modal-close" aria-label="Chiudi">×</button><div class="eyebrow">YOUNGEXCHANGE / OPERAZIONI</div><h3>'+esc(title)+'</h3><p id="yeOperationIntro">'+esc(disclaimer)+'</p><form id="yeOperationForm">'+currency+amount+destination+swap+common+'<div class="notice" id="yeOperationStatus" role="status">I dati saranno verificati prima della registrazione.</div><button class="primary full mt" type="submit">'+(type==='transfer'?'Conferma trasferimento interno':'Invia richiesta')+'</button></form></div>';
  document.body.append(overlay);overlay.querySelector('.modal-close').onclick=()=>overlay.remove();
 overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});
+ if(type==='transfer'){
+  const select=overlay.querySelector('[name="currency"]'),preview=overlay.querySelector('[data-transfer-asset]');
+  const update=()=>{preview.innerHTML=yeTransferAssetPreview(select.value)};
+  select.addEventListener('change',update);update();
+ }
  const form=overlay.querySelector('form');form.onsubmit=async e=>{e.preventDefault();const submit=form.querySelector('[type=submit]');const status=overlay.querySelector('#yeOperationStatus');const data=new FormData(form);const amount=Number(data.get('amount'));if(!Number.isFinite(amount)||amount<=0){status.textContent='Inserisci un importo valido.';return}if(!sb||!session){status.textContent='Accedi al tuo conto per procedere.';return}
  submit.disabled=true;status.textContent='Verifica e registrazione in corso…';try{
  let result;

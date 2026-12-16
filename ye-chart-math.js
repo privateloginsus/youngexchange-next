@@ -177,9 +177,10 @@ function fillGaps(rows,step,untilT,blocked=new Set()){
 
 // Aggrega gli OHLC per bucket, colma i buchi brevi e filtra i picchi isolati.
 function filterOutliers(rows,stable){
- const threshold=stable?.01:.05,keep=new Set(rows),filtered=[];
- for(let i=5;i<rows.length-5;i++){
-  const neighbors=rows.slice(i-5,i).concat(rows.slice(i+1,i+6));
+ const threshold=stable?.005:.05,keep=new Set(rows),filtered=[];
+ for(let i=stable?0:5;i<(stable?rows.length:rows.length-5);i++){
+  const neighbors=rows.slice(Math.max(0,i-5),i).concat(rows.slice(i+1,i+6));
+  if(neighbors.length<2)continue;
   const reference=median(neighbors.map(r=>r.c)),row=rows[i];
   if(row.h>reference*(1+threshold)||row.l<reference*(1-threshold)){
    keep.delete(row);filtered.push(row);
@@ -225,7 +226,7 @@ function prepareLine(input,{stable=false}={}){
 
 // Fonte unica per grafico. Kraken e ye_price_candles sono caricati in parallelo:
 // (1) Kraken se ha almeno 150 candele valide e l'ultima chiusura dista meno dell'1%
-//     dal prezzo server ye_prices;
+//     dal prezzo server ye_prices; per stablecoin preferisce il server se più aggiornato;
 // (2) altrimenti ye_price_candles con almeno 40 candele;
 // (3) altrimenti Linea con ye_price_candles a 1 minuto.
 // get = {server, kraken (null se la coppia EUR manca), line, price (prezzo server o null)}.
@@ -242,8 +243,9 @@ async function pickSeries(get,step,{now=Date.now(),cancelled=()=>false,stable=fa
   const last=kr.rows.length?kr.rows.reduce((a,b)=>b.t>a.t?b:a):null;
   const drift=last&&serverPrice>0?rel(last.c,serverPrice):null;
   const r=prepareCandles(kr.rows,step,{min:LIMITS.kraken,stable});
-  if(r.ok&&drift!=null&&drift<=LIMITS.krakenDrift)kraken=r;
-  tried.push({source:'kraken',reason:!r.ok?r.reason:drift==null?'price':drift>LIMITS.krakenDrift?'drift':'ok',count:r.count,drift});
+  const stale=stable&&r.ok&&server&&server.ok&&server.rows[server.rows.length-1].t>r.rows[r.rows.length-1].t+step;
+  if(r.ok&&drift!=null&&drift<=LIMITS.krakenDrift&&!stale)kraken=r;
+  tried.push({source:'kraken',reason:!r.ok?r.reason:drift==null?'price':drift>LIMITS.krakenDrift?'drift':stale?'stale':'ok',count:r.count,drift});
  }else if(kr&&kr.error)tried.push({source:'kraken',reason:'error',error:kr.error});
  if(kraken)return{source:'kraken',step,...kraken,tried};
  if(server)tried.push({source:'rpc',reason:server.ok?'ok':server.reason,count:server.count});
@@ -259,12 +261,16 @@ async function pickSeries(get,step,{now=Date.now(),cancelled=()=>false,stable=fa
 
 // Tick live: aggiorna l'ultima candela o apre un nuovo bucket al primo prezzo.
 // Oltre il 10% dall'ultima chiusura il tick non è disegnato: {reload:true}.
-function applyTick(arr,rate,atMs,step){
+function applyTick(arr,rate,atMs,step,{stable=false}={}){
  if(!(rate>0)||!num(rate)||!num(atMs)||!(step>0))return{changed:null};
  const t=Math.floor(atMs/1000/step)*step,last=arr[arr.length-1];
  const point={t:atMs/1000,o:rate,h:rate,l:rate,c:rate,v:null};
  if(!last){arr.push(buildCandles([point],step).rows[0]);return{changed:t}}
  if(t<last.t)return{changed:null};
+ if(stable){
+  const neighbors=arr.filter(r=>!r.filled&&r.t<t).slice(-10);
+  if(neighbors.length>=2&&rel(rate,median(neighbors.map(r=>r.c)))>.005)return{changed:null,reload:true};
+ }
  if(rel(rate,last.c)>LIMITS.tick)return{changed:null,reload:true};
  if(t===last.t){arr[arr.length-1]=buildCandles([last,point],step).rows[0];return{changed:t}}
  const gap=Math.round((t-last.t)/step)-1,missing=gap>0&&gap<=LIMITS.maxFill?gap:0;

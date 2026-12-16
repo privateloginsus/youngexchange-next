@@ -65,6 +65,25 @@ const clean = (rows, step = STEP) => assert.deepEqual(M.verifySeries(rows, step)
   assert.deepEqual([n.min, n.max], [Math.min(...normal.map(x => x.l)), Math.max(...normal.map(x => x.h))], 'ombre normali incluse');
 }
 
+// Stablecoin: filtro allo 0,5% anche ai bordi e sui tick live.
+{
+  const rows = Array.from({ length: 20 }, (_, i) => C(i, 1, 1, 1, 1));
+  rows[0] = C(0, 1.006, 1.006, 1.006, 1.006);
+  rows[8] = C(8, 1.004, 1.004, 1.004, 1.004);
+  rows[12] = C(12, 1, 1.006, 1, 1);
+  rows[19] = C(19, 0.994, 0.994, 0.994, 0.994);
+  const result = M.prepareCandles(rows, STEP, { min: 1, stable: true });
+  assert.deepEqual(Array.from(result.rows, r => r.t).filter(t => [rows[0].t, rows[12].t, rows[19].t].includes(t)), []);
+  assert.ok(result.rows.some(r => r.t === rows[8].t), 'variazione entro 0,5% conservata');
+  assert.equal(result.filtered, 3);
+  const line = M.prepareLine(rows.map((r, i) => ({ ...r, t: i * 60 })), { stable: true });
+  assert.equal(line.filtered, 3);
+  const ticks = Array.from({ length: 12 }, (_, i) => C(i, 1, 1, 1, 1));
+  assert.deepEqual(M.applyTick(ticks, 1.006, (ticks.at(-1).t + 1) * 1000, STEP, { stable: true }), { changed: null, reload: true });
+  assert.equal(ticks.at(-1).c, 1);
+  assert.equal(M.applyTick(ticks, 1.004, (ticks.at(-1).t + 2) * 1000, STEP, { stable: true }).changed, ticks.at(-1).t);
+}
+
 // 4. Caso Monero: storia ~300 €, ultima candela che apre a 338,8 dopo un buco (fonti mescolate).
 {
   const rows = base(48);
@@ -99,6 +118,13 @@ const clean = (rows, step = STEP) => assert.deepEqual(M.verifySeries(rows, step)
   const drift = await M.pickSeries({ server: async () => s45, kraken: async () => k200, line: async () => [], price: () => k200.at(-1).c * 1.015 }, STEP, nowAt(200));
   assert.equal(drift.source, 'rpc', 'prezzo Kraken oltre l’1% dal server: storico server');
   assert.equal(drift.tried[0].reason, 'drift');
+  const stableServer = Array.from({ length: 200 }, (_, i) => C(i, 1, 1, 1, 1));
+  const stableKraken = stableServer.map(r => ({ ...r }));
+  for (let i = 197; i < 200; i++) stableKraken[i] = C(i, 1, 1.006, 1, 1);
+  const freshStable = await M.pickSeries({ server: async () => stableServer, kraken: async () => stableKraken, line: async () => [], price: () => 1 }, STEP, { ...nowAt(200), stable: true });
+  assert.equal(freshStable.source, 'rpc', 'stablecoin: il server più aggiornato prevale dopo il filtro Kraken');
+  assert.equal(freshStable.tried[0].reason, 'stale');
+  assert.equal(freshStable.rows.at(-1).t, stableServer.at(-1).t);
   const shortKraken = await M.pickSeries({ server: async () => s45, kraken: async () => base(149, 51), line: async () => [], price: price(s45) }, STEP, nowAt(200));
   assert.equal(shortKraken.source, 'rpc', 'meno di 150 candele Kraken: storico server');
   const noPrice = await M.pickSeries({ server: async () => k200.slice(-45), kraken: async () => k200, line: async () => [] }, STEP, nowAt(200));

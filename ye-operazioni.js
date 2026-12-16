@@ -89,8 +89,9 @@
       if (!code || seen.has(code)) continue;
       seen.add(code);
       const dc = r.decimals == null || r.decimals === '' ? NaN : Math.round(num(r.decimals)), rate = num(r.eur_rate);
+      const coin = root.YE_COINS && root.YE_COINS.find(c => c.symbol.toUpperCase() === code.toUpperCase());
       out.push({
-        code, name: String(r.name || code), kind: String(r.kind || ''),
+        code, name: String(r.name || (coin && coin.name) || code), kind: String(r.kind || ''),
         decimals: dc >= 0 ? Math.min(dc, MAX_DEC) : Math.min(DEC[code] ?? MAX_DEC, MAX_DEC),
         eur_rate: rate > 0 ? rate : null, price_updated_at: r.price_updated_at || null,
         available: r.available === true || r.available === 'true'
@@ -155,9 +156,9 @@
   }
   const PALETTE = ['#1c8f66', '#627EEA', '#F7931A', '#9945FF', '#26A17B', '#E84142', '#2A5ADA', '#C2A633', '#FF007A', '#00A3FF'];
   function assetColor(code) {
-    if (META[code]) return META[code][1];
     const coin = root.YE_COINS && root.YE_COINS.find(a => a.symbol === code);
     if (coin) return coin.accent || coin.color;
+    if (META[code]) return META[code][1];
     let h = 0;
     for (const ch of String(code)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
     return PALETTE[h % PALETTE.length];

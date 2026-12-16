@@ -65,6 +65,15 @@ const LA = O.normAssets([
 ]);
 eq(LA.map(a => [a.code, a.decimals, a.eur_rate, a.available]), [['EUR', 2, 1, true], ['SHIB', 8, 0.00001, true], ['BTC', 8, 60000, true], ['OLD', 8, null, false]], 'asset normalizzati: max 8 decimali, doppioni e righe senza codice scartati');
 eq(O.normAssets('[{"code":"ETH","decimals":6,"available":"true"}]')[0].decimals, 6, 'elenco asset in JSON testuale');
+{
+  const vm = require('node:vm'), fs = require('node:fs');
+  const sandbox = { YE_COINS: [{ symbol: 'DAI', name: 'Dai' }, { symbol: 'USDE', name: 'Ethena USDe' }] };
+  vm.runInNewContext(fs.readFileSync(require.resolve('../ye-operazioni.js'), 'utf8'), sandbox);
+  const list = sandbox.YEOps.normAssets([{ code: 'DAI', decimals: 0 }, { code: 'USDE', decimals: 6 }, { code: 'BTC', name: 'Nome server', decimals: 8 }]);
+  eq(Array.from(list, a => [a.name, a.decimals]), [['Dai', 0], ['Ethena USDe', 6], ['Nome server', 8]], 'nomi dal catalogo se assenti e decimali dal server');
+  sandbox.YE_COINS.push({ symbol: 'XRP', color: '#23292F' });
+  eq(sandbox.YEOps.assetColor('XRP'), '#23292F', 'colore del catalogo prioritario sui metadati storici');
+}
 eq(O.fromOrder(LA, c => ({ BTC: 0.1, OLD: 5 })[c] || 0).map(a => a.code), ['BTC', 'EUR', 'SHIB', 'OLD'], '"Da": posseduti in cima, senza prezzo in fondo');
 eq(O.toOrder(LA).map(a => a.code), ['EUR', 'SHIB', 'BTC', 'OLD'], '"A": disponibili, poi senza prezzo');
 eq(O.searchAssets(LA, 'inu').map(a => a.code), ['SHIB'], 'ricerca per nome');

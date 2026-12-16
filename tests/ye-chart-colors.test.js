@@ -142,6 +142,13 @@ async function main() {
   await wait();
   assert.equal(state.type, 'candles', 'preferenza esplicita conservata al cambio intervallo');
   assert.equal(state.ind.ma, true);
+  for (const symbol of ['DAI', 'USDT', 'USDC', 'USDE', 'RLUSD']) {
+    C.show('yeTvMain', { id: symbol.toLowerCase(), symbol, stable: true, ohlc: null });
+    await wait();
+    assert.equal(state.type, 'line', symbol + ': vista iniziale');
+    assert.deepEqual([state.ind.ma, state.ind.ema], [false, false], symbol + ': medie nascoste');
+    assert.ok(state.main.options.autoscaleInfoProvider, symbol + ': scala stablecoin');
+  }
   ctx.fetch = async () => ({ ok: true, json: async () => ({ error: [], result: { X: [] } }) });
   C.show('yeTvMain', { id: 'bitcoin', symbol: 'BTC', ohlc: 'XBTEUR', color: '#ff0000' });
   await wait();

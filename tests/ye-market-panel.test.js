@@ -91,10 +91,11 @@ const listCtx = {
   yeSyncQuotes() {}, yeMktRerender() {}, yeRenderHeat() {}, yeTickerHtml: () => '', $: () => null, yeMarketDirty: false
 };
 vm.createContext(listCtx);
-vm.runInContext(source.slice(source.indexOf('function yeApplyAssetList('), source.indexOf('\nfunction yeAssetOptions(')) +
+vm.runInContext(source.slice(source.indexOf('function coinIcon('), source.indexOf('\nfunction yeAssetOptions(')) +
+  source.slice(source.indexOf('function yeTransferAssetPreview('), source.indexOf('\n// Valute per i wallet crypto')) +
   source.slice(source.indexOf('function yeCryptoWalletOptions('), source.indexOf('\n// Preferiti dei Mercati')) +
-  '\nthis.api={yeApplyAssetList,yeCryptoWalletOptions};', listCtx);
-const added = { HYPE: '#97FCE4', ZEC: '#F4B728', NEAR: '#000000', RLUSD: '#1E5BFF', CC: '#F5C400', XAUT: '#D9A441', USDG: '#1FA37A', PYUSD: '#0070E0', SUI: '#4DA2FF', UNI: '#FF007A', GRAM: '#0098EA' };
+  '\nthis.api={yeApplyAssetList,yeTransferAssetPreview,yeCryptoWalletOptions};', listCtx);
+const added = { HYPE: '#97FCE4', ZEC: '#F4B728', NEAR: '#000000', DAI: '#F5AC37', USDE: '#17191d', RLUSD: '#1E5BFF', DOT: '#E6007A', ATOM: '#2E3148', AVAX: '#E84142', CC: '#F5C400', XAUT: '#D9A441', USDG: '#1FA37A', PYUSD: '#0070E0', SUI: '#4DA2FF', UNI: '#FF007A', GRAM: '#0098EA' };
 listCtx.api.yeApplyAssetList(['BTC', ...Object.keys(added), 'usdc', 'NEWX', 'NEWSTABLE'].map(code => ({ code, name: code === 'GRAM' ? 'Gram' : null, kind: 'crypto', category: code === 'NEWSTABLE' ? 'stablecoin' : '', decimals: 8, available: code !== 'XAUT' })));
 const bySym = Object.fromEntries(listCtx.assets.map(a => [a.symbol, a]));
 for (const [sym, color] of Object.entries(added)) {
@@ -110,6 +111,18 @@ assert.equal(bySym.XAUT.available, false, 'asset senza prezzo resta in elenco co
 assert.equal(bySym.NEWX.glyph, 'NE', 'asset futuro senza catalogo: iniziali del simbolo');
 assert.equal(bySym.USDC.stable, true, 'USDC usa i metadati del catalogo senza distinzione maiuscole');
 assert.equal(bySym.USDC.ohlc, 'USDCEUR');
+for (const sym of ['DAI', 'USDT', 'USDC', 'USDE', 'RLUSD']) {
+  const coin = coinsCtx.window.YE_COINS.find(a => a.symbol === sym);
+  assert.ok(coin && coin.stable && coin.name && coin.color && (coin.img || coin.glyph), sym + ': metadati stablecoin');
+}
+assert.equal(bySym.DAI.img, 'icons/dai.svg');
+assert.equal(bySym.USDE.img, 'icons/usde.svg');
+assert.match(listCtx.api.yeTransferAssetPreview('DAI'), /icons\/dai\.svg.*DAI · Dai/);
+assert.match(listCtx.api.yeTransferAssetPreview('USDE'), /icons\/usde\.svg.*USDE · Ethena USDe/);
+assert.match(listCtx.api.yeTransferAssetPreview('EUR'), /EUR · Euro/);
+for (const coin of coinsCtx.window.YE_COINS) {
+  if (coin.img) assert.ok(fs.existsSync(coin.img), coin.symbol + ': immagine locale presente');
+}
 assert.deepEqual(listCtx.assets.map(a => a.symbol), ['BTC', ...Object.keys(added), 'USDC', 'NEWX', 'NEWSTABLE'], 'solo gli asset di ye_list_assets, nessuno aggiunto dal catalogo');
 assert.equal(bySym.NEWSTABLE.stable, true, 'categoria stablecoin dal database');
 const walletOpts = listCtx.api.yeCryptoWalletOptions();

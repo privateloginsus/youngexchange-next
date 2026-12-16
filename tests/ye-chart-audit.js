@@ -147,6 +147,7 @@ function dataReason(res, code) {
     else if (t.reason === 'jump') parts.push(name + ' con salto senza dati intermedi');
     else if (t.reason === 'error') parts.push(name + ' non disponibile (' + t.error.message + ')');
     else if (t.reason === 'drift') parts.push(name + ' a ' + (t.drift * 100).toFixed(1) + '% dal prezzo server');
+    else if (t.reason === 'stale') parts.push(name + ' meno aggiornato del server dopo il filtro');
     else if (t.reason === 'price') parts.push(name + ' senza prezzo server di confronto');
   }
   if (!meta(code).ohlc) parts.push('nessuna coppia EUR su Kraken');
@@ -179,7 +180,7 @@ async function main() {
           if (res.source === 'rpc') {
             const rate = get.price();
             const at = get.priceAt ? get.priceAt() : now;
-            if (rate > 0 && Number.isFinite(at)) M.applyTick(res.rows, rate, at, res.step);
+            if (rate > 0 && Number.isFinite(at)) M.applyTick(res.rows, rate, at, res.step, { stable: !!meta(code).stable });
           } else if (LIVE && res.source === 'kraken') {
             try {
               const response = await fetch('https://api.kraken.com/0/public/Ticker?pair=' + encodeURIComponent(meta(code).ohlc));
@@ -187,7 +188,7 @@ async function main() {
               if (!response.ok || ticker.error && ticker.error.length) throw new Error('ticker Kraken non disponibile');
               const key = Object.keys(ticker.result || {})[0], rate = Number(key && ticker.result[key].c[0]);
               if (!(rate > 0)) throw new Error('ticker Kraken non valido');
-              M.applyTick(res.rows, rate, Date.now(), res.step);
+              M.applyTick(res.rows, rate, Date.now(), res.step, { stable: !!meta(code).stable });
             } catch (e) {
               console.warn('Diagnostica tick live non disponibile: ' + e.message);
             }
@@ -210,7 +211,7 @@ async function main() {
         }
         else outcome = 'OK';
       }
-      const why = res ? res.tried.filter(t => t.reason !== 'ok').map(t => SOURCE_LABEL[t.source] + ': ' + (t.reason === 'drift' ? 'scarto ' + (t.drift * 100).toFixed(1) + '%' : t.reason === 'short' ? t.count + ' candele' : t.reason === 'gaps' ? 'buchi' : t.reason === 'jump' ? 'salto' : t.reason === 'price' ? 'senza prezzo' : 'errore')).join(', ') : '';
+      const why = res ? res.tried.filter(t => t.reason !== 'ok').map(t => SOURCE_LABEL[t.source] + ': ' + (t.reason === 'drift' ? 'scarto ' + (t.drift * 100).toFixed(1) + '%' : t.reason === 'short' ? t.count + ' candele' : t.reason === 'gaps' ? 'buchi' : t.reason === 'jump' ? 'salto' : t.reason === 'price' ? 'senza prezzo' : t.reason === 'stale' ? 'meno aggiornato' : 'errore')).join(', ') : '';
       const mean = res && res.rows.length > 1 ? ((res.rows.at(-1).t - res.rows[0].t) / (res.rows.length - 1) / 60).toFixed(1) : '—';
       rows.push([code, label, res ? SOURCE_LABEL[res.source] : '—', res ? res.count : 0, res ? M.maxGap(res.rows,res.step) : '—', res ? res.filled : 0, res ? res.filtered : 0, outcome, why, mean]);
       if (LIVE) process.stdout.write('.');
