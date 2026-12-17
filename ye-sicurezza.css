@@ -51,6 +51,29 @@
 #appScreen .yse input:disabled{opacity:.7;cursor:not-allowed}
 #appScreen .yse-f2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media(max-width:560px){#appScreen .yse-f2{grid-template-columns:1fr}}
+#appScreen .yse-field{min-width:0}
+#appScreen .yse-field :is(input,select){min-width:0}
+#appScreen .yse-identity{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#appScreen .yse-identity>div:first-child{flex:1 1 220px;min-width:0}
+#appScreen .yse-lockfield,#appScreen .yse-emailfield,#appScreen .yse-phonefield{display:flex;align-items:center;gap:8px;min-width:0}
+#appScreen .yse-phonefield select{flex:0 0 96px}
+#appScreen .yse-lock{color:var(--yse-y);flex:none}
+#appScreen .yse-hint,#appScreen .yse-err{display:block;overflow-wrap:anywhere}
+#appScreen .yse-hint{margin-top:5px;color:var(--yse-m)}
+#appScreen .yse-err{min-height:0;margin-top:5px;color:var(--yse-r)}
+#appScreen .yse-err:empty{display:none}
+#appScreen .yse-save-state{margin-top:12px;color:var(--yse-m);font-size:13px}
+#appScreen .yse-acts{display:flex;gap:8px;flex-wrap:wrap}
+#appScreen .yse-btn:disabled{opacity:.5;cursor:not-allowed}
+#appScreen .yse-checklist{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px;padding:0;margin:12px 0 0;list-style:none}
+#appScreen .yse-checklist li{display:flex;gap:8px;align-items:center;color:var(--yse-m);overflow-wrap:anywhere}
+#appScreen .yse-checklist li.done{color:var(--yse-g)}
+#appScreen .yse-checklist li span{flex:none}
+#appScreen .yse-pane{min-width:0}
+#appScreen .yse-pane :is(h3,small,label){overflow-wrap:anywhere}
+#appScreen .yse-emailfield .yse-btn{flex:none}
+.yse-modal .yse-mb label{display:block;margin:10px 0 5px;color:var(--yse-m);font-size:12px;font-weight:600}
+.yse-modal .yse-mb input{margin-bottom:4px}
 #appScreen .yse-ev{display:flex;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,.06);align-items:center}
 #appScreen .yse-sub+.yse-ev{border-top:0}
 #appScreen .yse-dot{width:8px;height:8px;border-radius:50%;background:var(--yse-g);flex:none}
@@ -79,6 +102,12 @@
  #appScreen .yse-row{flex-wrap:wrap}
  #appScreen .yse-row>.yse-tx{flex:1 1 calc(100% - 50px)}
  #appScreen .yse-row>.yse-ic+.yse-tx+*{margin-left:50px}
+ #appScreen .yse-identity>.yse-btn{flex:1 1 100%;white-space:normal}
+ #appScreen .yse-row>.yse-btn{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ #appScreen .yse-emailfield{align-items:stretch;flex-wrap:wrap}
+ #appScreen .yse-emailfield input{flex:1 1 180px}
+ #appScreen .yse-emailfield .yse-btn{flex:1 1 100%;white-space:normal}
+ #appScreen .yse-phonefield select{flex-basis:88px}
  #appScreen .yse-ring{width:110px;height:110px}
  #appScreen .yse-ring svg{width:110px;height:110px}
 }

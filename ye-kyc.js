@@ -35,7 +35,8 @@
     return {
       required: truthy(o.required), status: STATUSES.includes(st) ? st : 'none',
       reject_reason: o.reject_reason ? String(o.reject_reason) : '', submitted_at: o.submitted_at || null, reviewed_at: o.reviewed_at || null,
-      full_name: o.full_name ? String(o.full_name) : '', doc_type: DOC_TYPES[o.doc_type] ? o.doc_type : '', doc_last4: o.doc_last4 ? String(o.doc_last4) : ''
+      full_name: o.full_name ? String(o.full_name) : '', country: o.country ? String(o.country) : '',
+      doc_type: DOC_TYPES[o.doc_type] ? o.doc_type : '', doc_last4: o.doc_last4 ? String(o.doc_last4) : ''
     };
   }
   // Blocco delle funzioni operative: KYC obbligatorio e non approvato (mai per gli amministratori).
@@ -210,6 +211,7 @@
     if (!uidCur || !status) return;
     const changed = !prev || prev.status !== status.status || prev.required !== status.required || prev.reject_reason !== status.reject_reason;
     if (!changed) return;
+    root.dispatchEvent(new CustomEvent('ye:kycstatuschange', { detail: status }));
     applyLock();
     if (prev && prev.status !== status.status && (status.status === 'approved' || status.status === 'rejected')) {
       const s = status.status;

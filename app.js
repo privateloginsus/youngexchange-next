@@ -1997,7 +1997,7 @@ if(window.YEWallet)YEWallet.init({sb,toast,uid:()=>session?.user?.id||null,walle
  depositAssets:()=>['EUR',...assets.map(a=>a.symbol)]});
 // Sicurezza e impostazioni: ye-sicurezza.js (window.YESec), solo funzioni Supabase Auth già disponibili.
 if(window.YESec)YESec.init({sb,toast,user:()=>session?.user||null,setUser:u=>{if(session&&u)session={...session,user:u}},profileName:()=>profile?.display_name||'',
- passwordReset,phoneVerification,openSupport:()=>{location.hash='support'}});
+ passwordReset,phoneVerification:phone=>phoneVerification(phone),openSupport:()=>{location.hash='support'},openKyc:()=>{location.hash='kyc'}});
 // YEPrices resta la fonte delle operazioni; YELivePrices è solo indicativo.
 if(window.YEPrices){
  YEPrices.init({sb});
@@ -2049,11 +2049,12 @@ overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove()});
  }catch(err){status.textContent='Operazione non registrata: '+(err.message||String(err));submit.disabled=false;if(window.YEKyc&&YEKyc.isKycError(err))YEKyc.onKycError();}
  };
 }
-async function phoneVerification(){
+async function phoneVerification(initialPhone){
   if(!sb||!session){toast('Accedi al conto per verificare il telefono.');return}
   const overlay=document.createElement('div');overlay.className='modal-overlay';
   overlay.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="phoneTitle"><button class="modal-close" type="button" aria-label="Chiudi">×</button><div class="eyebrow">SICUREZZA ACCOUNT</div><h3 id="phoneTitle">Verifica telefonica</h3><p id="phoneHelp">Inserisci il numero in formato internazionale, ad esempio +39 seguito dal tuo numero.</p><form id="phoneStartForm"><label for="phoneNumber">Numero di telefono</label><input id="phoneNumber" type="tel" inputmode="tel" autocomplete="tel" placeholder="+39…" required maxlength="20"><div class="mt"><button class="primary full" type="submit">Invia codice SMS</button></div></form><form id="phoneOtpForm" hidden><label for="phoneOtp">Codice ricevuto via SMS</label><input id="phoneOtp" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="6 cifre" required><div class="mt"><button class="primary full" type="submit">Conferma codice</button></div><button class="secondary-btn" id="phoneRestart" type="button">Cambia numero</button></form><p id="phoneError" role="alert" class="small" aria-live="polite"></p></div>`;
   document.body.append(overlay);
+  if(initialPhone)overlay.querySelector('#phoneNumber').value=initialPhone;
   const close=()=>overlay.remove();overlay.querySelector('.modal-close').onclick=close;overlay.addEventListener('click',e=>{if(e.target===overlay)close()});
   const start=overlay.querySelector('#phoneStartForm'),otp=overlay.querySelector('#phoneOtpForm'),err=overlay.querySelector('#phoneError'),help=overlay.querySelector('#phoneHelp');
   const errorText=e=>{err.textContent=e?.message||'Operazione non riuscita. Riprova.'};

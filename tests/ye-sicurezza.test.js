@@ -39,6 +39,11 @@ eq(S.totpFactors(null), { verified: [], pending: [] }, 'nessun fattore');
 eq(S.mfaError({ message: 'Invalid TOTP code entered' }), 'Codice errato: controlla l\'app e riprova.', 'codice errato');
 eq(S.mfaError({ code: 'mfa_challenge_expired', message: 'MFA challenge has expired' }), 'Codice scaduto: inserisci il nuovo codice mostrato dall\'app.', 'codice scaduto');
 eq(S.mfaError({ message: 'AAL2 required' }), 'Per questa operazione esci e accedi di nuovo con il codice a 6 cifre.', 'sessione non verificata');
+eq(S.countryCode('IT'), 'IT', 'codice paese');
+eq(S.countryCode('Italia'), 'IT', 'nome paese italiano');
+eq(S.phoneParts('+447911123456'), { prefix: '+44', number: '7911123456' }, 'prefisso e numero');
+eq([S.phoneIsValid('123456'), S.phoneIsValid('123456789012'), S.phoneIsValid('12345'), S.phoneIsValid('1234567890123'), S.phoneIsValid('123-456')], [true, true, false, false, false], 'validazione telefono solo cifre');
+eq(S.completeness([true, true, false, false, false]), 40, 'percentuale profilo');
 
 console.log(failed ? failed + ' test falliti' : 'Tutti i test superati');
 process.exit(failed ? 1 : 0);

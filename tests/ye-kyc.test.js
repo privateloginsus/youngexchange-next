@@ -9,7 +9,8 @@ const eq = (actual, expected, label) => {
 
 // Stato da ye_kyc_status (oggetto, riga o JSON) e blocco
 eq(K.normStatus([{ required: true, status: 'PENDING', doc_type: 'passport', doc_last4: '1234' }]).status, 'pending', 'stato normalizzato da riga');
-eq(K.normStatus('{"required":"true","status":"boh"}'), { required: true, status: 'none', reject_reason: '', submitted_at: null, reviewed_at: null, full_name: '', doc_type: '', doc_last4: '' }, 'stato sconosciuto → none');
+eq(K.normStatus('{"required":"true","status":"boh"}'), { required: true, status: 'none', reject_reason: '', submitted_at: null, reviewed_at: null, full_name: '', country: '', doc_type: '', doc_last4: '' }, 'stato sconosciuto → none');
+eq(K.normStatus({ status: 'approved', country: 'IT' }).country, 'IT', 'paese KYC mantenuto per il profilo verificato');
 eq(K.normStatus(null), null, 'risposta vuota');
 eq(K.isBlocked({ required: true, status: 'none' }, false), true, 'obbligatorio e non verificato → bloccato');
 eq(K.isBlocked({ required: true, status: 'pending' }, false), true, 'in attesa → bloccato');
