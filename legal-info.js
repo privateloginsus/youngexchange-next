@@ -2,9 +2,22 @@
 window.YE_CONTACTS = {
   email: 'youngexchange@pec-dev.it',
   phone: '+39 06 8715 3493',
-  hours: {
-    it: 'dal lunedì al venerdì, dalle 9:00 alle 19:00 (ora italiana)',
-    en: 'Monday to Friday, 9:00–19:00 (Italian time)'
+  // Giorni 0–6 (domenica–sabato), orari HH:mm; anche il testo mostrato deriva da questi valori.
+  schedule: { timeZone: 'Europe/Rome', days: [1, 2, 3, 4, 5], start: '09:00', end: '19:00' },
+  get hours() {
+    const s = this.schedule;
+    if (!s || !Array.isArray(s.days) || !s.days.length || !s.start || !s.end || !s.timeZone) return { it: '', en: '' };
+    const weekday = (day, locale) => new Intl.DateTimeFormat(locale, { weekday: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2026, 0, 4 + day)));
+    const names = locale => s.days.map(day => weekday(day, locale));
+    const range = s.days.length > 1 && s.days.every((day, i) => !i || day === s.days[i - 1] + 1);
+    const it = names('it-IT'), en = names('en-GB');
+    const start = s.start.replace(/^0/, ''), end = s.end.replace(/^0/, '');
+    const zoneIt = s.timeZone === 'Europe/Rome' ? 'ora italiana' : s.timeZone;
+    const zoneEn = s.timeZone === 'Europe/Rome' ? 'Italian time' : s.timeZone;
+    return {
+      it: (range ? 'dal ' + it[0] + ' al ' + it[it.length - 1] : it.join(', ')) + ', dalle ' + start + ' alle ' + end + ' (' + zoneIt + ')',
+      en: (range ? en[0] + ' to ' + en[en.length - 1] : en.join(', ')) + ', ' + start + '–' + end + ' (' + zoneEn + ')'
+    };
   },
   responseTime: { it: 'quasi immediati', en: 'almost immediate' }
 };

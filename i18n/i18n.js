@@ -20,7 +20,7 @@
     .sort((a, b) => b[0].length - a[0].length);
   const escapeRegExp = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const excluded = node => !!node.parentElement?.closest(
-    'script,style,noscript,textarea,[contenteditable="true"],.legal-document'
+    'script,style,noscript,textarea,[contenteditable="true"],.legal-document,[data-ye-i18n-manual]'
   );
   const substitute = value => {
     if (language === 'it') return value;
@@ -59,6 +59,7 @@
     }
     if (node.nodeType !== Node.ELEMENT_NODE) return;
     const el = node;
+    if (el.closest('[data-ye-i18n-manual]')) return;
     if (el.matches('script,style,noscript,textarea,[contenteditable="true"],.legal-document')) return;
     const attrs = ['title', 'aria-label', 'aria-description', 'placeholder', 'alt', 'content'];
     for (const name of attrs) {

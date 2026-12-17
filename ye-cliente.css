@@ -188,6 +188,40 @@ table.yc-t tbody tr.ye-mkt-row.is-no-price{opacity:.55}
 .yc-dr summary{cursor:pointer;font-weight:500}
 .yc-dr details p{margin:8px 0 2px;color:var(--yc-mut);white-space:pre-line}
 .yc-dr .yc-tabs{margin-top:-4px}
+.yes-home,.yes-request{min-width:0;overflow-wrap:anywhere}
+.yes-hero{padding:18px;border:1px solid rgba(70,255,170,.25);border-radius:16px;background:linear-gradient(145deg,rgba(18,75,51,.72),rgba(2,20,13,.85));margin-bottom:20px}
+.yes-eyebrow{display:block;color:var(--yc-em);font-size:10px;font-weight:700;letter-spacing:.13em}
+.yc-dr .yes-hero h2{margin:8px 0 5px;font:600 23px/1.2 var(--yc-font);color:#fff}
+.yes-hero p,.yes-request>p{margin:0 0 14px;color:var(--yc-mut)}
+.yes-search-label{display:block;margin:0 0 7px;font-size:12px;color:var(--yc-mut)}
+.yes-home h3,.yes-request h3{margin:18px 0 10px;font:600 14px/1.3 var(--yc-font);color:#fff}
+.yes-topics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.yes-topic{display:flex;align-items:center;gap:8px;min-width:0;min-height:74px;padding:10px;text-align:left;border:1px solid var(--yc-line);border-radius:12px;background:rgba(0,10,7,.4);color:var(--yc-ink);font:500 13px/1.3 var(--yc-font);cursor:pointer}
+.yes-topic>span:nth-child(2){flex:1;min-width:0}
+.yes-topic>span:last-child{color:var(--yc-em)}
+.yes-topic:hover,.yes-topic.is-selected{background:rgba(25,230,140,.12);border-color:var(--yc-em)}
+.yes-topic-icon{display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:9px;background:rgba(25,230,140,.1);color:var(--yc-em);font-size:19px}
+.yes-warning{display:flex;gap:10px;margin:18px 0;padding:13px;border:1px solid rgba(243,194,91,.38);border-radius:12px;background:rgba(243,194,91,.08);color:#f8e6bb}
+.yes-warning>span{font-size:20px}.yes-warning p{margin:0;font-size:12.5px}
+.yes-service{padding:12px 14px;border:1px solid var(--yc-line);border-radius:12px;background:rgba(0,10,7,.35)}
+.yes-service h3{margin:0 0 8px}.yes-service p{margin:5px 0 0;color:var(--yc-mut);font-size:12px}
+.yes-status-row{display:flex;justify-content:space-between;gap:12px}.yes-ok,.yes-service p.yes-ok{color:var(--yc-em)}
+.yes-question{margin:0 0 8px;border:1px solid var(--yc-line);border-radius:12px;background:rgba(0,10,7,.35)}
+.yes-question-toggle{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:52px;padding:12px 14px;border:0;background:none;color:var(--yc-ink);font:600 13.5px/1.4 var(--yc-font);text-align:left;cursor:pointer}
+.yes-question-toggle>span:first-child{min-width:0}.yes-question-toggle small{display:block;color:var(--yc-mut);font-weight:400}
+.yes-answer{padding:0 14px 14px}.yes-answer[hidden]{display:none}
+.yes-answer p,.yes-answer ol{color:var(--yc-mut)}.yes-answer ol{padding-left:22px}.yes-answer li{padding:3px 0}
+.yes-home mark{background:#a1e9be;color:#062115;border-radius:2px}
+.yes-question-toggle .yes-match{margin-top:5px;font-weight:400;line-height:1.35}
+.yes-feedback{margin-top:16px;padding-top:12px;border-top:1px solid var(--yc-line)}
+.yes-feedback strong{font-size:12.5px}.yes-feedback p{margin:8px 0}
+.yes-feedback-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.yes-feedback-buttons .yc-btn,.yes-footer .yc-btn,.yes-action{min-height:44px;white-space:normal;text-align:center}
+.yes-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:22px;padding-top:14px;border-top:1px solid var(--yc-line);color:var(--yc-mut)}
+.yes-request label{display:block;margin:16px 0 6px}.yes-request textarea{box-sizing:border-box;width:100%;min-width:0;resize:vertical;padding:10px;border:1px solid var(--yc-line);border-radius:10px;background:#02100a;color:var(--yc-ink);font:14px/1.5 var(--yc-font)}
+.yes-request [role=alert]{color:#ffb1b1}
+.yes-topic:focus-visible,.yes-question-toggle:focus-visible,.yes-request textarea:focus-visible{outline:2px solid #80ffd0;outline-offset:2px}
+@media(max-width:340px){.yes-topics{grid-template-columns:1fr}}
 .yc-coin-price{font:600 26px/1.2 var(--yc-font);letter-spacing:-.02em;margin:0 8px 0 0}
 .yc-coin-chart .ye-tv-main{min-height:360px}
 .yc-coin-chart .ye-tv-stage{min-height:320px}
