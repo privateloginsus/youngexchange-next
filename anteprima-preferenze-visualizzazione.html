@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>YoungExchange – Preferenze di visualizzazione (anteprima)</title>
+<style>
+:root{--bg:#030b09;--p:#08140f;--p2:#0b1c15;--line:rgba(60,200,140,.16);--t:#eafaf2;--m:#8fb3a2;--g:#27e59a;--g2:#14b87a;--r:#ff6b6b;--y:#f5c451}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,rgba(39,229,154,.10),transparent),var(--bg);color:var(--t);font:14px/1.45 "DM Sans",system-ui,sans-serif}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 50px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.kick{font-size:11px;letter-spacing:.14em;color:var(--m);font-weight:700}.kick b{color:var(--g)}h1{margin:2px 0 0;font-size:26px}
+.hd{display:flex;gap:8px;align-items:center}.hd select{width:auto;padding:7px 10px;font-weight:700;font-size:13px}
+.nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:16px;border-bottom:1px solid var(--line);padding-bottom:10px}
+.nav span{color:var(--m);font-weight:700;padding:8px 14px;border-radius:10px}.nav span.on{background:rgba(39,229,154,.12);color:var(--g)}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:14px;align-items:start}@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:linear-gradient(160deg,var(--p2),var(--p));border:1px solid var(--line);border-radius:18px;padding:18px;min-width:0}
+h3{margin:0 0 4px;font-size:16px}.sub{color:var(--m);font-size:12px;margin-bottom:12px}
+label{display:block;font-size:12px;color:var(--m);margin-bottom:5px;font-weight:600}
+input,select{width:100%;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:11px;color:var(--t);padding:10px 12px;font:inherit}
+select option{background:#0b1c15}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.f1{grid-column:1/-1}@media(max-width:560px){.f2{grid-template-columns:1fr}}
+.btn{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--t);padding:9px 14px;border-radius:11px;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}.btn:hover:not(:disabled){border-color:var(--g)}
+.btn.pr{background:linear-gradient(135deg,var(--g),var(--g2));color:#03140d;border:0}.btn:disabled{opacity:.4;cursor:not-allowed}
+.hint{font-size:11px;color:var(--m);margin-top:5px}
+.tz{display:flex;gap:8px}
+.prev{margin-top:14px;border:1px dashed var(--line);border-radius:14px;padding:12px 14px;background:rgba(39,229,154,.04)}
+.prev small{color:var(--m);font-size:11px;letter-spacing:.08em;font-weight:700}
+.pv{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}@media(max-width:560px){.pv{grid-template-columns:1fr}}
+.pv div b{display:block;font-size:17px}.pv div span{font-size:11px;color:var(--m)}
+.note{margin-top:12px;font-size:12px;color:var(--m);display:flex;gap:8px;align-items:flex-start}.note i{font-style:normal;color:var(--g)}
+.actions{margin-top:14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.actions small{color:var(--m)}
+.row{display:flex;gap:12px;align-items:center;padding:13px 0;border-top:1px solid rgba(255,255,255,.06)}.row:first-of-type{border-top:0}
+.row .tx{flex:1;min-width:0}.row b{display:block}.row small{color:var(--m)}
+.sw{width:42px;height:24px;border-radius:99px;background:rgba(255,255,255,.12);position:relative;cursor:pointer;flex:none;transition:.2s;border:0}.sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}.sw.on{background:var(--g2)}.sw.on::after{left:21px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#0e2a1f;border:1px solid var(--g);padding:10px 16px;border-radius:12px;display:none;z-index:10;font-weight:600}
+.foot{font-size:11px;color:var(--m);text-align:center;margin-top:18px}
+</style></head><body><div class="wrap">
+<div class="top"><div><div class="kick">YOUNGEXCHANGE / <b>SICUREZZA E IMPOSTAZIONI</b></div><h1>Sicurezza e impostazioni</h1></div>
+ <div class="hd"><select id="hl" aria-label="Lingua"><option value="it">Italiano</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="es">Español</option></select>
+ <select id="hc" aria-label="Valuta"><option>EUR</option><option>USD</option><option>CHF</option></select></div></div>
+<div class="nav"><span>Sicurezza</span><span>Profilo</span><span class="on">Preferenze e notifiche</span><span>Privacy e dati</span></div>
+
+<div class="grid">
+ <div class="card"><h3>Preferenze di visualizzazione</h3><div class="sub">Scegli come vuoi vedere il sito. Si applica subito a tutte le pagine.</div>
+  <div class="f2">
+   <div><label for="pl">Lingua</label><select id="pl"><option value="it">Italiano</option><option value="en">English</option><option value="fr">Français</option><option value="de">Deutsch</option><option value="es">Español</option></select></div>
+   <div><label for="pc">Valuta di visualizzazione</label><select id="pc"><option value="EUR">EUR – Euro</option><option value="USD">USD – Dollaro USA</option><option value="CHF">CHF – Franco svizzero</option></select></div>
+   <div class="f1"><label for="pt">Fuso orario</label><div class="tz"><input id="pt" list="tzl" placeholder="Cerca la città o il fuso…" autocomplete="off"><datalist id="tzl"></datalist><button class="btn" id="det" type="button">Rileva</button></div>
+    <div class="hint" id="th"></div></div>
+  </div>
+  <div class="prev"><small>ANTEPRIMA</small><div class="pv">
+   <div><b id="p1"></b><span>Importo</span></div><div><b id="p2"></b><span>Data e ora</span></div><div><b id="p3"></b><span>Ora locale adesso</span></div></div></div>
+  <div class="note"><i>ⓘ</i><span id="nt">Gli importi sono convertiti a scopo indicativo con il cambio di riferimento BCE. Le operazioni restano in euro.</span></div>
+  <div class="actions"><button class="btn pr" id="sv" disabled>Salva modifiche</button><button class="btn" id="an" disabled>Annulla</button><small id="sm">Nessuna modifica</small></div>
+ </div>
+
+ <div class="card"><h3>Notifiche email</h3><div class="sub">Scegli quali email vuoi ricevere</div>
+  <div class="row"><div class="tx"><b>Operazioni completate</b><small>Conversioni, prelievi, depositi</small></div><button class="sw on" data-sw aria-label="Operazioni completate"></button></div>
+  <div class="row"><div class="tx"><b>Dati di deposito pronti</b><small>Quando i dati sono assegnati</small></div><button class="sw on" data-sw aria-label="Dati di deposito pronti"></button></div>
+  <div class="row"><div class="tx"><b>Esito verifica identità</b><small>Approvata o da correggere</small></div><button class="sw on" data-sw aria-label="Esito verifica identità"></button></div>
+  <div class="row"><div class="tx"><b>Nuovo accesso da dispositivo mai usato</b><small>Per accorgerti subito di accessi sospetti</small></div><button class="sw on" data-sw aria-label="Nuovo accesso"></button></div>
+  <div class="row"><div class="tx"><b>Novità</b><small>Funzioni nuove della piattaforma</small></div><button class="sw" data-sw aria-label="Novità"></button></div>
+ </div>
+</div>
+<div class="foot">Anteprima: dati e cambi di esempio (USD 1,17 · CHF 0,93 per 1 EUR). Nel sito reale i cambi vengono dalla BCE.</div></div>
+<div class="toast" id="ts"></div>
+<script>
+const $=i=>document.getElementById(i),LOC={it:'it-IT',en:'en-GB',fr:'fr-FR',de:'de-DE',es:'es-ES'},RATE={EUR:1,USD:1.17,CHF:0.93};
+const TZ=['Europe/Rome','Europe/Berlin','Europe/Paris','Europe/Madrid','Europe/Zurich','Europe/London','Europe/Amsterdam','Europe/Vienna','America/New_York','America/Toronto','America/Chicago','America/Los_Angeles','Asia/Dubai','Asia/Tokyo','Australia/Sydney'];
+$('tzl').innerHTML=TZ.map(z=>`<option value="${z}">`).join('');
+let ap={l:'it',c:'EUR',t:'Europe/Berlin'};
+function okTz(z){try{new Intl.DateTimeFormat('it',{timeZone:z});return true}catch(e){return false}}
+function draft(){return{l:$('pl').value,c:$('pc').value,t:$('pt').value.trim()}}
+function render(){const d=draft(),valid=okTz(d.t),lo=LOC[d.l];
+ $('p1').textContent=new Intl.NumberFormat(lo,{style:'currency',currency:d.c}).format(1234.56*RATE[d.c]);
+ const tz=valid?d.t:'UTC',now=new Date();
+ $('p2').textContent=new Intl.DateTimeFormat(lo,{dateStyle:'medium',timeStyle:'short',timeZone:tz}).format(now);
+ $('p3').textContent=new Intl.DateTimeFormat(lo,{timeStyle:'medium',timeZone:tz}).format(now);
+ $('th').textContent=valid?'Fuso selezionato: '+d.t:'Fuso non riconosciuto: scegli un valore dall\'elenco.';$('th').style.color=valid?'var(--m)':'var(--r)';
+ const dirty=d.l!==ap.l||d.c!==ap.c||d.t!==ap.t;$('sv').disabled=!dirty||!valid;$('an').disabled=!dirty;$('sm').textContent=dirty?'Modifiche non salvate':'Nessuna modifica'}
+function sync(){$('pl').value=ap.l;$('pc').value=ap.c;$('pt').value=ap.t;$('hl').value=ap.l;$('hc').value=ap.c;document.documentElement.lang=ap.l;render()}
+function toast(m){const t=$('ts');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2200)}
+['pl','pc','pt'].forEach(i=>{$(i).addEventListener('input',render);$(i).addEventListener('change',render)});
+$('sv').onclick=()=>{ap=draft();sync();toast('Preferenze salvate')};
+$('an').onclick=sync;
+$('det').onclick=()=>{const z=Intl.DateTimeFormat().resolvedOptions().timeZone;$('pt').value=z;render();toast('Fuso rilevato: '+z)};
+$('hl').onchange=()=>{ap.l=$('hl').value;sync();toast('Lingua applicata')};
+$('hc').onchange=()=>{ap.c=$('hc').value;sync();toast('Valuta applicata: gli importi sono indicativi')};
+document.addEventListener('click',e=>{const s=e.target.closest('[data-sw]');if(s){s.classList.toggle('on');toast('Preferenza aggiornata')}});
+setInterval(render,1000);sync();
+</script></body></html>
