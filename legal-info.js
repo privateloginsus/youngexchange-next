@@ -1,3 +1,14 @@
+// Contatti condivisi tra assistenza, footer e pagine legali.
+window.YE_CONTACTS = {
+  email: 'youngexchange@pec-dev.it',
+  phone: '+39 06 8715 3493',
+  hours: {
+    it: 'dal lunedì al venerdì, dalle 9:00 alle 19:00 (ora italiana)',
+    en: 'Monday to Friday, 9:00–19:00 (Italian time)'
+  },
+  responseTime: { it: 'quasi immediati', en: 'almost immediate' }
+};
+
 // DATI SOCIETARI DELL'OPERATORE: unico file da compilare a mano.
 // Le pagine termini.html e privacy.html e il footer del sito leggono SOLO da qui.
 // Campo vuoto ("") → sul sito compare "[da inserire]" (la ragione sociale accanto al copyright, se vuota, non compare).
@@ -11,7 +22,7 @@ window.YE_LEGAL_INFO = {
   codiceLei: '',
   codiceAteco: '62.10.00',
   dataCostituzione: '29 Maggio 2018',
-  emailContatti: 'youngexchange@pec-dev.it',
+  emailContatti: window.YE_CONTACTS.email,
   // Data di ultimo aggiornamento dei Termini e condizioni e dell'Informativa privacy (es. 07/12/2023)
   ultimoAggiornamento: '10/12/2023',
   // INFORMATIVA PRIVACY (privacy.html): campi da compilare a cura del titolare del trattamento.

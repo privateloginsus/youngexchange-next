@@ -30,7 +30,10 @@ html.childNodes = [
   new Text('Panoramica', html),
   new Text('Attività', html),
   new Text('A', html),
-  new Text('Nessun asset disponibile.', html)
+  new Text('Nessun asset disponibile.', html),
+  new Text('Telefono', html),
+  new Text('Orari', html),
+  new Text('Tempi di risposta', html)
 ];
 const document = {
   documentElement: html,
@@ -77,6 +80,9 @@ assert.equal(html.childNodes[0].data, 'Overview');
 assert.equal(html.childNodes[1].data, 'Activity', 'short mappings must not alter substrings of longer words');
 assert.equal(html.childNodes[2].data, 'A', 'single-letter user content must not be changed');
 assert.equal(html.childNodes[3].data, 'No assets available.');
+assert.equal(html.childNodes[4].data, 'Phone');
+assert.equal(html.childNodes[5].data, 'Hours');
+assert.equal(html.childNodes[6].data, 'Response time');
 assert.equal(store.yeLanguage, 'en');
 assert.equal(context.YEI18N.t('portfolio'), 'Portfolio');
 assert.equal(context.YEI18N.error('Verifica KYC richiesta'), context.YEI18N.t('requiredKyc'));
@@ -91,5 +97,8 @@ assert.equal(html.childNodes[0].data, 'Panoramica', 'switching back restores the
 assert.equal(html.childNodes[1].data, 'Attività');
 assert.equal(html.childNodes[2].data, 'A');
 assert.equal(html.childNodes[3].data, 'Nessun asset disponibile.');
+assert.equal(html.childNodes[4].data, 'Telefono');
+assert.equal(html.childNodes[5].data, 'Orari');
+assert.equal(html.childNodes[6].data, 'Tempi di risposta');
 assert.equal(context.YEI18N.formatNumber(1234.56), '1.234,56');
 console.log('All i18n tests passed.');

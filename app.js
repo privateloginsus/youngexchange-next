@@ -953,7 +953,7 @@ function ycCloseDrawer(){
 }
 // Prezzi live anche nel pannello (fuori da #pageContent): stessi dati condivisi.
 setInterval(()=>{const dr=$('ycDrawer');if(!dr||!dr.classList.contains('on')||document.hidden)return;dr.querySelectorAll('[data-ye-price]').forEach(yeUpdatePriceEl);dr.querySelectorAll('[data-ye-change]').forEach(el=>{const a=assets.find(x=>x.id===el.dataset.yeChange);if(a)el.innerHTML=change(a)});dr.querySelectorAll('[data-ye-change7]').forEach(el=>{const a=assets.find(x=>x.id===el.dataset.yeChange7);if(a)el.innerHTML=change7(a)})},1000);
-// --- Assistenza: Chat, FAQ, Richieste, Contatti. Testi da Impostazioni sito (site_badge_settings). ---
+// --- Assistenza: FAQ da Impostazioni sito; contatti condivisi con le pagine legali. ---
 let ycSupportTab='chat';
 const ycSettings=()=>yeBadgeData.settings||{};
 function ycFaqList(){
@@ -963,12 +963,23 @@ function ycFaqList(){
  return list.map(f=>({q:String(f?.q??f?.domanda??f?.question??'').trim(),a:String(f?.a??f?.risposta??f?.answer??'').trim()})).filter(f=>f.q&&f.a);
 }
 function ycOpenSupport(tab){if(tab)ycSupportTab=tab;ycRenderSupport();ycNavMark('support')}
+function ycSupportContacts(){
+ const c=window.YE_CONTACTS||{},lang=window.YEI18N?.language==='en'?'en':'it';
+ const mail=String(c.email||'').trim(),phone=String(c.phone||'').trim(),tel=phone.replace(/[\s().-]/g,'');
+ const link=(value,href)=>href?'<a href="'+esc(href)+'">'+esc(value)+'</a>':ycDash(value);
+ const localized=value=>[value?.[lang],value?.it,value?.en].find(v=>v!=null&&String(v).trim());
+ return '<div class="yc-kv yc-support-contacts"><span>Email</span><div>'+link(mail,/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(mail)?'mailto:'+mail:'')+'</div><span>Telefono</span><div>'+link(phone,/^\+?[0-9]+$/.test(tel)?'tel:'+tel:'')+'</div><span>Orari</span><div>'+ycDash(localized(c.hours))+'</div><span>Tempi di risposta</span><div>'+ycDash(localized(c.responseTime))+'</div></div>';
+}
+window.addEventListener('ye:languagechange',()=>{
+ const panel=document.querySelector('#ycDrawer.on [data-yc-support-contacts]');
+ if(panel)panel.innerHTML=ycSupportContacts();
+});
 function ycRenderSupport(){
- const t=ycSupportTab,s=ycSettings();let body='';
+ const t=ycSupportTab;let body='';
  if(t==='chat')body='<p class="yc-mut" style="margin:0 0 14px">Scrivi al team di assistenza nella chat protetta collegata a YoungExchange. Puoi indicare subito l’argomento.</p><div class="yc-chips" style="margin-bottom:16px">'+['Conto e accesso','Depositi e prelievi','Mercati e quotazioni','Sicurezza'].map(x=>'<button type="button" data-yc-topic="'+esc(x)+'">'+esc(x)+'</button>').join('')+'</div><button type="button" class="yc-btn pri" data-yc-topic="">Apri la chat</button>';
  else if(t==='faq'){const f=ycFaqList();body=f.length?'<input class="yc-in" id="ycFaqSearch" type="search" placeholder="Cerca nelle domande frequenti" aria-label="Cerca nelle domande frequenti" autocomplete="off" style="margin-bottom:12px!important">'+f.map(x=>'<details><summary>'+esc(x.q)+'</summary><p>'+esc(x.a)+'</p></details>').join('')+'<p class="yc-mut" id="ycFaqNone" hidden>Nessuna domanda corrisponde alla ricerca.</p>':'<p class="yc-empty">—</p>'}
  else if(t==='requests')body='<p class="yc-empty">—</p>';
- else{const mail=String(s.support_email||'').trim();body='<div class="yc-kv"><span>Email</span><div>'+(/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(mail)?'<a href="mailto:'+esc(mail)+'" style="color:var(--yc-em)">'+esc(mail)+'</a>':'—')+'</div><span>Telefono</span><div>'+ycDash(s.support_phone)+'</div><span>Orari</span><div>'+ycDash(s.support_hours)+'</div><span>Tempi di risposta</span><div>'+ycDash(s.support_response_time)+'</div></div>'}
+ else body='<div data-yc-support-contacts>'+ycSupportContacts()+'</div>';
  const tabs='<div class="yc-tabs" role="tablist" aria-label="Sezioni assistenza">'+[['chat','Chat'],['faq','FAQ'],['requests','Richieste'],['contacts','Contatti']].map(([k,l])=>'<button type="button" role="tab" aria-selected="'+(t===k)+'" class="'+(t===k?'on':'')+'" data-yc-stab="'+k+'">'+l+'</button>').join('')+'</div>';
  const dr=ycDrawer('Assistenza',tabs+'<div role="tabpanel">'+body+'</div>',{onClose:()=>ycNavMark(ycPage)});
  dr.querySelectorAll('[data-yc-stab]').forEach(b=>b.onclick=()=>{ycSupportTab=b.dataset.ycStab;ycRenderSupport();dr.querySelector('[data-yc-stab="'+ycSupportTab+'"]')?.focus()});
