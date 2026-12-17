@@ -207,6 +207,8 @@ table.yc-t tbody tr.ye-mkt-row.is-no-price{opacity:.55}
 .yes-service h3{margin:0 0 8px}.yes-service p{margin:5px 0 0;color:var(--yc-mut);font-size:12px}
 .yes-status-row{display:flex;justify-content:space-between;gap:12px}.yes-ok,.yes-service p.yes-ok{color:var(--yc-em)}
 .yes-question{margin:0 0 8px;border:1px solid var(--yc-line);border-radius:12px;background:rgba(0,10,7,.35)}
+.yes-faq-group{min-width:0;margin:0 0 18px}
+.yes-faq-group h3{padding-bottom:8px;border-bottom:1px solid var(--yc-line);overflow-wrap:anywhere}
 .yes-question-toggle{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:52px;padding:12px 14px;border:0;background:none;color:var(--yc-ink);font:600 13.5px/1.4 var(--yc-font);text-align:left;cursor:pointer}
 .yes-question-toggle>span:first-child{min-width:0}.yes-question-toggle small{display:block;color:var(--yc-mut);font-weight:400}
 .yes-answer{padding:0 14px 14px}.yes-answer[hidden]{display:none}
@@ -217,6 +219,12 @@ table.yc-t tbody tr.ye-mkt-row.is-no-price{opacity:.55}
 .yes-feedback strong{font-size:12.5px}.yes-feedback p{margin:8px 0}
 .yes-feedback-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .yes-feedback-buttons .yc-btn,.yes-footer .yc-btn,.yes-action{min-height:44px;white-space:normal;text-align:center}
+.yes-action{max-width:100%;overflow-wrap:anywhere}
+.yes-contact{min-width:0;margin-top:22px;padding:16px;border:1px solid var(--yc-line);border-radius:14px;background:rgba(0,10,7,.35);overflow-wrap:anywhere}
+.yes-contact h3{margin-top:0}
+.yes-contact p{margin:8px 0;color:var(--yc-mut);line-height:1.5}
+.yes-contact a{color:var(--yc-em);overflow-wrap:anywhere}
+.yes-contact a:focus-visible{outline:2px solid #80ffd0;outline-offset:2px}
 .yes-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:22px;padding-top:14px;border-top:1px solid var(--yc-line);color:var(--yc-mut)}
 .yes-request label{display:block;margin:16px 0 6px}.yes-request textarea{box-sizing:border-box;width:100%;min-width:0;resize:vertical;padding:10px;border:1px solid var(--yc-line);border-radius:10px;background:#02100a;color:var(--yc-ink);font:14px/1.5 var(--yc-font)}
 .yes-request [role=alert]{color:#ffb1b1}

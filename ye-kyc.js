@@ -1,6 +1,7 @@
 // Verifica dell'identità (KYC) di prova: pagina a 5 passi, blocco delle funzioni operative e scheda admin "Verifiche KYC".
 // Foto del documento e selfie restano SOLO in memoria nel browser (canvas svuotato subito, stream fermato):
-// al server arrivano solo i booleani p_doc_front / p_doc_back / p_selfie. Il numero del documento non viene mai loggato.
+// le immagini non vengono inviate; la richiesta contiene i dati testuali e i booleani p_doc_front / p_doc_back / p_selfie.
+// Il numero del documento non viene mai loggato.
 // Le funzioni pure sono testate in tests/ye-kyc.test.js.
 (function (root, factory) {
   const api = factory(root);

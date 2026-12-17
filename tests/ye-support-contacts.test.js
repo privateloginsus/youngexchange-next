@@ -6,16 +6,29 @@ const source = fs.readFileSync('app.js', 'utf8');
 const support = source.slice(source.indexOf('function ycSupportContacts()'), source.indexOf('\nfunction ycRenderSupport()'));
 const events = {};
 const panel = { innerHTML: '' };
+const title = { textContent: '' };
+const tablist = { setAttribute(name, value) { this[name] = value; } };
+const tabs = Object.fromEntries(['chat', 'faq', 'requests', 'contacts'].map(key => [key, { textContent: '' }]));
+const drawer = {
+  querySelector(selector) {
+    if (selector === '[data-yc-support-contacts]') return panel;
+    if (selector === '#ycDrawerTitle') return title;
+    if (selector === '.yc-tabs') return tablist;
+    const match = /^\[data-yc-stab="(chat|faq|requests|contacts)"\]$/.exec(selector);
+    return match ? tabs[match[1]] : null;
+  }
+};
 const context = {
   console,
   YEI18N: { language: 'it' },
-  document: { querySelector: selector => selector === '#ycDrawer.on [data-yc-support-contacts]' ? panel : null },
+  document: { querySelector: selector => selector === '#ycDrawer.on' ? drawer : null },
   addEventListener: (name, callback) => { events[name] = callback; },
   esc: value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 };
 context.window = context;
 vm.createContext(context);
 vm.runInContext(fs.readFileSync('legal-info.js', 'utf8'), context);
+vm.runInContext(fs.readFileSync('support-content.js', 'utf8'), context);
 vm.runInContext("const ycDash=v=>{const s=v==null?'':String(v).trim();return s?esc(s):'—'};\n" + support, context);
 
 let html = context.ycSupportContacts();
@@ -29,6 +42,10 @@ context.YEI18N.language = 'en';
 events['ye:languagechange']();
 assert.match(panel.innerHTML, /Monday to Friday, 9:00–19:00 \(Italian time\)/);
 assert.match(panel.innerHTML, /almost immediate/);
+assert.match(panel.innerHTML, /<span>Phone<\/span>/);
+assert.equal(title.textContent, 'Support');
+assert.equal(tabs.contacts.textContent, 'Contacts');
+assert.equal(tablist['aria-label'], 'Support sections');
 context.YEI18N.language = 'it';
 events['ye:languagechange']();
 assert.match(panel.innerHTML, /quasi immediati/);

@@ -84,22 +84,49 @@
       (localized(contacts.hours) ? '<p>' + esc(c.hours) + ': ' + esc(localized(contacts.hours)) + '</p>' : '') +
       (localized(contacts.responseTime) ? '<p>' + esc(c.responseTime) + ': ' + esc(localized(contacts.responseTime)) + '</p>' : '');
   }
+  function questionHtml(group, q, terms, faq, c) {
+    const expanded = state.expanded === q.id, vote = state.feedback[q.id];
+    const snippets = !faq && terms.length ? [q.answer, ...q.steps].filter(text => terms.some(term => normalize(text).includes(term))).slice(0, 2) : [];
+    return '<article class="yes-question"><button type="button" class="yes-question-toggle" data-yes-question="' + esc(q.id) + '" aria-expanded="' + expanded + '" aria-controls="yes-answer-' + esc(q.id) + '"><span>' +
+      (!faq ? '<small>' + highlight(group.title, terms) + '</small>' : '') + highlight(q.question, terms) +
+      snippets.map(text => '<small class="yes-match">' + highlight(text, terms) + '</small>').join('') + '</span><span aria-hidden="true">' + (expanded ? '−' : '+') + '</span></button>' +
+      '<div id="yes-answer-' + esc(q.id) + '" class="yes-answer"' + (expanded ? '' : ' hidden') + '><p>' + highlight(q.answer, terms) + '</p><ol>' + q.steps.map(step => '<li>' + highlight(step, terms) + '</li>').join('') + '</ol>' +
+      (q.action ? '<button type="button" class="yc-btn yes-action" data-yes-action="' + esc(q.action) + '">' + esc(q.actionLabel) + ' →</button>' : '') +
+      '<div class="yes-feedback"><strong>' + esc(c.helpful) + '</strong>' +
+      (vote === 'yes' ? '<p role="status" tabindex="-1" data-yes-feedback-status>' + esc(c.thanks) + '</p>' : vote === 'no' ? '<div role="status" tabindex="-1" data-yes-feedback-status><p>' + esc(c.talk) + '</p><div class="yes-feedback-buttons"><button type="button" class="yc-btn" data-yes-chat="' + esc(q.id) + '">' + esc(c.openChat) + '</button>' +
+        (!faq ? '<button type="button" class="yc-btn" data-yes-request="' + esc(q.id) + '">' + esc(c.request) + '</button>' : '') + '</div></div>' :
+        '<div class="yes-feedback-buttons"><button type="button" class="yc-btn" data-yes-vote="yes" data-yes-id="' + esc(q.id) + '">' + esc(c.yes) + '</button><button type="button" class="yc-btn" data-yes-vote="no" data-yes-id="' + esc(q.id) + '">' + esc(c.no) + '</button></div>') +
+      '</div></div></article>';
+  }
   function renderResults() {
     const box = host.querySelector('[data-yes-results]');
     if (!box) return;
     const c = content(), terms = words(state.query);
+    if (mode === 'faq') {
+      const matches = filterQuestions(c.categories, state.query, '');
+      box.innerHTML = matches.length ? c.categories.map(group => {
+        const questions = matches.filter(item => item.group.id === group.id);
+        return questions.length ? '<section class="yes-faq-group"><h3>' + esc(group.title) + '</h3>' +
+          questions.map(item => questionHtml(group, item.question, terms, true, c)).join('') + '</section>' : '';
+      }).join('') : '<p class="yes-empty">' + esc(c.noResults) + '</p>';
+      return;
+    }
     if (!terms.length && !state.category) { box.innerHTML = ''; return; }
     const matches = filterQuestions(c.categories, state.query, state.category);
-    box.innerHTML = '<h3>' + esc(c.results) + '</h3>' + (matches.length ? matches.map(({ group, question: q }) => {
-      const expanded = state.expanded === q.id, vote = state.feedback[q.id];
-      const snippets = terms.length ? [q.answer, ...q.steps].filter(text => terms.some(term => normalize(text).includes(term))).slice(0, 2) : [];
-      return '<article class="yes-question"><button type="button" class="yes-question-toggle" data-yes-question="' + esc(q.id) + '" aria-expanded="' + expanded + '" aria-controls="yes-answer-' + esc(q.id) + '"><span><small>' + highlight(group.title, terms) + '</small>' + highlight(q.question, terms) + snippets.map(text => '<small class="yes-match">' + highlight(text, terms) + '</small>').join('') + '</span><span aria-hidden="true">' + (expanded ? '−' : '+') + '</span></button>' +
-        '<div id="yes-answer-' + esc(q.id) + '" class="yes-answer"' + (expanded ? '' : ' hidden') + '><p>' + highlight(q.answer, terms) + '</p><ol>' + q.steps.map(step => '<li>' + highlight(step, terms) + '</li>').join('') + '</ol>' +
-        '<button type="button" class="yc-btn yes-action" data-yes-action="' + esc(q.action) + '">' + esc(q.actionLabel) + ' →</button><div class="yes-feedback"><strong>' + esc(c.helpful) + '</strong>' +
-        (vote === 'yes' ? '<p role="status" tabindex="-1" data-yes-feedback-status>' + esc(c.thanks) + '</p>' : vote === 'no' ? '<div role="status" tabindex="-1" data-yes-feedback-status><p>' + esc(c.talk) + '</p><div class="yes-feedback-buttons"><button type="button" class="yc-btn" data-yes-chat="' + esc(q.id) + '">' + esc(c.openChat) + '</button><button type="button" class="yc-btn" data-yes-request="' + esc(q.id) + '">' + esc(c.request) + '</button></div></div>' :
-          '<div class="yes-feedback-buttons"><button type="button" class="yc-btn" data-yes-vote="yes" data-yes-id="' + esc(q.id) + '">' + esc(c.yes) + '</button><button type="button" class="yc-btn" data-yes-vote="no" data-yes-id="' + esc(q.id) + '">' + esc(c.no) + '</button></div>') +
-        '</div></div></article>';
-    }).join('') : '<p class="yes-empty">' + esc(c.noResults) + '</p>');
+    box.innerHTML = '<h3>' + esc(c.results) + '</h3>' + (matches.length ? matches.map(({ group, question }) => questionHtml(group, question, terms, false, c)).join('') : '<p class="yes-empty">' + esc(c.noResults) + '</p>');
+  }
+  function faqContactsHtml() {
+    const c = content(), contacts = ctx.contacts() || {};
+    const email = String(contacts.email || '').trim(), phone = String(contacts.phone || '').trim();
+    const tel = phone.replace(/[\s().-]/g, '');
+    const emailRow = email ? '<p><strong>' + esc(c.email) + ':</strong> ' + (/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(email) ? '<a href="mailto:' + esc(email) + '">' + esc(email) + '</a>' : esc(email)) + '</p>' : '';
+    const phoneRow = phone ? '<p><strong>' + esc(c.phone) + ':</strong> ' + (/^\+?[0-9]+$/.test(tel) ? '<a href="tel:' + esc(tel) + '">' + esc(phone) + '</a>' : esc(phone)) + '</p>' : '';
+    const hours = localized(contacts.hours), responseTime = localized(contacts.responseTime);
+    return '<section class="yes-contact"><h3>' + esc(c.notFoundTitle) + '</h3><p>' + esc(c.notFoundIntro) + '</p>' +
+      emailRow + phoneRow +
+      (hours ? '<p><strong>' + esc(c.hours) + ':</strong> ' + esc(hours) + '</p>' : '') +
+      (responseTime ? '<p><strong>' + esc(c.responseTime) + ':</strong> ' + esc(responseTime) + '</p>' : '') +
+      '<button type="button" class="yc-btn pri" data-yes-chat="">' + esc(c.openChat) + '</button></section>';
   }
   function render() {
     if (!host) return;
@@ -108,7 +135,13 @@
       host.innerHTML = '<section class="yes-request"><h3>' + esc(c.requestTitle) + '</h3><p>' + esc(c.requestIntro) + '</p><label for="yesRequestMessage">' + esc(c.requestLabel) + '</label><textarea id="yesRequestMessage" rows="6" aria-describedby="yesRequestHint">' + esc(state.request) + '</textarea><p id="yesRequestHint">' + esc(c.requestHint) + '</p><p role="alert" data-yes-error></p><button type="button" class="yc-btn pri" data-yes-submit>' + esc(c.openChat) + '</button></section>';
       return;
     }
-    host.innerHTML = '<section class="yes-home"><div class="yes-hero"><span class="yes-eyebrow">YOUNGEXCHANGE / SUPPORT</span><h2>' + esc(c.title) + '</h2><p>' + esc(c.intro) + '</p><label class="yes-search-label" for="yesSearch">' + esc(c.search) + '</label><input id="yesSearch" type="search" class="yc-in" autocomplete="off" placeholder="' + esc(c.search) + '" value="' + esc(state.query) + '"></div>' +
+    if (mode === 'faq') {
+      host.innerHTML = '<section class="yes-home yes-faq"><div class="yes-hero"><span class="yes-eyebrow">' + esc(c.eyebrow) + '</span><h2>' + esc(c.faqTitle) + '</h2><p>' + esc(c.faqIntro) + '</p><label class="yes-search-label" for="yesSearch">' + esc(c.faqSearch) + '</label><input id="yesSearch" type="search" class="yc-in" autocomplete="off" placeholder="' + esc(c.faqSearch) + '" value="' + esc(state.query) + '"></div>' +
+        '<div data-yes-results role="region" aria-live="polite" aria-label="' + esc(c.faqTitle) + '"></div>' + faqContactsHtml() + '</section>';
+      renderResults();
+      return;
+    }
+    host.innerHTML = '<section class="yes-home"><div class="yes-hero"><span class="yes-eyebrow">' + esc(c.eyebrow) + '</span><h2>' + esc(c.title) + '</h2><p>' + esc(c.intro) + '</p><label class="yes-search-label" for="yesSearch">' + esc(c.search) + '</label><input id="yesSearch" type="search" class="yc-in" autocomplete="off" placeholder="' + esc(c.search) + '" value="' + esc(state.query) + '"></div>' +
       '<h3>' + esc(c.topics) + '</h3><div class="yes-topics">' + c.categories.map(group => '<button type="button" class="yes-topic' + (state.category === group.id ? ' is-selected' : '') + '" data-yes-category="' + esc(group.id) + '" aria-pressed="' + (state.category === group.id) + '"><span class="yes-topic-icon" aria-hidden="true">' + esc(group.icon) + '</span><span>' + esc(group.title) + '</span><span aria-hidden="true">→</span></button>').join('') + '</div>' +
       '<div class="yes-warning"><span aria-hidden="true">♢</span><p>' + esc(c.security) + '</p></div><section class="yes-service" data-yes-service aria-live="polite">' + statusHtml() + '</section><div data-yes-results role="region" aria-live="polite" aria-label="' + esc(c.results) + '"></div>' +
       '<div class="yes-footer"><span>' + esc(c.talk) + '</span><button type="button" class="yc-btn" data-yes-chat="">' + esc(c.openChat) + ' ↗</button></div></section>';
@@ -169,7 +202,10 @@
     clearInterval(timer); timer = null; host = null;
   }
   function mount(element, nextMode, options) {
-    unmount(); host = element; ctx = options; mode = nextMode;
+    const changedMode = mode !== nextMode;
+    unmount();
+    if (changedMode) Object.assign(state, { category: '', query: '', expanded: '' });
+    host = element; ctx = options; mode = nextMode;
     host.addEventListener('click', onClick); host.addEventListener('input', onInput);
     render();
     if (mode === 'chat') timer = setInterval(() => {

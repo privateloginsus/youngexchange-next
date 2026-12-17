@@ -955,45 +955,45 @@ function ycCloseDrawer(){
 setInterval(()=>{const dr=$('ycDrawer');if(!dr||!dr.classList.contains('on')||document.hidden)return;dr.querySelectorAll('[data-ye-price]').forEach(yeUpdatePriceEl);dr.querySelectorAll('[data-ye-change]').forEach(el=>{const a=assets.find(x=>x.id===el.dataset.yeChange);if(a)el.innerHTML=change(a)});dr.querySelectorAll('[data-ye-change7]').forEach(el=>{const a=assets.find(x=>x.id===el.dataset.yeChange7);if(a)el.innerHTML=change7(a)})},1000);
 // --- Assistenza: FAQ da Impostazioni sito; contatti condivisi con le pagine legali. ---
 let ycSupportTab='chat';
-const ycSettings=()=>yeBadgeData.settings||{};
-function ycFaqList(){
- let list=ycSettings().support_faq;
- if(typeof list==='string'){try{list=JSON.parse(list)}catch(e){list=null}}
- if(!Array.isArray(list))return [];
- return list.map(f=>({q:String(f?.q??f?.domanda??f?.question??'').trim(),a:String(f?.a??f?.risposta??f?.answer??'').trim()})).filter(f=>f.q&&f.a);
-}
 function ycOpenSupport(tab){if(tab)ycSupportTab=tab;ycRenderSupport();ycNavMark('support')}
 function ycSupportContacts(){
  const c=window.YE_CONTACTS||{},lang=window.YEI18N?.language==='en'?'en':'it';
+ const copy=window.YE_SUPPORT_CONTENT?.[lang]||window.YE_SUPPORT_CONTENT?.it||{};
  const mail=String(c.email||'').trim(),phone=String(c.phone||'').trim(),tel=phone.replace(/[\s().-]/g,'');
  const link=(value,href)=>href?'<a href="'+esc(href)+'">'+esc(value)+'</a>':ycDash(value);
  const localized=value=>[value?.[lang],value?.it,value?.en].find(v=>v!=null&&String(v).trim());
- return '<div class="yc-kv yc-support-contacts"><span>Email</span><div>'+link(mail,/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(mail)?'mailto:'+mail:'')+'</div><span>Telefono</span><div>'+link(phone,/^\+?[0-9]+$/.test(tel)?'tel:'+tel:'')+'</div><span>Orari</span><div>'+ycDash(localized(c.hours))+'</div><span>Tempi di risposta</span><div>'+ycDash(localized(c.responseTime))+'</div></div>';
+ return '<div class="yc-kv yc-support-contacts"><span>'+esc(copy.email||'Email')+'</span><div>'+link(mail,/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(mail)?'mailto:'+mail:'')+'</div><span>'+esc(copy.phone||'Telefono')+'</span><div>'+link(phone,/^\+?[0-9]+$/.test(tel)?'tel:'+tel:'')+'</div><span>'+esc(copy.hours||'Orari')+'</span><div>'+ycDash(localized(c.hours))+'</div><span>'+esc(copy.responseTime||'Tempi di risposta')+'</span><div>'+ycDash(localized(c.responseTime))+'</div></div>';
 }
 window.addEventListener('ye:languagechange',()=>{
- const panel=document.querySelector('#ycDrawer.on [data-yc-support-contacts]');
+ const dr=document.querySelector('#ycDrawer.on'),panel=dr?.querySelector('[data-yc-support-contacts]');
  if(panel)panel.innerHTML=ycSupportContacts();
- if(document.querySelector('#ycDrawer.on [data-ye-support-host]')&&window.YESupport)YESupport.refresh();
+ const lang=window.YEI18N?.language==='en'?'en':'it',copy=window.YE_SUPPORT_CONTENT?.[lang];
+ if(dr&&copy){
+  const title=dr.querySelector('#ycDrawerTitle');if(title)title.textContent=copy.supportTitle;
+  const tablist=dr.querySelector('.yc-tabs');if(tablist)tablist.setAttribute('aria-label',copy.supportTabs);
+  for(const [key,label] of [['chat',copy.tabChat],['faq',copy.tabFaq],['requests',copy.tabRequests],['contacts',copy.tabContacts]]){
+   const tab=dr.querySelector('[data-yc-stab="'+key+'"]');if(tab)tab.textContent=label;
+  }
+ }
+ if(dr?.querySelector('[data-ye-support-host]')&&window.YESupport)YESupport.refresh();
 });
 function ycRenderSupport(){
- const t=ycSupportTab;let body='';
- if(t==='chat'||t==='requests')body='<div data-ye-support-host data-ye-i18n-manual></div>';
- else if(t==='faq'){const f=ycFaqList();body=f.length?'<input class="yc-in" id="ycFaqSearch" type="search" placeholder="Cerca nelle domande frequenti" aria-label="Cerca nelle domande frequenti" autocomplete="off" style="margin-bottom:12px!important">'+f.map(x=>'<details><summary>'+esc(x.q)+'</summary><p>'+esc(x.a)+'</p></details>').join('')+'<p class="yc-mut" id="ycFaqNone" hidden>Nessuna domanda corrisponde alla ricerca.</p>':'<p class="yc-empty">—</p>'}
+ const t=ycSupportTab,lang=window.YEI18N?.language==='en'?'en':'it',copy=window.YE_SUPPORT_CONTENT?.[lang]||window.YE_SUPPORT_CONTENT?.it;let body='';
+ if(t==='chat'||t==='faq'||t==='requests')body='<div data-ye-support-host data-ye-i18n-manual></div>';
  else body='<div data-yc-support-contacts>'+ycSupportContacts()+'</div>';
- const tabs='<div class="yc-tabs" role="tablist" aria-label="Sezioni assistenza">'+[['chat','Chat'],['faq','FAQ'],['requests','Richieste'],['contacts','Contatti']].map(([k,l])=>'<button type="button" role="tab" aria-selected="'+(t===k)+'" class="'+(t===k?'on':'')+'" data-yc-stab="'+k+'">'+l+'</button>').join('')+'</div>';
- const dr=ycDrawer('Assistenza',tabs+'<div role="tabpanel">'+body+'</div>',{onClose:()=>{if(window.YESupport)YESupport.unmount();ycNavMark(ycPage)}});
- if(t==='chat'||t==='requests'){
+ const tabs='<div class="yc-tabs" role="tablist" aria-label="'+esc(copy.supportTabs)+'">'+[['chat',copy.tabChat],['faq',copy.tabFaq],['requests',copy.tabRequests],['contacts',copy.tabContacts]].map(([k,l])=>'<button type="button" role="tab" aria-selected="'+(t===k)+'" class="'+(t===k?'on':'')+'" data-yc-stab="'+k+'">'+esc(l)+'</button>').join('')+'</div>';
+ const dr=ycDrawer(copy.supportTitle,tabs+'<div role="tabpanel">'+body+'</div>',{onClose:()=>{if(window.YESupport)YESupport.unmount();ycNavMark(ycPage)}});
+ if(t==='chat'||t==='faq'||t==='requests'){
   if(window.YESupport&&window.YE_SUPPORT_CONTENT)YESupport.mount(dr.querySelector('[data-ye-support-host]'),t,{
    language:()=>window.YEI18N?.language||'it',contacts:()=>window.YE_CONTACTS,prices:yeServerState,chatConfigured:()=>!!cfg.crispWebsiteId,
    openChat:(topic,message)=>{if(!cfg.crispWebsiteId){yeOpenSupport(topic,message);return}ycCloseDrawer();yeOpenSupport(topic,message)},
    openRequests:()=>{ycSupportTab='requests';ycRenderSupport();dr.querySelector('#yesRequestMessage')?.focus()},
-   go:target=>{ycCloseDrawer();if(['deposit','withdraw','swap','transfer'].includes(target))action(target);else if(['security','kyc','activity','markets','wallet'].includes(target)){if(location.hash==='#'+target)route();else location.hash=target}}
+   go:target=>{if(target==='contacts'){ycCloseDrawer();ycOpenSupport('contacts');return}ycCloseDrawer();if(['deposit','withdraw','swap','transfer'].includes(target))action(target);else if(['security','kyc','activity','markets','wallet'].includes(target)){if(location.hash==='#'+target)route();else location.hash=target}}
   });
   else dr.querySelector('[data-ye-support-host]').textContent='Assistenza non disponibile: ricarica la pagina.';
  }
  dr.querySelectorAll('[data-yc-stab]').forEach(b=>b.onclick=()=>{ycSupportTab=b.dataset.ycStab;ycRenderSupport();dr.querySelector('[data-yc-stab="'+ycSupportTab+'"]')?.focus()});
  dr.querySelectorAll('[data-yc-topic]').forEach(b=>b.onclick=()=>{const topic=b.dataset.ycTopic;ycCloseDrawer();yeOpenSupport(topic)});
- const fq=dr.querySelector('#ycFaqSearch');if(fq)fq.oninput=()=>{const v=fq.value.trim().toLocaleLowerCase();let n=0;dr.querySelectorAll('details').forEach(d=>{const ok=!v||d.textContent.toLocaleLowerCase().includes(v);d.hidden=!ok;if(ok)n++});dr.querySelector('#ycFaqNone').hidden=n>0};
 }
 // --- Mercati ---
 let ycMktView='list';
