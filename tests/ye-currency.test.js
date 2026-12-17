@@ -22,6 +22,12 @@ async function main() {
   assert.equal(c.format(100), new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'CHF', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(95));
   assert.equal(c.setCurrency('EUR'), true);
   assert.equal(c.format(100), '€100.00');
+  assert.equal(c.format(100, { currency: 'CHF', locale: 'fr-FR' }), new Intl.NumberFormat('fr-FR', {
+    style: 'currency', currency: 'CHF', minimumFractionDigits: 2, maximumFractionDigits: 2
+  }).format(95), 'a preview can use draft settings without changing the saved currency');
+  assert.equal(c.snapshot().currency, 'EUR');
+  assert.equal(data.yeDisplayCurrency, 'EUR', 'a preview does not persist a draft');
+  assert.throws(() => c.convert(100, { currency: 'BAD' }), /Valuta non valida/);
   const italian = create({ storage, fetch, now: () => time, locale: () => 'it-IT' });
   for (const [code, amount] of [['EUR', 100], ['USD', 110], ['CHF', 95]]) {
     assert.equal(italian.setCurrency(code), true);
@@ -51,6 +57,8 @@ async function main() {
   try { assert.equal(await empty.refresh(), false); } finally { console.warn = originalWarn; }
   assert.equal(empty.snapshot().available, false);
   assert.equal(empty.setCurrency('USD'), false);
+  assert.throws(() => empty.convert(100, { currency: 'USD' }), /Tassi di cambio non disponibili/);
+  assert.throws(() => empty.format(100, { currency: 'CHF' }), /Tassi di cambio non disponibili/);
   empty.restore('USD');
   assert.equal(empty.snapshot().currency, 'EUR');
   const late = create({ storage: { getItem: () => null, setItem() {} }, fetch: async () => ({ ok: true, json: async () => ({ base: 'EUR', rates: { USD: 1.1, CHF: 0.95 } }) }) });

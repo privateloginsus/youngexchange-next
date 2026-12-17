@@ -47,15 +47,19 @@
       persist(); notify({ saveAccount: false });
       return true;
     }
-    const convert = eur => {
+    const convert = (eur, opts = {}) => {
       if (eur == null || eur === '' || !Number.isFinite(Number(eur))) throw new TypeError('Importo EUR non valido');
-      return Number(eur) * (currency === 'EUR' ? 1 : rates[currency]);
+      const selected = opts.currency ?? currency;
+      if (!CURRENCIES.includes(selected)) throw new RangeError('Valuta non valida');
+      if (selected !== 'EUR' && !rates) throw new Error('Tassi di cambio non disponibili');
+      return Number(eur) * (selected === 'EUR' ? 1 : rates[selected]);
     };
     function format(eur, opts = {}) {
       const min = opts.minimumFractionDigits ?? 2, max = opts.maximumFractionDigits ?? min;
-      return new Intl.NumberFormat(options.locale?.() || root.YEI18N?.locale?.() || 'it-IT', {
-        style: 'currency', currency, minimumFractionDigits: min, maximumFractionDigits: max
-      }).format(convert(eur));
+      const selected = opts.currency ?? currency;
+      return new Intl.NumberFormat(opts.locale || options.locale?.() || root.YEI18N?.locale?.() || 'it-IT', {
+        style: 'currency', currency: selected, minimumFractionDigits: min, maximumFractionDigits: max
+      }).format(convert(eur, { currency: selected }));
     }
     async function refresh(force = false) {
       if (!force && rates && now() - timestamp < TTL) return true;
