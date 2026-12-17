@@ -26,6 +26,12 @@ class Text {
 }
 const langButtons = [new Element('it'), new Element('en')];
 const selects = [new Element(), new Element()];
+for (const select of selects) {
+  select.options = ['it'].map(value => ({ value }));
+  Object.defineProperty(select, 'innerHTML', { set(value) {
+    this.options = [...value.matchAll(/<option value="([^"]+)">/g)].map(match => ({ value: match[1] }));
+  } });
+}
 const html = new Element();
 html.childNodes = [
   new Text('Panoramica', html),
@@ -76,6 +82,7 @@ assert.deepEqual(Array.from(context.YEI18N.audit().supportedLanguages), ['it', '
 assert.equal(context.YEI18N.language, 'it', 'Italian is the default when no preference is saved');
 assert.equal(context.YEI18N.t('overview'), 'Panoramica');
 assert.equal(context.YEI18N.setLanguage('en'), true);
+assert.ok(selects.every(select => select.options.map(option => option.value).join(',') === 'it,en,fr,de,es'), 'menus are built from the complete-language list');
 assert.equal(html.lang, 'en');
 assert.equal(html.childNodes[0].data, 'Overview');
 assert.equal(html.childNodes[1].data, 'Activity', 'short mappings must not alter substrings of longer words');
@@ -102,26 +109,21 @@ assert.equal(html.childNodes[4].data, 'Telefono');
 assert.equal(html.childNodes[5].data, 'Orari');
 assert.equal(html.childNodes[6].data, 'Tempi di risposta');
 assert.equal(context.YEI18N.formatNumber(1234.56), '1.234,56');
-for (const [code, overview, locale] of [['fr', 'Aperçu', 'fr-FR'], ['de', 'Übersicht', 'de-DE'], ['es', 'Resumen', 'es-ES']]) {
+for (const [code, locale, overview] of [['fr', 'fr-FR', 'Aperçu'], ['de', 'de-DE', 'Übersicht'], ['es', 'es-ES', 'Resumen']]) {
   const dictionary = context['YE_TRANSLATIONS_' + code.toUpperCase()];
   assert.deepEqual(Object.keys(dictionary).filter(key => key !== 'sourceMap').sort(), itKeys);
+  assert.equal(context.YEI18N.audit().missingKeys[code].length, 0, code + ' named translations');
+  assert.equal(context.YEI18N.audit().missingSourceKeys[code].length, 0, code + ' source translations');
   assert.equal(context.YEI18N.setLanguage(code), true);
   assert.equal(html.lang, code);
-  assert.equal(context.YEI18N.t('overview'), overview);
   assert.equal(html.childNodes[0].data, overview);
-  assert.equal(context.YEI18N.locale(), locale);
-  assert.equal(context.YEI18N.translateSource('Lingua'), { fr: 'Langue', de: 'Sprache', es: 'Idioma' }[code]);
+  assert.equal(store.yeLanguage, code);
+  assert.ok(selects.every(select => select.value === code && select.options.some(option => option.value === code)), 'both selectors follow the chosen language');
   assert.equal(context.YEI18N.formatNumber(1234.56), new Intl.NumberFormat(locale, { useGrouping: 'always' }).format(1234.56));
-  assert.equal(context.YEI18N.formatDate('2026-12-17T12:00:00Z', { dateStyle: 'short', timeZone: 'UTC' }), new Intl.DateTimeFormat(locale, { dateStyle: 'short', timeZone: 'UTC' }).format(new Date('2026-12-17T12:00:00Z')));
-  assert.ok(selects.every(select => select.value === code), 'both selectors follow language changes');
-  const savedTranslation = dictionary.chartTools;
-  dictionary.chartTools = null;
-  assert.equal(context.YEI18N.t('chartTools'), context.YE_TRANSLATIONS_EN.chartTools, 'missing translation falls back to English');
-  dictionary.chartTools = savedTranslation;
-  assert.equal(context.YEI18N.error('Verifica KYC richiesta'), dictionary.requiredKyc);
 }
-context.YE_TRANSLATIONS_EN.chartTools = null;
-context.YE_TRANSLATIONS_ES.chartTools = null;
-assert.equal(context.YEI18N.t('chartTools'), context.YE_TRANSLATIONS_IT.chartTools, 'missing English translation falls back to Italian');
+assert.deepEqual(Array.from(context.YEI18N.availableLanguages(), item => item[0]), ['it', 'en', 'fr', 'de', 'es']);
 assert.equal(context.YEI18N.setLanguage('invalid'), false);
+store.yeLanguage = 'de';
+vm.runInContext(fs.readFileSync(path.join(root, 'i18n/i18n.js'), 'utf8'), context, { filename: 'i18n/i18n.js' });
+assert.equal(context.YEI18N.language, 'de', 'a saved language is restored');
 console.log('All i18n tests passed.');

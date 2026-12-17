@@ -61,7 +61,10 @@ async function main() {
     },
     mfa: { async listFactors() { return { data: { all: [] } }; } }
   };
-  const i18n = { language: 'it', locale: () => 'it-IT', error: value => value };
+  const i18n = {
+    language: 'it', locale: () => 'it-IT', error: value => value,
+    availableLanguages: () => [['it', 'Italiano'], ['en', 'English'], ['fr', 'Français'], ['de', 'Deutsch'], ['es', 'Español']]
+  };
   const context = {
     document, navigator: { userAgent: '' }, console: { warn() {}, error() {} },
     Intl, Date, Object, String, Number, Math, Promise, setTimeout() {}, clearTimeout() {},
@@ -77,6 +80,9 @@ async function main() {
   const click = async element => { await events.click({ target: { closest: () => element } }); await flush(); };
   await flush();
   await click(makeElement({ dataset: { tab: 'pre' } }));
+  assert.match(html, /<option value="it"/);
+  assert.match(html, /<option value="en"/);
+  for (const code of ['fr', 'de', 'es']) assert.match(html, new RegExp('<option value="' + code + '"'));
   assert.equal((html.match(/role="switch"/g) || []).length, 5);
   assert.equal(elements['notify:operations_completed'].attributes['aria-checked'], 'true');
   assert.equal(elements['notify:news'].attributes['aria-checked'], 'true');

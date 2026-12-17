@@ -110,7 +110,7 @@ async function enter(s){
  const enterSeq=++yeEnterSeq;yeAccountReady=false;session=s;
  const savedLanguage=s.user.user_metadata?.ye_preferences?.language;
  const restoredLanguage=!!(savedLanguage&&window.YEI18N&&YEI18N.setLanguage(savedLanguage,{saveAccount:false}));
- if(!restoredLanguage&&window.YEI18N)yeAccountPreferences?.update({language:YEI18N.language}).catch(e=>{console.warn('Lingua non salvata',e);toast('Preferenze non salvate: '+(e.message||'riprova più tardi'))});
+ if(!savedLanguage&&!restoredLanguage&&window.YEI18N)yeAccountPreferences?.update({language:YEI18N.language}).catch(e=>{console.warn('Lingua non salvata',e);toast('Preferenze non salvate: '+(e.message||'riprova più tardi'))});
  if(window.YE_LOGIN)YE_LOGIN.hide();$('authScreen').hidden=true;$('appScreen').hidden=false;
  if(!document.getElementById('yeCorner')){const badge=document.createElement('div');badge.id='yeCorner';badge.className='ye-corner';badge.innerHTML='<span class="ye-orbit">Y</span><span>YoungExchange · Workspace</span>';document.body.append(badge)}
  const mail=s.user.email||'';$('avatar').textContent=mail.charAt(0).toUpperCase()||'Y';

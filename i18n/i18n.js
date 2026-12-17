@@ -2,12 +2,14 @@
   'use strict';
   const dictionaries = { it: window.YE_TRANSLATIONS_IT, en: window.YE_TRANSLATIONS_EN, fr: window.YE_TRANSLATIONS_FR, de: window.YE_TRANSLATIONS_DE, es: window.YE_TRANSLATIONS_ES };
   const localeNames = { it: 'it-IT', en: 'en-GB', fr: 'fr-FR', de: 'de-DE', es: 'es-ES' };
+  const complete = ['it', 'en', 'fr', 'de', 'es'];
+  const languageNames = { it: 'Italiano', en: 'English', fr: 'Français', de: 'Deutsch', es: 'Español' };
   const storageKey = 'yeLanguage';
   const dev = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   let language = 'it';
   try {
     const saved = localStorage.getItem(storageKey);
-    if (Object.hasOwn(localeNames, saved)) language = saved;
+    if (complete.includes(saved)) language = saved;
   } catch (e) {}
 
   const textOriginals = new WeakMap();
@@ -120,6 +122,9 @@
   const updateSelectors = () => {
     const labels = { it: 'Lingua', en: 'Language', fr: 'Langue', de: 'Sprache', es: 'Idioma' };
     document.querySelectorAll('[data-ye-language-select]').forEach(select => {
+      if (Array.from(select.options, option => option.value).join(',') !== complete.join(',')) {
+        select.innerHTML = complete.map(code => '<option value="' + code + '">' + languageNames[code] + '</option>').join('');
+      }
       select.value = language; select.setAttribute('aria-label', labels[language]);
     });
     document.querySelectorAll('[data-language]').forEach(button => {
@@ -129,7 +134,7 @@
     });
   };
   const setLanguage = (next, options = {}) => {
-    if (!Object.hasOwn(localeNames, next)) return false;
+    if (!complete.includes(next)) return false;
     const previous = language;
     language = next;
     document.documentElement.lang = next;
@@ -185,7 +190,7 @@
   };
 
   window.t = t;
-  window.YEI18N = { t, translateSource: sourceTranslation, setLanguage, get language() { return language; }, locale, formatNumber, formatDate, formatCurrency, error, audit };
+  window.YEI18N = { t, translateSource: sourceTranslation, setLanguage, availableLanguages: () => complete.map(code => [code, languageNames[code]]), get language() { return language; }, locale, formatNumber, formatDate, formatCurrency, error, audit };
   document.documentElement.lang = language;
   translateDocument();
 })();
