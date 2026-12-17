@@ -107,7 +107,11 @@ let yeMfaGateOpen=false,yeAccountReady=false,yeEnterSeq=0;
 async function enter(s){
  if(yeMfaGateOpen)return;
  if(window.YESec){yeMfaGateOpen=true;let ok=false;try{ok=await YESec.gate(sb)}finally{yeMfaGateOpen=false}if(!ok)return;const {data}=await sb.auth.getSession();if(!data?.session)return;s=data.session}
- const enterSeq=++yeEnterSeq;yeAccountReady=false;session=s;if(window.YE_LOGIN)YE_LOGIN.hide();$('authScreen').hidden=true;$('appScreen').hidden=false;
+ const enterSeq=++yeEnterSeq;yeAccountReady=false;session=s;
+ const savedLanguage=s.user.user_metadata?.ye_preferences?.language;
+ const restoredLanguage=!!(savedLanguage&&window.YEI18N&&YEI18N.setLanguage(savedLanguage,{saveAccount:false}));
+ if(!restoredLanguage&&window.YEI18N)yeAccountPreferences?.update({language:YEI18N.language}).catch(e=>{console.warn('Lingua non salvata',e);toast('Preferenze non salvate: '+(e.message||'riprova più tardi'))});
+ if(window.YE_LOGIN)YE_LOGIN.hide();$('authScreen').hidden=true;$('appScreen').hidden=false;
  if(!document.getElementById('yeCorner')){const badge=document.createElement('div');badge.id='yeCorner';badge.className='ye-corner';badge.innerHTML='<span class="ye-orbit">Y</span><span>YoungExchange · Workspace</span>';document.body.append(badge)}
  const mail=s.user.email||'';$('avatar').textContent=mail.charAt(0).toUpperCase()||'Y';
  ycCloseDrawer();yeSyncQuotes();yeMarketStatus();yeUpdateFooterLive();yeStartupPreview();
@@ -957,17 +961,17 @@ setInterval(()=>{const dr=$('ycDrawer');if(!dr||!dr.classList.contains('on')||do
 let ycSupportTab='chat';
 function ycOpenSupport(tab){if(tab)ycSupportTab=tab;ycRenderSupport();ycNavMark('support')}
 function ycSupportContacts(){
- const c=window.YE_CONTACTS||{},lang=window.YEI18N?.language==='en'?'en':'it';
- const copy=window.YE_SUPPORT_CONTENT?.[lang]||window.YE_SUPPORT_CONTENT?.it||{};
+ const c=window.YE_CONTACTS||{},lang=window.YEI18N?.language||'it';
+ const copy=window.YE_SUPPORT_CONTENT?.[lang]||window.YE_SUPPORT_CONTENT?.en||window.YE_SUPPORT_CONTENT?.it||{};
  const mail=String(c.email||'').trim(),phone=String(c.phone||'').trim(),tel=phone.replace(/[\s().-]/g,'');
  const link=(value,href)=>href?'<a href="'+esc(href)+'">'+esc(value)+'</a>':ycDash(value);
- const localized=value=>[value?.[lang],value?.it,value?.en].find(v=>v!=null&&String(v).trim());
+ const localized=value=>[value?.[lang],value?.en,value?.it].find(v=>v!=null&&String(v).trim());
  return '<div class="yc-kv yc-support-contacts"><span>'+esc(copy.email||'Email')+'</span><div>'+link(mail,/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(mail)?'mailto:'+mail:'')+'</div><span>'+esc(copy.phone||'Telefono')+'</span><div>'+link(phone,/^\+?[0-9]+$/.test(tel)?'tel:'+tel:'')+'</div><span>'+esc(copy.hours||'Orari')+'</span><div>'+ycDash(localized(c.hours))+'</div><span>'+esc(copy.responseTime||'Tempi di risposta')+'</span><div>'+ycDash(localized(c.responseTime))+'</div></div>';
 }
 window.addEventListener('ye:languagechange',()=>{
  const dr=document.querySelector('#ycDrawer.on'),panel=dr?.querySelector('[data-yc-support-contacts]');
  if(panel)panel.innerHTML=ycSupportContacts();
- const lang=window.YEI18N?.language==='en'?'en':'it',copy=window.YE_SUPPORT_CONTENT?.[lang];
+ const lang=window.YEI18N?.language||'it',copy=window.YE_SUPPORT_CONTENT?.[lang]||window.YE_SUPPORT_CONTENT?.en||window.YE_SUPPORT_CONTENT?.it;
  if(dr&&copy){
   const title=dr.querySelector('#ycDrawerTitle');if(title)title.textContent=copy.supportTitle;
   const tablist=dr.querySelector('.yc-tabs');if(tablist)tablist.setAttribute('aria-label',copy.supportTabs);
@@ -978,7 +982,7 @@ window.addEventListener('ye:languagechange',()=>{
  if(dr?.querySelector('[data-ye-support-host]')&&window.YESupport)YESupport.refresh();
 });
 function ycRenderSupport(){
- const t=ycSupportTab,lang=window.YEI18N?.language==='en'?'en':'it',copy=window.YE_SUPPORT_CONTENT?.[lang]||window.YE_SUPPORT_CONTENT?.it;let body='';
+ const t=ycSupportTab,lang=window.YEI18N?.language||'it',copy=window.YE_SUPPORT_CONTENT?.[lang]||window.YE_SUPPORT_CONTENT?.en||window.YE_SUPPORT_CONTENT?.it;let body='';
  if(t==='chat'||t==='faq'||t==='requests')body='<div data-ye-support-host data-ye-i18n-manual></div>';
  else body='<div data-yc-support-contacts>'+ycSupportContacts()+'</div>';
  const tabs='<div class="yc-tabs" role="tablist" aria-label="'+esc(copy.supportTabs)+'">'+[['chat',copy.tabChat],['faq',copy.tabFaq],['requests',copy.tabRequests],['contacts',copy.tabContacts]].map(([k,l])=>'<button type="button" role="tab" aria-selected="'+(t===k)+'" class="'+(t===k?'on':'')+'" data-yc-stab="'+k+'">'+esc(l)+'</button>').join('')+'</div>';
@@ -1996,7 +2000,11 @@ if(window.YEWallet)YEWallet.init({sb,toast,uid:()=>session?.user?.id||null,walle
  typeLabel:ycTypeLabel,status:ycStatus,date:ycDate,coinIcon,createdAt:()=>profile?.created_at||session?.user?.created_at||null,
  depositAssets:()=>['EUR',...assets.map(a=>a.symbol)]});
 // Sicurezza e impostazioni: ye-sicurezza.js (window.YESec), solo funzioni Supabase Auth già disponibili.
-if(window.YESec)YESec.init({sb,toast,user:()=>session?.user||null,setUser:u=>{if(session&&u)session={...session,user:u}},profileName:()=>profile?.display_name||'',
+const yeAccountPreferences=window.YEPreferences&&YEPreferences.create({sb,currentUser:()=>session?.user||null,setUser:u=>{if(session&&u)session={...session,user:u}}});
+window.addEventListener('ye:languagechange',e=>{
+ if(session&&yeAccountPreferences&&e.detail?.saveAccount!==false)yeAccountPreferences.update({language:e.detail.language}).catch(err=>{console.warn('Lingua non salvata',err);toast('Preferenze non salvate: '+(err.message||'riprova più tardi'))});
+});
+if(window.YESec)YESec.init({sb,toast,user:()=>session?.user||null,setUser:u=>{if(session&&u)session={...session,user:u}},updatePreferences:(patch,extra)=>yeAccountPreferences.update(patch,extra),profileName:()=>profile?.display_name||'',
  passwordReset,phoneVerification:phone=>phoneVerification(phone),openSupport:()=>{location.hash='support'},openKyc:()=>{location.hash='kyc'}});
 // YEPrices resta la fonte delle operazioni; YELivePrices è solo indicativo.
 if(window.YEPrices){

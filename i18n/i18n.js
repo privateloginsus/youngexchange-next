@@ -1,13 +1,13 @@
 (() => {
   'use strict';
-  const dictionaries = { it: window.YE_TRANSLATIONS_IT, en: window.YE_TRANSLATIONS_EN };
-  const localeNames = { it: 'it-IT', en: 'en-GB' };
+  const dictionaries = { it: window.YE_TRANSLATIONS_IT, en: window.YE_TRANSLATIONS_EN, fr: window.YE_TRANSLATIONS_FR, de: window.YE_TRANSLATIONS_DE, es: window.YE_TRANSLATIONS_ES };
+  const localeNames = { it: 'it-IT', en: 'en-GB', fr: 'fr-FR', de: 'de-DE', es: 'es-ES' };
   const storageKey = 'yeLanguage';
   const dev = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   let language = 'it';
   try {
     const saved = localStorage.getItem(storageKey);
-    if (saved === 'it' || saved === 'en') language = saved;
+    if (Object.hasOwn(localeNames, saved)) language = saved;
   } catch (e) {}
 
   const textOriginals = new WeakMap();
@@ -15,27 +15,51 @@
   const attrOriginals = new WeakMap();
   const attrRendered = new WeakMap();
   const sourceMap = dictionaries.it.sourceMap || {};
+  for (const code of ['fr', 'de', 'es']) {
+    const dict = dictionaries[code];
+    for (const key of Object.keys(dictionaries.it)) {
+      if (key !== 'sourceMap' && !Object.hasOwn(dict, key)) dict[key] = null;
+    }
+    for (const [key, original] of Object.entries(dictionaries.it)) {
+      if (key !== 'sourceMap' && typeof dict[key] === 'string' && typeof original === 'string' && Object.hasOwn(sourceMap, original) && !Object.hasOwn(dict.sourceMap, original)) {
+        dict.sourceMap[original] = dict[key];
+      }
+    }
+    for (const key of Object.keys(sourceMap)) if (!Object.hasOwn(dict.sourceMap, key)) dict.sourceMap[key] = null;
+  }
+  const warned = new Set();
+  const missing = (code, key) => {
+    const id = code + ':' + key;
+    if (dev && !warned.has(id)) { warned.add(id); console.warn('[i18n] Missing translation:', code, key); }
+  };
+  const sourceTranslation = source => {
+    if (language === 'it') return source;
+    if (language === 'en') return sourceMap[source] || source;
+    const translated = dictionaries[language].sourceMap[source];
+    if (typeof translated === 'string') return translated;
+    missing(language, source);
+    return sourceMap[source] || source;
+  };
   const substitutions = Object.entries(sourceMap)
-    .filter(([source, translated]) => source.length > 1 && translated && source !== translated)
+    .filter(([source, translated]) => source.length > 1 && translated && (source !== translated ||
+      ['fr', 'de', 'es'].some(code => typeof dictionaries[code].sourceMap[source] === 'string' && dictionaries[code].sourceMap[source] !== source)))
     .sort((a, b) => b[0].length - a[0].length);
   const escapeRegExp = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const substitutionPattern = new RegExp(`(^|[^\\p{L}\\p{N}])(${substitutions.map(([source]) => escapeRegExp(source)).join('|')})(?=$|[^\\p{L}\\p{N}])`, 'gu');
   const excluded = node => !!node.parentElement?.closest(
     'script,style,noscript,textarea,[contenteditable="true"],.legal-document,[data-ye-i18n-manual]'
   );
   const substitute = value => {
     if (language === 'it') return value;
-    for (const [source, translated] of substitutions) {
-      const pattern = new RegExp(`(^|[^\\p{L}\\p{N}])(${escapeRegExp(source)})(?=$|[^\\p{L}\\p{N}])`, 'gu');
-      value = value.replace(pattern, (_match, prefix) => prefix + translated);
-    }
-    return value;
+    return value.replace(substitutionPattern, (_match, prefix, source) => prefix + sourceTranslation(source));
   };
   const t = (key, values) => {
     const dictionary = dictionaries[language] || dictionaries.it;
     let value = dictionary[key];
     if (typeof value !== 'string') {
-      if (dev && language === 'en') console.warn('[i18n] Missing English translation:', key);
-      value = dictionaries.it[key] || key;
+      if (language !== 'it') missing(language, key);
+      value = dictionaries.en[key];
+      if (typeof value !== 'string') value = dictionaries.it[key] || key;
     }
     if (values) value = value.replace(/\{(\w+)\}/g, (match, name) => name in values ? values[name] : match);
     return value;
@@ -46,9 +70,9 @@
       const current = node.data;
       const original = textRendered.get(node) === current ? textOriginals.get(node) : current;
       textOriginals.set(node, original);
-      const shortLabel = language === 'en' && /^(\s*)A(\s*)$/.exec(original);
+      const shortLabel = language !== 'it' && /^(\s*)A(\s*)$/.exec(original);
       const translated = shortLabel && node.parentElement?.matches('label,.ye-tool-lbl')
-        ? shortLabel[1] + sourceMap.A + shortLabel[2]
+        ? shortLabel[1] + sourceTranslation('A') + shortLabel[2]
         : substitute(original);
       if (translated !== current) {
         textRendered.set(node, translated);
@@ -94,14 +118,18 @@
   });
 
   const updateSelectors = () => {
+    const labels = { it: 'Lingua', en: 'Language', fr: 'Langue', de: 'Sprache', es: 'Idioma' };
+    document.querySelectorAll('[data-ye-language-select]').forEach(select => {
+      select.value = language; select.setAttribute('aria-label', labels[language]);
+    });
     document.querySelectorAll('[data-language]').forEach(button => {
       const active = button.dataset.language === language;
       button.classList.toggle('is-active', active);
       button.setAttribute('aria-pressed', active ? 'true' : 'false');
     });
   };
-  const setLanguage = next => {
-    if (next !== 'it' && next !== 'en') return false;
+  const setLanguage = (next, options = {}) => {
+    if (!Object.hasOwn(localeNames, next)) return false;
     const previous = language;
     language = next;
     document.documentElement.lang = next;
@@ -109,12 +137,15 @@
     translateDocument();
     refreshLocaleDates();
     updateSelectors();
-    if (previous !== next) window.dispatchEvent(new CustomEvent('ye:languagechange', { detail: { language: next, locale: localeNames[next] } }));
+    if (previous !== next) window.dispatchEvent(new CustomEvent('ye:languagechange', { detail: { language: next, locale: localeNames[next], saveAccount: options.saveAccount !== false } }));
     return true;
   };
   document.addEventListener('click', event => {
     const button = event.target.closest('[data-language]');
     if (button) setLanguage(button.dataset.language);
+  });
+  document.addEventListener('change', event => {
+    if (event.target.matches('[data-ye-language-select]')) setLanguage(event.target.value);
   });
   document.addEventListener('DOMContentLoaded', () => {
     setLanguage(language);
@@ -146,11 +177,15 @@
   };
   const audit = () => {
     const missing = Object.keys(dictionaries.it).filter(key => key !== 'sourceMap' && !(key in dictionaries.en));
-    return { missingEnglishKeys: missing, supportedLanguages: ['it', 'en'] };
+    const missingKeys = Object.fromEntries(['en', 'fr', 'de', 'es'].map(code =>
+      [code, Object.keys(dictionaries.it).filter(key => key !== 'sourceMap' && typeof dictionaries[code][key] !== 'string')]));
+    const missingSourceKeys = Object.fromEntries(['fr', 'de', 'es'].map(code =>
+      [code, Object.keys(sourceMap).filter(key => typeof dictionaries[code].sourceMap[key] !== 'string')]));
+    return { missingEnglishKeys: missing, missingKeys, missingSourceKeys, supportedLanguages: Object.keys(localeNames) };
   };
 
   window.t = t;
-  window.YEI18N = { t, setLanguage, get language() { return language; }, locale, formatNumber, formatDate, formatCurrency, error, audit };
+  window.YEI18N = { t, translateSource: sourceTranslation, setLanguage, get language() { return language; }, locale, formatNumber, formatDate, formatCurrency, error, audit };
   document.documentElement.lang = language;
   translateDocument();
 })();

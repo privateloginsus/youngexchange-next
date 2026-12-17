@@ -131,14 +131,25 @@
   let wiz = null, cam = null, camSeq = 0, lastNotifAt = 0, kycErrAt = 0, refreshJob = null;
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const day = v => { const d = v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? parseDay(v) : new Date(v); return !v || isNaN(d) ? '—' : d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: /^\d{4}-\d{2}-\d{2}$/.test(v) ? 'UTC' : undefined }); };
-  const dayTime = v => { const d = new Date(v); return !v || isNaN(d) ? '—' : d.toLocaleString('it-IT', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
-  let regionNames = null;
-  try { regionNames = new Intl.DisplayNames(['it'], { type: 'region' }); } catch (e) { regionNames = null; }
-  const countryName = c => { try { return (regionNames && regionNames.of(c)) || c; } catch (e) { return c; } };
-  let countryOpts = null;
-  const countries = () => countryOpts || (countryOpts = COUNTRY_CODES.map(c => [c, countryName(c)])
-    .sort((a, b) => (a[0] === 'IT' ? -1 : b[0] === 'IT' ? 1 : a[1].localeCompare(b[1], 'it'))));
+  const locale = () => root.YEI18N?.locale?.() || 'it-IT';
+  const day = v => { const d = v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? parseDay(v) : new Date(v); return !v || isNaN(d) ? '—' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: /^\d{4}-\d{2}-\d{2}$/.test(v) ? 'UTC' : undefined }); };
+  const dayTime = v => { const d = new Date(v); return !v || isNaN(d) ? '—' : d.toLocaleString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  let regionNames = null, countryLocale = '', countryOpts = null;
+  const countryName = c => {
+    try {
+      if (countryLocale !== locale()) { countryLocale = locale(); regionNames = new Intl.DisplayNames([countryLocale], { type: 'region' }); countryOpts = null; }
+      return regionNames.of(c) || c;
+    } catch (e) { return c; }
+  };
+  const countries = () => {
+    if (countryLocale !== locale()) countryName('IT');
+    return countryOpts || (countryOpts = COUNTRY_CODES.map(c => [c, countryName(c)])
+      .sort((a, b) => (a[0] === 'IT' ? -1 : b[0] === 'IT' ? 1 : a[1].localeCompare(b[1], locale()))));
+  };
+  root.addEventListener('ye:languagechange', () => {
+    const select = $('ykcCountry');
+    if (select) for (const option of select.options) option.textContent = countryName(option.value);
+  });
   const ICON = {
     lock: '<svg class="ykc-lk" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/></svg>',
     shield: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>',
@@ -399,7 +410,7 @@
       return '<h3 tabindex="-1">I tuoi dati</h3><p class="ykc-m">Inserisci i dati esattamente come compaiono sul documento.</p><div class="ykc-grid">' +
         field('ykcName', 'Nome e cognome', '<input id="ykcName" data-f="full_name" autocomplete="name" maxlength="120" value="' + esc(d.full_name) + '">') +
         field('ykcBirth', 'Data di nascita', '<input id="ykcBirth" data-f="birth_date" type="date" autocomplete="bday" max="' + today + '" value="' + esc(d.birth_date) + '">') +
-        field('ykcCountry', 'Paese', '<select id="ykcCountry" data-f="country" autocomplete="country">' + countries().map(([c, l]) => '<option value="' + c + '"' + (c === d.country ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>', 'Paese di cittadinanza indicato sul documento.') +
+        field('ykcCountry', 'Paese', '<select id="ykcCountry" data-f="country" data-ye-i18n-manual autocomplete="country">' + countries().map(([c, l]) => '<option value="' + c + '"' + (c === d.country ? ' selected' : '') + '>' + esc(l) + '</option>').join('') + '</select>', 'Paese di cittadinanza indicato sul documento.') +
         '</div>' + nav(false, '<button type="button" class="ykc-btn pr" data-k="next">Continua</button>');
     }
     if (n === 2) {

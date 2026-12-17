@@ -73,8 +73,8 @@
 
   let host = null, ctx = null, timer = null, mode = 'chat';
   const state = { category: '', query: '', expanded: '', feedback: {}, request: '', requestTopic: '' };
-  const content = () => root.YE_SUPPORT_CONTENT[ctx.language() === 'en' ? 'en' : 'it'];
-  const localized = value => value && (value[ctx.language()] || value.it || value.en) || '';
+  const content = () => root.YE_SUPPORT_CONTENT[ctx.language()] || root.YE_SUPPORT_CONTENT.en || root.YE_SUPPORT_CONTENT.it;
+  const localized = value => value && (value[ctx.language()] || value.en || value.it) || '';
   function statusHtml() {
     const c = content(), contacts = ctx.contacts() || {}, available = isOpen(contacts.schedule, new Date());
     const chat = !ctx.chatConfigured() ? c.chatUnconfigured : available === null ? c.chatUnknown : available ? c.chatAvailable : c.chatOutside;

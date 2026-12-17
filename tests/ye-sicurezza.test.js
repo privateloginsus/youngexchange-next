@@ -41,6 +41,7 @@ eq(S.mfaError({ code: 'mfa_challenge_expired', message: 'MFA challenge has expir
 eq(S.mfaError({ message: 'AAL2 required' }), 'Per questa operazione esci e accedi di nuovo con il codice a 6 cifre.', 'sessione non verificata');
 eq(S.countryCode('IT'), 'IT', 'codice paese');
 eq(S.countryCode('Italia'), 'IT', 'nome paese italiano');
+eq([S.countryCode('Germany'), S.countryCode('Allemagne'), S.countryCode('Deutschland'), S.countryCode('Alemania')], ['DE', 'DE', 'DE', 'DE'], 'paese riconosciuto dopo un cambio lingua');
 eq(S.phoneParts('+447911123456'), { prefix: '+44', number: '7911123456' }, 'prefisso e numero');
 eq([S.phoneIsValid('123456'), S.phoneIsValid('123456789012'), S.phoneIsValid('12345'), S.phoneIsValid('1234567890123'), S.phoneIsValid('123-456')], [true, true, false, false, false], 'validazione telefono solo cifre');
 eq(S.completeness([true, true, false, false, false]), 40, 'percentuale profilo');

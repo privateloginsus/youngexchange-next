@@ -14,26 +14,21 @@
   font-weight: 600;
   line-height: 1.2;
 }
-.ye-language-switch button {
-  min-width: 24px;
-  padding: 3px 1px;
+.ye-language-switch select {
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 3px 18px 3px 2px;
   border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
   cursor: pointer;
 }
-.ye-language-switch button.is-active {
-  color: #71e2ad;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
-.ye-language-switch button:focus-visible {
+.ye-language-switch option { background: #0b1c15; color: #eafaf2; }
+.ye-language-switch select:focus-visible {
   outline: 2px solid #71e2ad;
   outline-offset: 2px;
-}
-.ye-language-switch > span {
-  opacity: .55;
 }
 .lg-top .ye-language-switch {
   margin-left: auto;

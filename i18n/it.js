@@ -523,6 +523,7 @@ window.YE_TRANSLATIONS_IT = {
     'Queste notifiche non vengono inviate via email dal sistema.': 'These notifications are not sent by email by the system.',
     'Impostazioni locali': 'Regional settings',
     'La lingua segue il selettore IT | EN del sito; il fuso orario viene salvato nel tuo account.': 'Language follows the site IT | EN selector; the time zone is saved to your account.',
+    'La lingua segue il selettore del sito; il fuso orario viene salvato nel tuo account.': 'Language follows the site selector; the time zone is saved to your account.',
     'La valuta EUR è l’unica valuta di visualizzazione disponibile.': 'EUR is the only available display currency.',
     'Scarica i miei dati': 'Download my data',
     'Scarica un file JSON con profilo, saldi, operazioni e movimenti accessibili al tuo account.': 'Download a JSON file with the profile, balances, transactions and ledger entries available to your account.',

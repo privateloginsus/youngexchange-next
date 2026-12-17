@@ -70,8 +70,11 @@
   .sort((a, b) => a[0] === 'IT' ? -1 : b[0] === 'IT' ? 1 : a[1].localeCompare(b[1]));
   const countryCode = value => {
     const raw = String(value || '').trim();
+    const regionNames = ['it-IT', 'en-GB', 'fr-FR', 'de-DE', 'es-ES'].map(locale => {
+      try { return new Intl.DisplayNames([locale], { type: 'region' }); } catch (e) { return null; }
+    });
     const found = countries().find(([code, name]) => code.toLowerCase() === raw.toLowerCase() ||
-      name.toLowerCase() === raw.toLowerCase() || countryName(code).toLowerCase() === raw.toLowerCase());
+      name.toLowerCase() === raw.toLowerCase() || regionNames.some(names => names?.of(code)?.toLowerCase() === raw.toLowerCase()));
     return found ? found[0] : '';
   };
   const phoneParts = value => {
@@ -103,8 +106,8 @@
   const dt = (v, time) => { const d = new Date(v); return isNaN(d) ? null : d.toLocaleString(root.YEI18N?.locale?.()||'it-IT', time ? { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: '2-digit', year: 'numeric' }); };
   const TOTP_HELP = 'Codice a 6 cifre da Google Authenticator, Authy o simili';
   const PHONE = () => typeof (ctx && ctx.phoneVerification) === 'function';
-  const text = value => root.YEI18N?.language === 'en'
-    ? (root.YE_TRANSLATIONS_IT?.sourceMap?.[value] || value) : value;
+  const text = value => root.YEI18N?.translateSource?.(value) || (root.YEI18N?.language === 'en'
+    ? (root.YE_TRANSLATIONS_IT?.sourceMap?.[value] || value) : value);
   // ---- Toast e modal (stile anteprima) ----
   function toast(m) {
     if (root.YEI18N && /(?:non riuscit|non disponibile|errore|error|failed|:)/i.test(String(m))) m = root.YEI18N.error(m);
@@ -303,12 +306,12 @@
       return '<div class="yse-row yse-notification"><div class="yse-tx"><b>' + text(label) + '</b></div><button type="button" class="yse-switch" role="switch" aria-label="' + esc(text(label)) + '" aria-checked="' + on + '" data-notify="' + key + '"' + disabled + '><span aria-hidden="true"></span></button></div>';
     }).join('');
     return '<div class="yse-grid"><div class="yse-col"><div class="yse-card"><h3>' + text('Preferenze') + '</h3><div class="yse-sub">' + text('Lingua, fuso orario e valuta di visualizzazione') + '</div>' +
-      '<div class="yse-f2"><div class="yse-field"><label for="yseLanguage">' + text('Lingua') + '</label><select id="yseLanguage" aria-label="' + esc(text('Lingua')) + '"' + disabled + '><option value="it"' + (root.YEI18N?.language !== 'en' ? ' selected' : '') + '>Italiano</option><option value="en"' + (root.YEI18N?.language === 'en' ? ' selected' : '') + '>English</option></select></div>' +
+      '<div class="yse-f2"><div class="yse-field"><label for="yseLanguage">' + text('Lingua') + '</label><select id="yseLanguage" aria-label="' + esc(text('Lingua')) + '"' + disabled + '>' + [['it', 'Italiano'], ['en', 'English'], ['fr', 'Français'], ['de', 'Deutsch'], ['es', 'Español']].map(([code, label]) => '<option value="' + code + '"' + ((root.YEI18N?.language || 'it') === code ? ' selected' : '') + '>' + label + '</option>').join('') + '</select></div>' +
       '<div class="yse-field"><label for="yseTimezone">' + text('Fuso orario') + '</label><input id="yseTimezone" list="yseTimezones" value="' + esc(timeZone) + '" autocomplete="off" aria-describedby="yseTimezoneErr"' + disabled + '><datalist id="yseTimezones">' + zoneList + '</datalist><small class="yse-err" id="yseTimezoneErr" role="alert"></small></div>' +
       '<div class="yse-field"><label for="yseCurrency">' + text('Valuta di visualizzazione') + '</label><select id="yseCurrency" disabled aria-label="' + esc(text('Valuta di visualizzazione')) + '"><option value="EUR" selected>EUR – Euro</option></select></div></div>' +
       '<div class="yse-save-state" id="ysePrefsState" role="status" aria-live="polite">' + text(changed ? 'Modifiche non salvate' : 'Nessuna modifica') + '</div><div class="yse-acts yse-mt"><button type="button" class="yse-btn pr" data-a="save-preferences"' + (changed && !st.prefsSaving ? '' : ' disabled') + '>' + text('Salva modifiche') + '</button><button type="button" class="yse-btn" data-a="cancel-preferences"' + (changed && !st.prefsSaving ? '' : ' disabled') + '>' + text('Annulla') + '</button></div></div>' +
       '<div class="yse-card"><h3>' + text('Notifiche email') + '</h3><div class="yse-sub">' + text('Scegli quali email vuoi ricevere. Le email verranno inviate appena il servizio di posta sarà attivo.') + '</div>' + notifications + '</div></div>' +
-      '<div class="yse-col"><div class="yse-card"><h3>' + text('Impostazioni locali') + '</h3><div class="yse-sub">' + text('La lingua segue il selettore IT | EN del sito; il fuso orario viene salvato nel tuo account.') + '</div><p class="yse-m">' + text('La valuta EUR è l’unica valuta di visualizzazione disponibile.') + '</p></div></div></div>';
+      '<div class="yse-col"><div class="yse-card"><h3>' + text('Impostazioni locali') + '</h3><div class="yse-sub">' + text('La lingua segue il selettore del sito; il fuso orario viene salvato nel tuo account.') + '</div><p class="yse-m">' + text('La valuta EUR è l’unica valuta di visualizzazione disponibile.') + '</p></div></div></div>';
   }
 
   function panePri() {
@@ -562,14 +565,15 @@
     const box = $('ysePanes'); if (box) box.dataset.loaded = '0';
     render();
     try {
-      const r = await ctx.sb.auth.updateUser({ data: {
-        ye_preferences: { ...user().user_metadata?.ye_preferences, timeZone: timezone, currency: 'EUR' },
-        notify_prefs: { ...user().user_metadata?.notify_prefs, ...notify }
-      } });
-      if (r.error) throw r.error;
+      const updated = ctx.updatePreferences
+        ? await ctx.updatePreferences({ timeZone: timezone, currency: 'EUR' }, { notify_prefs: { ...user().user_metadata?.notify_prefs, ...notify } })
+        : await ctx.sb.auth.updateUser({ data: {
+          ye_preferences: { ...user().user_metadata?.ye_preferences, timeZone: timezone, currency: 'EUR' },
+          notify_prefs: { ...user().user_metadata?.notify_prefs, ...notify }
+        } }).then(r => { if (r.error) throw r.error; return r.data?.user; });
       if (my !== st) return;
-      if (!r.data?.user) throw new Error('Utente non disponibile');
-      st.user = r.data.user; ctx.setUser(r.data.user);
+      if (!updated) throw new Error('Utente non disponibile');
+      st.user = updated; ctx.setUser(updated);
       st.preferences = { timeZone: timezone, notify }; st.prefsDraft = { timeZone: timezone, notify: { ...notify } };
       st.prefsSaving = false; st.prefsDirty = false;
       toast(text('Preferenze salvate')); render();
