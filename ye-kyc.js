@@ -132,8 +132,8 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const locale = () => root.YEI18N?.locale?.() || 'it-IT';
-  const day = v => { const d = v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? parseDay(v) : new Date(v); return !v || isNaN(d) ? '—' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: /^\d{4}-\d{2}-\d{2}$/.test(v) ? 'UTC' : undefined }); };
-  const dayTime = v => { const d = new Date(v); return !v || isNaN(d) ? '—' : d.toLocaleString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
+  const day = v => { const d = v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? parseDay(v) : new Date(v); return !v || isNaN(d) ? '—' : d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: /^\d{4}-\d{2}-\d{2}$/.test(v) ? 'UTC' : root.YEI18N?.timeZone?.() }); };
+  const dayTime = v => { const d = new Date(v); return !v || isNaN(d) ? '—' : d.toLocaleString(locale(), { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: root.YEI18N?.timeZone?.() }); };
   let regionNames = null, countryLocale = '', countryOpts = null;
   const countryName = c => {
     try {

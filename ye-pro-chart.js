@@ -18,13 +18,14 @@ const PREF_KEY='yeChartPrefs';
 const nfCache=new Map();
 const locale=()=>window.YEI18N?.locale?.()||'it-IT';
 const nf=(min,max=min)=>{const k=locale()+'/'+min+'/'+max;let f=nfCache.get(k);if(!f){f=new Intl.NumberFormat(locale(),{minimumFractionDigits:min,maximumFractionDigits:max});nfCache.set(k,f)}return f};
+const tz=o=>window.YEI18N?.dateOptions?window.YEI18N.dateOptions(o):o;
 const makeDtf=()=>({
- hm:new Intl.DateTimeFormat(locale(),{hour:'2-digit',minute:'2-digit'}),
- d:new Intl.DateTimeFormat(locale(),{day:'numeric',month:'short'}),
- m:new Intl.DateTimeFormat(locale(),{month:'short'}),
- y:new Intl.DateTimeFormat(locale(),{year:'numeric'}),
- full:new Intl.DateTimeFormat(locale(),{weekday:'short',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}),
- fullD:new Intl.DateTimeFormat(locale(),{weekday:'short',day:'2-digit',month:'short',year:'numeric'})
+ hm:new Intl.DateTimeFormat(locale(),tz({hour:'2-digit',minute:'2-digit'})),
+ d:new Intl.DateTimeFormat(locale(),tz({day:'numeric',month:'short'})),
+ m:new Intl.DateTimeFormat(locale(),tz({month:'short'})),
+ y:new Intl.DateTimeFormat(locale(),tz({year:'numeric'})),
+ full:new Intl.DateTimeFormat(locale(),tz({weekday:'short',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})),
+ fullD:new Intl.DateTimeFormat(locale(),tz({weekday:'short',day:'2-digit',month:'short',year:'numeric'}))
 });
 let dtf=makeDtf();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -48,7 +49,11 @@ function savePrefs(){
 }
 
 // ---------- utilità ----------
-const fmtPrice=v=>nf(2,v<.01?8:v<1?4:2).format(v);
+// Serie e scala restano in euro (dati del server/Kraken); solo le etichette usano la valuta di visualizzazione.
+const curCode=()=>window.YECurrency?.code?.()||'EUR';
+const toDisp=v=>{try{return window.YECurrency?window.YECurrency.convert(v):v}catch(e){return v}};
+const fmtPrice=v=>{const d=toDisp(v),a=Math.abs(d);return nf(2,a<.01?8:a<1?4:2).format(d)};
+const fmtMoney=v=>{try{return window.YECurrency?window.YECurrency.formatPrice(v):fmtPrice(v)+' €'}catch(e){return fmtPrice(v)+' €'}};
 const priceStore=()=>window.YELivePrices||window.YEPrices;
 const intervalLabel=()=>{
  if(S.updating&&S.step===60&&S.interval!==1)return '1m';
@@ -111,7 +116,7 @@ function createChart(){
 }
 function priceFormat(){
  const precision=S.asset.stable?Math.max(4,S.prec):S.prec,min=Math.pow(10,-precision);
- return{type:'custom',minMove:min,formatter:v=>S.asset.stable?nf(2,precision).format(v):fmtPrice(v)};
+ return{type:'custom',minMove:min,formatter:v=>S.asset.stable?nf(2,precision).format(toDisp(v)):fmtPrice(v)};
 }
 function buildSeries(){
  for(const k of['vol','main','ma','ema'])if(S[k]){S.chart.removeSeries(S[k]);S[k]=null}
@@ -207,7 +212,7 @@ function flush(){
  if(window.YE_HOOKS&&window.YE_HOOKS.refreshHeader)window.YE_HOOKS.refreshHeader();
  const now=Date.now();
  if(now-S.ariaAt>1000){S.ariaAt=now;const t=TYPES.find(x=>x[0]===S.type);
-  S.chartEl.setAttribute('aria-label','Grafico '+t[2]+' '+S.asset.symbol+'/EUR, intervallo '+intervalLabel()+', ultimo prezzo '+fmtPrice(last.c)+' euro')}
+  S.chartEl.setAttribute('aria-label','Grafico '+t[2]+' '+S.asset.symbol+'/'+curCode()+', intervallo '+intervalLabel()+', ultimo prezzo '+fmtMoney(last.c))}
 }
 function schedule(){
  if(!S||S.timer||S.raf)return;
@@ -218,13 +223,13 @@ function schedule(){
 function forceFlush(){S.full=true;schedule()}
 
 function renderLegend(){
- if(!S||!S.arr.length){if(S)S.legend.innerHTML='<span class="ye-tv-sym">'+esc(S.asset.symbol)+'/EUR</span><span class="ye-tv-int">'+esc(intervalLabel())+'</span>'+(S.updating?'<span class="ye-tv-when">'+esc(lineNote())+'</span>':'');return}
+ if(!S||!S.arr.length){if(S)S.legend.innerHTML='<span class="ye-tv-sym">'+esc(S.asset.symbol)+'/'+curCode()+'</span><span class="ye-tv-int">'+esc(intervalLabel())+'</span>'+(S.updating?'<span class="ye-tv-when">'+esc(lineNote())+'</span>':'');return}
  const view=S.type==='ha'?M.heikinAshi(S.arr):S.arr;
  let c=null;
  if(S.hover){const i=findIdx(view,S.hover);if(i>=0)c=view[i]}
  const hovering=!!c;if(!c)c=view[view.length-1];
  const chg=(c.c-c.o)/c.o*100,cls=c.c>=c.o?'up':'down';
- const html='<span class="ye-tv-sym">'+esc(S.asset.symbol)+'/EUR</span><span class="ye-tv-int">'+esc(intervalLabel())+'</span>'
+ const html='<span class="ye-tv-sym">'+esc(S.asset.symbol)+'/'+curCode()+'</span><span class="ye-tv-int">'+esc(intervalLabel())+'</span>'
   +'<span class="ye-tv-ohlc '+cls+'"><b>O</b>'+fmtPrice(c.o)+'<b>H</b>'+fmtPrice(c.h)+'<b>L</b>'+fmtPrice(c.l)+'<b>C</b>'+fmtPrice(c.c)
   +'<i>'+(chg>=0?'+':'')+nf(2).format(chg)+'%</i></span>'
   +(hovering?'<span class="ye-tv-when">'+esc((S.step>=86400?dtf.fullD:dtf.full).format(new Date(c.t*1000)))+'</span>':'')
@@ -240,7 +245,7 @@ function renderSide(){
   S.sideHtml=el.innerHTML;return;
  }
  const view=S.type==='ha'?M.heikinAshi(S.arr):S.arr;
- const c=view[view.length-1],chg=(c.c-c.o)/c.o*100,eur=v=>fmtPrice(v)+' €';
+ const c=view[view.length-1],chg=(c.c-c.o)/c.o*100,eur=fmtMoney;
  const vol=S.fallback||!(c.v>0)?'—':nf(0,c.v>=100?0:c.v>=1?2:4).format(c.v)+' '+S.asset.symbol;
  const rows=[['Apertura',eur(c.o)],['Massimo',eur(c.h)],['Minimo',eur(c.l)],['Chiusura',eur(c.c)],['Variazione',(chg>=0?'+':'')+nf(2).format(chg)+'%'],['Volume',vol]];
  const html=rows.map(([k,v])=>'<div><span>'+k+'</span><strong'+(k==='Variazione'?' class="'+(chg>=0?'positive':'negative')+'"':'')+'>'+v+'</strong></div>').join('');
@@ -480,9 +485,12 @@ function setLocale(){
  nfCache.clear();dtf=makeDtf();
  if(!S||!S.chart)return;
  S.chart.applyOptions({localization:{locale:locale(),timeFormatter:t=>(S&&S.step>=86400?dtf.fullD:dtf.full).format(new Date(t*1000))}});
- renderLegend();renderSide();schedule();
+ for(const series of [S.main,S.ma,S.ema])if(series)series.applyOptions({priceFormat:priceFormat()});
+ S.legendHtml=S.sideHtml=null;renderLegend();renderSide();schedule();
 }
 window.addEventListener('ye:languagechange',setLocale);
+window.addEventListener('ye:currencychange',setLocale);
+window.addEventListener('ye:timezonechange',setLocale);
 
 function show(rootId,asset){
  const root=document.getElementById(rootId);

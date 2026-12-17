@@ -6,10 +6,18 @@
   const languageNames = { it: 'Italiano', en: 'English', fr: 'Français', de: 'Deutsch', es: 'Español' };
   const storageKey = 'yeLanguage';
   const dev = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
-  let language = 'it';
+  const timeZoneKey = 'yeTimeZone';
+  const validTimeZone = value => {
+    if (typeof value !== 'string' || !value.trim()) return false;
+    try { new Intl.DateTimeFormat('en', { timeZone: value }); return true; } catch (e) { return false; }
+  };
+  const browserTimeZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (e) { return 'UTC'; } };
+  let language = 'it', timeZone = null;
   try {
     const saved = localStorage.getItem(storageKey);
     if (complete.includes(saved)) language = saved;
+    const savedZone = localStorage.getItem(timeZoneKey);
+    if (validTimeZone(savedZone)) timeZone = savedZone;
   } catch (e) {}
 
   const textOriginals = new WeakMap();
@@ -157,8 +165,24 @@
   }, { once: true });
 
   const locale = () => localeNames[language];
+  const currentTimeZone = () => timeZone || browserTimeZone();
+  // Tutte le date del sito passano da qui: il fuso scelto vale ovunque, salvo un timeZone esplicito.
+  const dateOptions = (options = {}) => ({ ...options, timeZone: options.timeZone || currentTimeZone() });
   const formatNumber = (value, options = {}) => new Intl.NumberFormat(locale(), { useGrouping: 'always', ...options }).format(Number(value) || 0);
-  const formatDate = (value, options = {}) => new Intl.DateTimeFormat(locale(), options).format(new Date(value));
+  const formatDate = (value, options = {}) => {
+    const date = value instanceof Date ? value : new Date(value);
+    if (Number.isNaN(date.getTime())) return '—';
+    return new Intl.DateTimeFormat(locale(), dateOptions(options)).format(date);
+  };
+  const setTimeZone = (next, options = {}) => {
+    if (!validTimeZone(next)) return false;
+    const previous = currentTimeZone();
+    timeZone = next;
+    try { localStorage.setItem(timeZoneKey, next); } catch (e) {}
+    refreshLocaleDates();
+    if (previous !== next) window.dispatchEvent(new CustomEvent('ye:timezonechange', { detail: { timeZone: next, saveAccount: options.saveAccount !== false } }));
+    return true;
+  };
   const formatCurrency = (value, currency = 'EUR', options = {}) =>
     new Intl.NumberFormat(locale(), { style: 'currency', currency, useGrouping: 'always', ...options }).format(Number(value) || 0);
   const refreshLocaleDates = () => {
@@ -190,7 +214,7 @@
   };
 
   window.t = t;
-  window.YEI18N = { t, translateSource: sourceTranslation, setLanguage, availableLanguages: () => complete.map(code => [code, languageNames[code]]), get language() { return language; }, locale, formatNumber, formatDate, formatCurrency, error, audit };
+  window.YEI18N = { t, translateSource: sourceTranslation, setLanguage, setTimeZone, timeZone: currentTimeZone, validTimeZone, dateOptions, availableLanguages: () => complete.map(code => [code, languageNames[code]]), get language() { return language; }, locale, formatNumber, formatDate, formatCurrency, error, audit };
   document.documentElement.lang = language;
   translateDocument();
 })();

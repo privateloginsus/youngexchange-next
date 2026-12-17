@@ -126,4 +126,15 @@ assert.equal(context.YEI18N.setLanguage('invalid'), false);
 store.yeLanguage = 'de';
 vm.runInContext(fs.readFileSync(path.join(root, 'i18n/i18n.js'), 'utf8'), context, { filename: 'i18n/i18n.js' });
 assert.equal(context.YEI18N.language, 'de', 'a saved language is restored');
+// Fuso orario scelto: vale per tutte le date formattate dal sito.
+const instant = Date.parse('2026-12-17T12:00:00Z');
+assert.equal(context.YEI18N.setTimeZone('Not/AZone'), false);
+assert.equal(context.YEI18N.setTimeZone('America/New_York'), true);
+assert.equal(store.yeTimeZone, 'America/New_York');
+assert.equal(context.YEI18N.timeZone(), 'America/New_York');
+assert.equal(context.YEI18N.formatDate(instant, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }), '07:00');
+assert.equal(context.YEI18N.formatDate(instant, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' }), '12:00');
+assert.equal(context.YEI18N.formatDate('not a date'), '—');
+vm.runInContext(fs.readFileSync(path.join(root, 'i18n/i18n.js'), 'utf8'), context, { filename: 'i18n/i18n.js' });
+assert.equal(context.YEI18N.timeZone(), 'America/New_York', 'a saved time zone is restored');
 console.log('All i18n tests passed.');

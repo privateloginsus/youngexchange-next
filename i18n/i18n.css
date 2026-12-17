@@ -73,3 +73,8 @@
     margin-left: 0;
   }
 }
+.ye-currency-switch select option:disabled { color: #6f8579; }
+#appScreen .top-actions .ye-currency-switch { margin-left: 6px; }
+@media (max-width: 600px) {
+  #appScreen .top-actions .ye-currency-switch { margin-left: 2px; }
+}

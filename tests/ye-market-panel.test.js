@@ -20,7 +20,8 @@ const ctx = {
   YELivePrices: { rate: code => rates[code] || null },
   coinIcon: () => '<i></i>', esc: String,
   fmt: n => Number(n).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
-  eurPrice: n => '€ ' + Number(n).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  eurPrice: n => '€ ' + Number(n).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+  yeMoney: (n, o) => '€ ' + Number(n).toLocaleString('it-IT', { minimumFractionDigits: o.min, maximumFractionDigits: o.max })
 };
 ctx.window = ctx;
 vm.createContext(ctx);

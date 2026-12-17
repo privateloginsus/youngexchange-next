@@ -358,6 +358,13 @@
   // I prezzi sono aggiornati dal server ogni minuto (ye_prices): il browser non li aggiorna mai.
   const listAssets = force => readAssets(force);
   const fmtEur = v => '€ ' + Number(v).toLocaleString(root.YEI18N?.locale?.()||'it-IT', { minimumFractionDigits: 2, maximumFractionDigits: v >= 1 ? 2 : v >= 0.01 ? 4 : 8 });
+  // Le operazioni sono sempre in euro: la valuta di visualizzazione compare solo come controvalore indicativo
+  // accanto all'importo in euro e non entra mai nei dati inviati al server.
+  const fmtEurAlt = v => {
+    const cur = root.YECurrency;
+    if (!cur || cur.code() === 'EUR') return fmtEur(v);
+    try { return fmtEur(v) + ' · ≈ ' + cur.format(Number(v)); } catch (e) { return fmtEur(v); }
+  };
   // Tassi piccoli con cifre significative (es. 1 PEPE = 0,0000000667 SOL), altrimenti i decimali dell'asset.
   const fmtRate = (v, d) => v > 0 && v < 1 ? Number(v).toLocaleString(root.YEI18N?.locale?.()||'it-IT', { maximumSignificantDigits: 6 }) : nf(v, d);
   const pctHtml = v => v == null || !Number.isFinite(v) ? '' : ' <span class="' + (v >= 0 ? 'up' : 'dn') + '">' + (v >= 0 ? '▲' : '▼') + ' ' + nf(Math.abs(v), 2) + '%</span>';
@@ -523,7 +530,7 @@
       $('yeopOut').value = !e && quoteOk() ? nf(st.q.out, dec(st.t)) : '';
       const q = st.q && st.q.pair === pair() ? st.q : null;
       $('yeopPr').textContent = q ? '1 ' + st.f + ' = ' + fmtRate(q.rate, dec(st.t)) + ' ' + st.t : '—';
-      $('yeopEv').textContent = quoteOk() && st.q.eur_value != null ? '≈ ' + fmtEur(st.q.eur_value) : '—';
+      $('yeopEv').textContent = quoteOk() && st.q.eur_value != null ? '≈ ' + fmtEurAlt(st.q.eur_value) : '—';
       $('yeopFe').textContent = q ? (q.fee_pct ? nf(q.fee_pct, 2) + '%' : 'Nessuna') : '—';
       $('yeopRg').innerHTML = ring();
       $('yeopLf').textContent = st.left + ' s';
@@ -668,7 +675,7 @@
       m.innerHTML = '<div class="ok">' + CHECK + '<h3 id="yeopCvT">Conversione completata</h3><p>' + esc(nf(r.a, dec(r.f))) + ' ' + esc(r.f) + ' → <b style="color:#fff">' + esc(nf(r.out, dec(r.t))) + ' ' + esc(r.t) + '</b></p>' +
         '<div class="rc"><div class="info"><div>Hai convertito<b>' + esc(nf(r.a, dec(r.f))) + ' ' + esc(r.f) + '</b></div><div>Hai ricevuto<b>' + esc(nf(r.out, dec(r.t))) + ' ' + esc(r.t) + '</b></div>' +
         '<div>Tasso applicato<b>1 ' + esc(r.f) + ' = ' + esc(fmtRate(r.rate, dec(r.t))) + ' ' + esc(r.t) + '</b></div>' +
-        (r.eur != null ? '<div>Controvalore<b>≈ ' + esc(fmtEur(r.eur)) + '</b></div>' : '') +
+        (r.eur != null ? '<div>Controvalore<b>≈ ' + esc(fmtEurAlt(r.eur)) + '</b></div>' : '') +
         '<div>Commissione<b>' + (r.fee ? esc(nf(r.fee, 2)) + '%' : 'Nessuna') + '</b></div>' +
         '<div>Nuovo saldo ' + esc(r.f) + '<b>' + esc(nf(bal(r.f), dec(r.f))) + '</b></div><div>Nuovo saldo ' + esc(r.t) + '<b>' + esc(nf(bal(r.t), dec(r.t))) + '</b></div>' +
         '<div>Codice operazione<b title="' + esc(r.id) + '">' + esc(code) + '</b></div></div></div>' +

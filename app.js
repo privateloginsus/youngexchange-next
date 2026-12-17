@@ -29,7 +29,9 @@ function cryptoAddressHint(network){
  return 'un indirizzo '+network+' è 0x seguito da 40 caratteri esadecimali';
 }
 function cryptoAbbr(address){const s=String(address||'');return s.length>18?s.slice(0,10)+'…'+s.slice(-6):s}
-const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=(n,d=2)=>Number(n||0).toLocaleString(window.YEI18N?.locale?.()||'it-IT',{minimumFractionDigits:d,maximumFractionDigits:d});const eur=n=>'€ '+fmt(n);const assets=[];let isAdmin=false,adminChecked=false,adminSelectedUser=null,adminStatusFilter='',session=null,profile=null,wallets=[],quotes={},history=[],selected='bitcoin',mode='login',lastFetch=0,loading=false;const toast=msg=>{const t=$('toast');t.textContent=window.YEI18N&&/(?:non riuscit|non disponibile|non aggiornat|non salv|errore|error|failed)/i.test(String(msg))?window.YEI18N.error(msg):msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),5500)};
+const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=(n,d=2)=>Number(n||0).toLocaleString(window.YEI18N?.locale?.()||'it-IT',{minimumFractionDigits:d,maximumFractionDigits:d});const yeCurCode=()=>window.YECurrency?.code?.()||'EUR';const yeToDisp=v=>{try{return window.YECurrency?YECurrency.convert(Number(v)):Number(v)}catch(e){return Number(v)}};const yeFromDisp=v=>{const r=yeToDisp(1);return r>0?Number(v)/r:Number(v)};const yeDispFmt=(v,o={})=>{const min=o.min??2,max=o.max??min;return new Intl.NumberFormat(window.YEI18N?.locale?.()||'it-IT',{style:'currency',currency:yeCurCode(),minimumFractionDigits:min,maximumFractionDigits:max}).format(Number(v)||0)};const yeMoney=(n,o)=>yeDispFmt(yeToDisp(Number(n||0)),o);const yeCurSym=()=>new Intl.NumberFormat(window.YEI18N?.locale?.()||'it-IT',{style:'currency',currency:yeCurCode(),currencyDisplay:'narrowSymbol'}).formatToParts(0).find(p=>p.type==='currency')?.value||yeCurCode();const yeDate=(v,o)=>window.YEI18N?.formatDate?YEI18N.formatDate(v,o):new Date(v).toLocaleString('it-IT',o);
+// eur: valori indicativi nella valuta di visualizzazione; eurAbs: importi realmente in euro (conto EUR, operazioni, amministrazione).
+const eur=n=>yeMoney(n);const eurAbs=n=>'€ '+fmt(n);const assets=[];let isAdmin=false,adminChecked=false,adminSelectedUser=null,adminStatusFilter='',session=null,profile=null,wallets=[],quotes={},history=[],selected='bitcoin',mode='login',lastFetch=0,loading=false;const toast=msg=>{const t=$('toast');t.textContent=window.YEI18N&&/(?:non riuscit|non disponibile|non aggiornat|non salv|errore|error|failed)/i.test(String(msg))?window.YEI18N.error(msg):msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),5500)};
 // Icona moneta dal catalogo YE_COINS: SVG open source oppure cerchio nel
 // colore ufficiale del marchio con il glifo/simbolo. Nessun logo disegnato a mano.
 function coinIcon(a,size=29){
@@ -110,6 +112,9 @@ async function enter(s){
  const enterSeq=++yeEnterSeq;yeAccountReady=false;session=s;
  const savedLanguage=s.user.user_metadata?.ye_preferences?.language;
  const restoredLanguage=!!(savedLanguage&&window.YEI18N&&YEI18N.setLanguage(savedLanguage,{saveAccount:false}));
+ const savedPrefs=s.user.user_metadata?.ye_preferences||{};
+ if(savedPrefs.timeZone&&window.YEI18N?.validTimeZone?.(savedPrefs.timeZone))YEI18N.setTimeZone(savedPrefs.timeZone,{saveAccount:false});
+ if(savedPrefs.currency&&window.YECurrency)YECurrency.restore(savedPrefs.currency);
  if(!savedLanguage&&!restoredLanguage&&window.YEI18N)yeAccountPreferences?.update({language:YEI18N.language}).catch(e=>{console.warn('Lingua non salvata',e);toast('Preferenze non salvate: '+(e.message||'riprova più tardi'))});
  if(window.YE_LOGIN)YE_LOGIN.hide();$('authScreen').hidden=true;$('appScreen').hidden=false;
  if(!document.getElementById('yeCorner')){const badge=document.createElement('div');badge.id='yeCorner';badge.className='ye-corner';badge.innerHTML='<span class="ye-orbit">Y</span><span>YoungExchange · Workspace</span>';document.body.append(badge)}
@@ -162,7 +167,7 @@ function yeMarketStatus(){
  const box=el.closest('.market-status'),dot=box&&box.querySelector('.dot');
  if(el._yeSourceText!==s.text){el._yeSourceText=s.text;el.textContent=s.text}
  if(dot){const waiting=s.text==='Caricamento mercati'||s.text==='Dati di mercato in aggiornamento';dot.classList.toggle('is-late',!waiting&&!s.live);dot.classList.toggle('is-wait',waiting)}
- if(box){const t=s.text+(s.oldest?' · prezzo più vecchio: ore '+new Date(s.oldest).toLocaleTimeString(window.YEI18N?.locale?.()||'it-IT'):'');if(box._yeSourceTitle!==t){box._yeSourceTitle=t;box.title=t;box.setAttribute('aria-label',t)}}
+ if(box){const t=s.text+(s.oldest?' · prezzo più vecchio: ore '+yeDate(s.oldest,{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'');if(box._yeSourceTitle!==t){box._yeSourceTitle=t;box.title=t;box.setAttribute('aria-label',t)}}
 }
 function yeStartupPreview(){
  const root=$('pageContent'),store=window.YELivePrices||window.YEPrices;if(!root)return;
@@ -235,7 +240,20 @@ window.addEventListener('ye:languagechange',()=>{
  $('mainChart')?._yeCandle?.paint?.();
  $('marketChart')?._yeCandle?.paint?.();
 });
-const q=a=>quotes[a.id];const eurPrice=v=>'€ '+Number(v).toLocaleString(window.YEI18N?.locale?.()||'it-IT',{minimumFractionDigits:2,maximumFractionDigits:v<.01?8:v<1?4:2});const pctArrow=v=>v==null||!Number.isFinite(Number(v))?'—':`<span class="${v>=0?'positive':'negative'}">${v>=0?'▲':'▼'} ${fmt(Math.abs(v))}%</span>`;const change=a=>{const item=q(a);const v=item?.yeBaseline24h>0?(item.current_price/item.yeBaseline24h-1)*100:item?.price_change_percentage_24h;return pctArrow(v)};const change7=a=>pctArrow(q(a)?.price_change_percentage_7d_in_currency);const coin=a=>`<div class="coin">${coinIcon(a,39)}<div><div class="coin-name">${esc(a.name)}</div><div class="coin-sub">${esc(a.symbol)}</div></div></div>`;const price=a=>a.available===false?'Prezzo non disponibile':q(a)?.current_price!=null?eurPrice(q(a).current_price):'—';const livePrice=a=>`<span data-ye-price="${esc(a.id)}">${price(a)}</span>`;const liveChange=a=>`<span data-ye-change="${esc(a.id)}">${change(a)}</span>`;const liveChange7=a=>`<span data-ye-change7="${esc(a.id)}">${change7(a)}</span>`;const wallet=a=>wallets.find(w=>w.currency===a);const balance=a=>Number(wallet(a)?.balance||0);const total=()=>wallets.reduce((sum,w)=>sum+(w.currency==='EUR'?Number(w.balance):Number(w.balance)*(assets.find(a=>a.symbol===w.currency)?q(assets.find(a=>a.symbol===w.currency))?.current_price||0:0)),0);
+// Valuta o fuso cambiati: si ridisegna la pagina corrente. Sicurezza (moduli in modifica), KYC e amministrazione
+// si aggiornano da soli o restano in euro; con l'assistenza aperta si aggiornano solo i valori live.
+let yeShownCur=yeCurCode(),yeShownTz=window.YEI18N?.timeZone?.()||null;
+function yeDisplayChanged(){
+ const cur=yeCurCode(),tz=window.YEI18N?.timeZone?.()||null;
+ if(cur===yeShownCur&&tz===yeShownTz)return;
+ yeShownCur=cur;yeShownTz=tz;
+ yeMarketDirty=true;yeMarketRefreshUI();
+ if(!session||!yeAccountReady||['security','admin','kyc'].includes(ycPage)||document.querySelector('#ycDrawer.on')){if(window.YEWallet)YEWallet.onPrices();return}
+ route();
+}
+window.addEventListener('ye:currencychange',yeDisplayChanged);
+window.addEventListener('ye:timezonechange',yeDisplayChanged);
+const q=a=>quotes[a.id];const eurPrice=v=>{const d=yeToDisp(v),a=Math.abs(d);return yeDispFmt(d,{min:2,max:a<.01?8:a<1?4:2})};const eurPriceAbs=v=>'€ '+Number(v).toLocaleString(window.YEI18N?.locale?.()||'it-IT',{minimumFractionDigits:2,maximumFractionDigits:v<.01?8:v<1?4:2});const pctArrow=v=>v==null||!Number.isFinite(Number(v))?'—':`<span class="${v>=0?'positive':'negative'}">${v>=0?'▲':'▼'} ${fmt(Math.abs(v))}%</span>`;const change=a=>{const item=q(a);const v=item?.yeBaseline24h>0?(item.current_price/item.yeBaseline24h-1)*100:item?.price_change_percentage_24h;return pctArrow(v)};const change7=a=>pctArrow(q(a)?.price_change_percentage_7d_in_currency);const coin=a=>`<div class="coin">${coinIcon(a,39)}<div><div class="coin-name">${esc(a.name)}</div><div class="coin-sub">${esc(a.symbol)}</div></div></div>`;const price=a=>a.available===false?'Prezzo non disponibile':q(a)?.current_price!=null?eurPrice(q(a).current_price):'—';const livePrice=a=>`<span data-ye-price="${esc(a.id)}">${price(a)}</span>`;const liveChange=a=>`<span data-ye-change="${esc(a.id)}">${change(a)}</span>`;const liveChange7=a=>`<span data-ye-change7="${esc(a.id)}">${change7(a)}</span>`;const wallet=a=>wallets.find(w=>w.currency===a);const balance=a=>Number(wallet(a)?.balance||0);const total=()=>wallets.reduce((sum,w)=>sum+(w.currency==='EUR'?Number(w.balance):Number(w.balance)*(assets.find(a=>a.symbol===w.currency)?q(assets.find(a=>a.symbol===w.currency))?.current_price||0:0)),0);
 const heading=(title,sub,right='')=>`<div class="page-heading"><div><h1>${title}</h1><p>${sub}</p></div>${right}</div>`;const card=(label,value,foot='')=>`<div class="card"><div class="card-label">${label}</div><div class="metric">${value}</div><div class="small">${foot}</div></div>`;const empty=`<div class="empty">Nessun movimento da mostrare.<br>Le attività del conto appariranno qui quando disponibili.</div>`;
 // ===== Pannello Mercati: filtri, ricerca, ordinamento, mini-grafici, preferiti =====
 let yeMktTab='all',yeMktSearch='',yeMktSort=null,yeMktDir=-1,mainAsset='bitcoin';
@@ -255,7 +273,7 @@ const yePanelHasPrice=a=>a.available!==false&&Number(q(a)?.current_price)>0;
 const yePanelPrice=a=>{
  if(!yePanelHasPrice(a))return '—';
  const value=Number(q(a).current_price);
- return value<.01?'€ '+value.toLocaleString(window.YEI18N?.locale?.()||'it-IT',{minimumFractionDigits:8,maximumFractionDigits:8}):eurPrice(value);
+ return value<.01?yeMoney(value,{min:8,max:8}):eurPrice(value);
 };
 function yeMarketPct(a){
  if(!yePanelHasPrice(a))return null;
@@ -409,7 +427,7 @@ function yePriceTime(symbols){
  const store=window.YELivePrices||window.YEPrices;
  const ts=symbols.filter(s=>s!=='EUR').map(s=>store?store.at(s):null).filter(Boolean);
  const t=ts.length?Math.min(...ts):null;
- return t?'<span class="ye-tool-time">Ultimo prezzo usato: ore '+new Date(t).toLocaleTimeString(window.YEI18N?.locale?.()||'it-IT')+'</span>':'';
+ return t?'<span class="ye-tool-time">Ultimo prezzo usato: ore '+yeDate(t,{hour:'2-digit',minute:'2-digit',second:'2-digit'})+'</span>':'';
 }
 const yeToolOpts=(sel,withEur)=>((withEur?['EUR']:[]).concat(assets.map(a=>a.symbol))).map(s=>'<option'+(s===sel?' selected':'')+'>'+s+'</option>').join('');
 // Selettore moneta con icona e ricerca (Convertitore, Profitto/Perdita, Obiettivo).
@@ -450,13 +468,13 @@ function yeToolForm(){
  const s=yeToolState[yeTool];
  const pick=(label,field,sym,withEur)=>`<div class="ye-tool-field"><span class="ye-tool-lbl">${label}</span>${yeCoinPicker(field,sym,withEur)}</div>`;
  if(yeTool==='conv')return `<div class="ye-tool-grid"><label>Importo<input data-ye-tf="amount" value="${esc(s.amount)}" inputmode="decimal" placeholder="es. 100" autocomplete="off"></label>${pick('Da','from',s.from,true)}<button type="button" class="ye-swap" data-ye-swap title="Inverti le valute" aria-label="Inverti le valute">⇅</button>${pick('A','to',s.to,true)}</div>${yeQuickChips()}<div class="ye-tool-out" id="yeToolOut" role="status" aria-live="polite"></div>`;
- if(yeTool==='pnl')return `<div class="ye-tool-grid">${pick('Moneta','coin',s.coin,false)}<label>Quantità<input data-ye-tf="qty" value="${esc(s.qty)}" inputmode="decimal" placeholder="es. 0,1" autocomplete="off"></label><label>Prezzo d'acquisto (€)<input data-ye-tf="buy" value="${esc(s.buy)}" inputmode="decimal" placeholder="es. 50.000" autocomplete="off"></label><label>Prezzo di vendita (€)<input data-ye-tf="sell" value="${esc(s.sell)}" inputmode="decimal" placeholder="prezzo attuale" autocomplete="off"></label><label>Commissione % per operazione<input data-ye-tf="fee" value="${esc(s.fee)}" inputmode="decimal" placeholder="es. 0,1" autocomplete="off"></label></div><div class="ye-tool-out" id="yeToolOut" role="status" aria-live="polite"></div>`;
- return `<div class="ye-tool-grid">${pick('Moneta','coin',s.coin,false)}<label>Variazione % (anche negativa)<input data-ye-tf="pct" value="${esc(s.pct)}" inputmode="decimal" placeholder="es. +10 o -5" autocomplete="off"></label><label>Oppure prezzo obiettivo (€)<input data-ye-tf="price" value="${esc(s.price)}" inputmode="decimal" placeholder="es. 61.252,40" autocomplete="off"></label><label>Quante unità compro con (€)<input data-ye-tf="spend" value="${esc(s.spend)}" inputmode="decimal" placeholder="es. 100" autocomplete="off"></label></div><div class="ye-tool-out" id="yeToolOut" role="status" aria-live="polite"></div>`;
+ if(yeTool==='pnl')return `<div class="ye-tool-grid">${pick('Moneta','coin',s.coin,false)}<label>Quantità<input data-ye-tf="qty" value="${esc(s.qty)}" inputmode="decimal" placeholder="es. 0,1" autocomplete="off"></label><label>Prezzo d’acquisto <span data-ye-i18n-manual>(${esc(yeCurSym())})</span><input data-ye-tf="buy" value="${esc(s.buy)}" inputmode="decimal" placeholder="es. 50.000" autocomplete="off"></label><label>Prezzo di vendita <span data-ye-i18n-manual>(${esc(yeCurSym())})</span><input data-ye-tf="sell" value="${esc(s.sell)}" inputmode="decimal" placeholder="prezzo attuale" autocomplete="off"></label><label>Commissione % per operazione<input data-ye-tf="fee" value="${esc(s.fee)}" inputmode="decimal" placeholder="es. 0,1" autocomplete="off"></label></div><div class="ye-tool-out" id="yeToolOut" role="status" aria-live="polite"></div>`;
+ return `<div class="ye-tool-grid">${pick('Moneta','coin',s.coin,false)}<label>Variazione % (anche negativa)<input data-ye-tf="pct" value="${esc(s.pct)}" inputmode="decimal" placeholder="es. +10 o -5" autocomplete="off"></label><label>Oppure prezzo obiettivo <span data-ye-i18n-manual>(${esc(yeCurSym())})</span><input data-ye-tf="price" value="${esc(s.price)}" inputmode="decimal" placeholder="es. 61.252,40" autocomplete="off"></label><label>Quante unità compro con <span data-ye-i18n-manual>(${esc(yeCurSym())})</span><input data-ye-tf="spend" value="${esc(s.spend)}" inputmode="decimal" placeholder="es. 100" autocomplete="off"></label></div><div class="ye-tool-out" id="yeToolOut" role="status" aria-live="polite"></div>`;
 }
 function yeToolPrefillSell(){
  if(!YC)return;
  const s=yeToolState.pnl,a=assets.find(x=>x.symbol===s.coin),p=a?Number(quotes[a.id]?.current_price):NaN;
- if(!s.sellTouched&&Number.isFinite(p)&&p>0){s.sell=YC.fmt(YC.fromNumber(p),yePriceDecimals(s.coin));const el=document.querySelector('#yeToolBody [data-ye-tf="sell"]');if(el&&document.activeElement!==el)el.value=s.sell}
+ if(!s.sellTouched&&Number.isFinite(p)&&p>0){s.sell=YC.fmt(YC.fromNumber(yeToDisp(p)),yePriceDecimals(s.coin));const el=document.querySelector('#yeToolBody [data-ye-tf="sell"]');if(el&&document.activeElement!==el)el.value=s.sell}
 }
 const yeToolErr='<p class="ye-tool-warn">Valore non valido: usa numeri positivi, con virgola o punto (es. 1.234,56).</p>';
 function yeToolsRecalc(){
@@ -473,6 +491,7 @@ function yeToolsRecalc(){
   const r=YC.convert(amount,pf,pt);if(!r){out.innerHTML=yeToolErr;return}
   out.innerHTML='<strong>'+YC.fmt(amount,yeDecimals(s.from))+' '+esc(s.from)+' = <span class="green">'+YC.fmt(r.result,yeDecimals(s.to))+' '+esc(s.to)+'</span></strong><br>'
    +'Cambio: 1 '+esc(s.from)+' = '+YC.fmt(r.rate,yeDecimals(s.to))+' '+esc(s.to)+' · 1 '+esc(s.to)+' = '+YC.fmt(r.inverse,yeDecimals(s.from))+' '+esc(s.from)+'<br>'
+   +(yeCurCode()!=='EUR'?'Controvalore indicativo: '+eur(YC.toNumber(YC.mul(amount,pf)))+'<br>':'')
    +'<span class="small">Prezzo di mercato indicativo, senza commissioni né spread.</span>'+yePriceTime([s.from,s.to]);
   return;
  }
@@ -483,21 +502,21 @@ function yeToolsRecalc(){
   if([qty,buy,sell].some(v=>v==null||v<=0n)||fee==null){out.innerHTML=yeToolErr;return}
   const r=YC.pnl(qty,buy,sell,fee);if(!r){out.innerHTML=yeToolErr;return}
   const upDown=r.net>=0n?'positive':'negative',sign=r.net>=0n?'+':'';
-  out.innerHTML='<strong>'+(r.net>=0n?'Guadagno':'Perdita')+': <span class="'+upDown+'">'+sign+'€ '+YC.fmt(r.net,2)+' ('+sign+YC.fmt(r.pct,2)+'%)</span></strong><br>'
-   +'Capitale investito (con commissione): € '+YC.fmt(r.invested,2)+'<br>'
-   +'Prezzo di pareggio: € '+YC.fmt(r.breakeven,2)
+  out.innerHTML='<strong>'+(r.net>=0n?'Guadagno':'Perdita')+': <span class="'+upDown+'">'+sign+yeDispFmt(YC.toNumber(r.net))+' ('+sign+YC.fmt(r.pct,2)+'%)</span></strong><br>'
+   +'Capitale investito (con commissione): '+yeDispFmt(YC.toNumber(r.invested))+'<br>'
+   +'Prezzo di pareggio: '+yeDispFmt(YC.toNumber(r.breakeven))
    +yePriceTime([s.coin]);
   return;
  }
  const a=assets.find(x=>x.symbol===s.coin),pNum=a?Number(quotes[a.id]?.current_price):NaN;
  if(!Number.isFinite(pNum)||pNum<=0){out.innerHTML='<p class="ye-tool-warn">Prezzo non ancora disponibile per '+esc(s.coin)+'.</p>';return}
- const priceBig=YC.fromNumber(pNum),pd=yePriceDecimals(s.coin),lines=['Prezzo attuale '+esc(s.coin)+': <strong>€ '+YC.fmt(priceBig,pd)+'</strong>'];
+ const priceBig=YC.fromNumber(yeToDisp(pNum)),pd=yePriceDecimals(s.coin),money=v=>yeDispFmt(YC.toNumber(v),{min:pd,max:pd}),lines=['Prezzo attuale '+esc(s.coin)+': <strong>'+money(priceBig)+'</strong>'];
  let anyInvalid=false;
- if(String(s.pct).trim()){const pct=YC.parse(s.pct,true);if(pct==null)anyInvalid=true;else lines.push('Con '+(pct>=0n?'+':'')+YC.fmt(pct,2)+'% → prezzo obiettivo: <span class="green">€ '+YC.fmt(YC.targetFromPct(priceBig,pct),pd)+'</span>')}
- if(String(s.price).trim()){const tp=YC.parse(s.price);if(tp==null||tp<=0n)anyInvalid=true;else{const v=YC.pctFromTarget(priceBig,tp);lines.push('Per arrivare a € '+YC.fmt(tp,pd)+' serve: <span class="'+(v>=0n?'positive':'negative')+'">'+(v>=0n?'+':'')+YC.fmt(v,2)+'%</span>')}}
- if(String(s.spend).trim()){const sp=YC.parse(s.spend);if(sp==null||sp<=0n)anyInvalid=true;else lines.push('Con € '+YC.fmt(sp,2)+' compri: <span class="green">'+YC.fmt(YC.unitsFor(sp,priceBig),yeDecimals(s.coin))+' '+esc(s.coin)+'</span>')}
+ if(String(s.pct).trim()){const pct=YC.parse(s.pct,true);if(pct==null)anyInvalid=true;else lines.push('Con '+(pct>=0n?'+':'')+YC.fmt(pct,2)+'% → prezzo obiettivo: <span class="green">'+money(YC.targetFromPct(priceBig,pct))+'</span>')}
+ if(String(s.price).trim()){const tp=YC.parse(s.price);if(tp==null||tp<=0n)anyInvalid=true;else{const v=YC.pctFromTarget(priceBig,tp);lines.push('Per arrivare a '+money(tp)+' serve: <span class="'+(v>=0n?'positive':'negative')+'">'+(v>=0n?'+':'')+YC.fmt(v,2)+'%</span>')}}
+ if(String(s.spend).trim()){const sp=YC.parse(s.spend);if(sp==null||sp<=0n)anyInvalid=true;else lines.push('Con '+yeDispFmt(YC.toNumber(sp))+' compri: <span class="green">'+YC.fmt(YC.unitsFor(sp,priceBig),yeDecimals(s.coin))+' '+esc(s.coin)+'</span>')}
  if(anyInvalid){out.innerHTML=yeToolErr;return}
- if(lines.length===1)lines.push('<span class="small">Inserisci una variazione %, un prezzo obiettivo o un importo in euro.</span>');
+ if(lines.length===1)lines.push('<span class="small">Inserisci una variazione %, un prezzo obiettivo o un importo.</span>');
  out.innerHTML=lines.join('<br>')+yePriceTime([s.coin]);
 }
 function yeToolsInput(e){
@@ -599,7 +618,7 @@ function yeTrendSpec(){
  if(YC){
   const raw=yeTool==='pnl'?s.buy:s.price;
   const v=String(raw||'').trim()?YC.parse(raw):null;
-  if(v!=null&&v>0n)ref={value:YC.toNumber(v),label:yeTool==='pnl'?"Prezzo d'acquisto":'Obiettivo'};
+  if(v!=null&&v>0n)ref={value:yeFromDisp(YC.toNumber(v)),label:yeTool==='pnl'?"Prezzo d'acquisto":'Obiettivo'};
  }
  return {kind:'eur',coin:s.coin,title:s.coin,unit:'€',ref};
 }
@@ -684,7 +703,7 @@ function yeTrendPaint(){
   const px=X(pts[best].t).toFixed(1),py=Y(pts[best].v).toFixed(1);
   cross.setAttribute('x1',px);cross.setAttribute('x2',px);cross.setAttribute('visibility','visible');
   dot.setAttribute('cx',px);dot.setAttribute('cy',py);dot.setAttribute('visibility','visible');
-  tip.textContent=new Date(pts[best].t).toLocaleString(window.YEI18N?.locale?.()||'it-IT',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+' · '+yeTrendFmt(pts[best].v,d.spec.unit);
+  tip.textContent=yeDate(pts[best].t,{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+' · '+yeTrendFmt(pts[best].v,d.spec.unit);
   tip.hidden=false;
   tip.style.left=Math.max(4,Math.min(r.width-160,Number(px)+10))+'px';
   tip.style.top='6px';
@@ -834,7 +853,7 @@ function yeHeatClock(){
  const dot=$('yeHeatDot'),t=$('yeHeatTime');if(!dot||!t)return;
  const store=window.YELivePrices||window.YEPrices,s=store?store.state():null;
  dot.className=s&&s.live?'is-live':'is-stale';
- t.textContent=s&&s.newest?new Date(s.newest).toLocaleTimeString(window.YEI18N?.locale?.()||'it-IT'):'—';
+ t.textContent=s&&s.newest?yeDate(s.newest,{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'—';
 }
 const yeHeatPct=v=>(v>0?'+':'')+v.toFixed(2).replace('.',',')+'%';
 const yeHeatCard=(label,r)=>'<div class="ye-heat-card">'+label+'<b class="'+(r.v>=0?'positive':'negative')+'">'+r.a.symbol+' '+yeHeatPct(r.v)+'</b></div>';
@@ -912,9 +931,9 @@ let yeTickerResizeT=0;
 window.addEventListener('resize',()=>{clearTimeout(yeTickerResizeT);yeTickerResizeT=setTimeout(()=>{if($('yeTicker'))yeTickerInit()},200)});
 function dashboard(){
  const mainA=assets.find(a=>a.id===mainAsset)||assets[0]||{id:'',symbol:'—',name:'Mercati',glyph:'—'};
- const kpi=[['◈','Patrimonio complessivo',eur(total()),'Valore stimato EUR'],['▣','Saldo disponibile',eur(balance('EUR')),'Conto EUR'],['◎','Portafogli attivi',wallets.length,'Asset del conto'],['▥','Mercati monitorati',yeMarketCount(),'Quotazioni disponibili']];
+ const kpi=[['◈','Patrimonio complessivo',eur(total()),yeCurCode()==='EUR'?'Valore stimato EUR':'Valore stimato '+yeCurCode()],['▣','Saldo disponibile',eurAbs(balance('EUR')),'Conto EUR'],['◎','Portafogli attivi',wallets.length,'Asset del conto'],['▥','Mercati monitorati',yeMarketCount(),'Quotazioni disponibili']];
  const cards=kpi.map(([icon,label,value,note],i)=>`<section class="pl-kpi"><span class="pl-kpi-icon">${icon}</span><div><div class="pl-kpi-label">${label}</div><div class="pl-kpi-value"${i===3?' id="yeMarketCount"':''}>${value}</div><small>${note}</small></div></section>`).join('');
- return `<div class="pl-dashboard"><div class="pl-ticker"><span class="pl-ticker-label">PLATINUM <i>◆</i></span><div class="ye-ticker" id="yeTicker" role="marquee" aria-label="Quotazioni in tempo reale">${yeTickerHtml()}</div><span class="pl-live-indicator"><i></i> LIVE</span></div><div class="pl-intro"><div><span class="pl-eyebrow">YOUNGEXCHANGE / PLATINUM EXPERIENCE</span><h1>Panoramica<span class="pl-head-spark">✦</span></h1><p>Il tuo spazio finanziario, in una nuova dimensione.</p></div><span class="pl-intro-chip">✧ PLATINUM WORKSPACE</span></div><div class="pl-kpi-grid">${cards}</div><div class="pl-main-grid"><div class="ye-left-stack"><section class="pl-panel pl-chart-panel"><div class="pl-chart-heading"><div><span class="pl-eyebrow">ANALISI DEI MERCATI</span><h2 id="yeMainPairTitle">${coinIcon(mainA,24)} ${esc(mainA.name)} / EUR <small>${mainA.symbol}/EUR</small></h2><div class="pl-price-line"><span id="yeChartPriceMain" data-ye-price="${mainA.id}">${price(mainA)}</span><span data-ye-change="${mainA.id}">${change(mainA)}</span></div></div><span class="pl-live-indicator is-off" id="yeChartStatus"><i></i> MERCATO</span></div><div class="ye-tv-workspace"><div class="ye-tv-main" id="yeTvMain"></div><aside class="ye-chart-side ye-tv-side"><div class="ye-side-title">Panoramica <span id="yeSideLive">● LIVE</span></div><div id="yeChartSummaryMain" class="ye-summary-rows">Caricamento dati di mercato…</div><p class="ye-tv-note">Dati di mercato indicativi</p></aside></div></section>${yeToolsPanel()}</div><section class="pl-panel pl-markets-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">PANORAMICA ASSET</span><h2>Mercati <span class="pl-green">↗</span></h2></div><span class="ye-stale" data-ye-stale hidden>Dati non aggiornati</span><a href="#markets">Esplora tutti ↗</a></div>${yeMktControls()}<div class="pl-market-tabs" data-ye-mkt-tabs>${yeMktTabsHtml()}</div><div class="pl-market-list" id="yeMktPanelList">${yeMarketRows()}</div><div class="ye-badge" id="yeBadge" tabindex="0" hidden aria-roledescription="carosello" aria-label="Messaggi informativi YoungExchange"></div><div class="ye-heat" id="yeHeat"><div class="ye-heat-head"><span class="ye-heat-title">Mappa dei mercati · 24h</span><span class="ye-heat-clock"><i id="yeHeatDot" class="is-stale" aria-hidden="true"></i><span id="yeHeatTime">—</span></span></div><div class="ye-heat-grid" id="yeHeatGrid" role="group" aria-label="Mappa delle variazioni 24 ore"></div><div class="ye-heat-detail" id="yeHeatDetail" role="status" aria-live="polite"><span>Passa sopra una moneta</span><strong>&nbsp;</strong></div><div class="ye-heat-bar" id="yeHeatBar"></div><div class="ye-heat-cards" id="yeHeatCards"></div></div></section></div><div class="pl-bottom-grid"><section class="pl-panel pl-activity-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">WORKSPACE</span><h2>Attività recenti</h2></div><a href="#activity">Apri attività ↗</a></div><div class="pl-empty"><span>▤</span><div><strong>Le tue operazioni, in un unico posto</strong><p>Consulta lo storico delle richieste e dei movimenti nella sezione Attività.</p></div></div><a class="pl-inline-link" href="#activity">Visualizza attività →</a></section><section class="pl-panel pl-wallet-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">PORTAFOGLIO</span><h2>I tuoi saldi</h2></div><a href="#wallet">Apri wallet ↗</a></div><div class="pl-wallet-total" data-ye-total>${eur(total())}</div><div class="pl-wallet-list">${['EUR','USDT','BTC','ETH'].map(c=>`<div><span>${c==='EUR'?'€':c==='USDT'?'₮':c==='BTC'?'₿':'Ξ'} &nbsp; ${c}</span><strong>${c==='EUR'?eur(balance(c)):fmt(balance(c),c==='BTC'||c==='ETH'?6:2)+' '+c}</strong></div>`).join('')}</div></section><section class="pl-panel pl-actions-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">OPERAZIONI</span><h2>Azioni rapide</h2></div><span class="pl-green">✦</span></div><div class="actions">${actions()}</div><div class="pl-security-line">♢ &nbsp; Le operazioni richiedono autorizzazioni e verifiche.</div></section></div></div>`;
+ return `<div class="pl-dashboard"><div class="pl-ticker"><span class="pl-ticker-label">PLATINUM <i>◆</i></span><div class="ye-ticker" id="yeTicker" role="marquee" aria-label="Quotazioni in tempo reale">${yeTickerHtml()}</div><span class="pl-live-indicator"><i></i> LIVE</span></div><div class="pl-intro"><div><span class="pl-eyebrow">YOUNGEXCHANGE / PLATINUM EXPERIENCE</span><h1>Panoramica<span class="pl-head-spark">✦</span></h1><p>Il tuo spazio finanziario, in una nuova dimensione.</p></div><span class="pl-intro-chip">✧ PLATINUM WORKSPACE</span></div><div class="pl-kpi-grid">${cards}</div><div class="pl-main-grid"><div class="ye-left-stack"><section class="pl-panel pl-chart-panel"><div class="pl-chart-heading"><div><span class="pl-eyebrow">ANALISI DEI MERCATI</span><h2 id="yeMainPairTitle">${coinIcon(mainA,24)} ${esc(mainA.name)} / EUR <small>${mainA.symbol}/EUR</small></h2><div class="pl-price-line"><span id="yeChartPriceMain" data-ye-price="${mainA.id}">${price(mainA)}</span><span data-ye-change="${mainA.id}">${change(mainA)}</span></div></div><span class="pl-live-indicator is-off" id="yeChartStatus"><i></i> MERCATO</span></div><div class="ye-tv-workspace"><div class="ye-tv-main" id="yeTvMain"></div><aside class="ye-chart-side ye-tv-side"><div class="ye-side-title">Panoramica <span id="yeSideLive">● LIVE</span></div><div id="yeChartSummaryMain" class="ye-summary-rows">Caricamento dati di mercato…</div><p class="ye-tv-note">Dati di mercato indicativi</p></aside></div></section>${yeToolsPanel()}</div><section class="pl-panel pl-markets-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">PANORAMICA ASSET</span><h2>Mercati <span class="pl-green">↗</span></h2></div><span class="ye-stale" data-ye-stale hidden>Dati non aggiornati</span><a href="#markets">Esplora tutti ↗</a></div>${yeMktControls()}<div class="pl-market-tabs" data-ye-mkt-tabs>${yeMktTabsHtml()}</div><div class="pl-market-list" id="yeMktPanelList">${yeMarketRows()}</div><div class="ye-badge" id="yeBadge" tabindex="0" hidden aria-roledescription="carosello" aria-label="Messaggi informativi YoungExchange"></div><div class="ye-heat" id="yeHeat"><div class="ye-heat-head"><span class="ye-heat-title">Mappa dei mercati · 24h</span><span class="ye-heat-clock"><i id="yeHeatDot" class="is-stale" aria-hidden="true"></i><span id="yeHeatTime">—</span></span></div><div class="ye-heat-grid" id="yeHeatGrid" role="group" aria-label="Mappa delle variazioni 24 ore"></div><div class="ye-heat-detail" id="yeHeatDetail" role="status" aria-live="polite"><span>Passa sopra una moneta</span><strong>&nbsp;</strong></div><div class="ye-heat-bar" id="yeHeatBar"></div><div class="ye-heat-cards" id="yeHeatCards"></div></div></section></div><div class="pl-bottom-grid"><section class="pl-panel pl-activity-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">WORKSPACE</span><h2>Attività recenti</h2></div><a href="#activity">Apri attività ↗</a></div><div class="pl-empty"><span>▤</span><div><strong>Le tue operazioni, in un unico posto</strong><p>Consulta lo storico delle richieste e dei movimenti nella sezione Attività.</p></div></div><a class="pl-inline-link" href="#activity">Visualizza attività →</a></section><section class="pl-panel pl-wallet-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">PORTAFOGLIO</span><h2>I tuoi saldi</h2></div><a href="#wallet">Apri wallet ↗</a></div><div class="pl-wallet-total" data-ye-total>${eur(total())}</div><div class="pl-wallet-list">${['EUR','USDT','BTC','ETH'].map(c=>`<div><span>${c==='EUR'?'€':c==='USDT'?'₮':c==='BTC'?'₿':'Ξ'} &nbsp; ${c}</span><strong>${c==='EUR'?eurAbs(balance(c)):fmt(balance(c),c==='BTC'||c==='ETH'?6:2)+' '+c}</strong></div>`).join('')}</div></section><section class="pl-panel pl-actions-panel"><div class="pl-panel-title"><div><span class="pl-eyebrow">OPERAZIONI</span><h2>Azioni rapide</h2></div><span class="pl-green">✦</span></div><div class="actions">${actions()}</div><div class="pl-security-line">♢ &nbsp; Le operazioni richiedono autorizzazioni e verifiche.</div></section></div></div>`;
 }
 function actions(){return [['↓','Deposita','deposit'],['↑','Preleva','withdraw'],['↔','Trasferisci','transfer'],['⇄','Converti','swap']].map(([i,n,a])=>`<button class="action" data-action="${a}"><strong>${i}</strong><span>${n}</span></button>`).join('')}
 // ===== Area cliente: Mercati, Portafoglio, Attività, Sicurezza e pannello laterale =====
@@ -1054,7 +1073,7 @@ function ycStatus(s){
 }
 const ycReason=r=>{const v=r&&(r.rejection_reason??r.reject_reason??r.review_reason??r.decision_reason??r.reason??r.motivo);return v==null?'':String(v).trim()};
 const ycAmount=r=>{const n=Number(r.amount);if(!Number.isFinite(n))return '—';const k=ycKind(r.type);return (k==='deposit'?'+':k==='withdraw'?'−':'')+fmt(Math.abs(n),r.currency==='EUR'?2:8)+(r.currency?' '+r.currency:'')};
-const ycDate=v=>{const d=new Date(v);return v&&!isNaN(d)?d.toLocaleString(window.YEI18N?.locale?.()||'it-IT',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—'};
+const ycDate=v=>{const d=new Date(v);return v&&!isNaN(d)?yeDate(d,{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—'};
 async function activity(){
  const uid=session.user.id;
  const [ops,reqs,entries,internal]=await Promise.all([
@@ -1150,7 +1169,7 @@ function adminPage(){
   '<div id="adminWorkspace" class="yeadm-ws ye-plat-workspace"><section class="card yeadm-loading" aria-busy="true"><span class="yeadm-spin" aria-hidden="true"></span>Caricamento dati amministrativi…</section></div></div></div>';
 }
 // PLATINUM: helper amministrativi centralizzati. Ogni RPC applica le autorizzazioni nel database.
-const adminDate=value=>{if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':date.toLocaleString(window.YEI18N?.locale?.()||'it-IT',{dateStyle:'short',timeStyle:'short'})};
+const adminDate=value=>{if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':yeDate(date,{dateStyle:'short',timeStyle:'short'})};
 const adminOperationLabels={deposit:'Deposito',withdrawal:'Prelievo',transfer:'Trasferimento',swap:'Conversione',buy:'Acquisto',sell:'Vendita',internal_deposit:'Accredito interno',manual_credit:'Rettifica positiva',manual_debit:'Rettifica negativa'};
 const adminStatusLabels={pending:'In attesa',approved:'Approvata',rejected:'Rifiutata',completed:'Completata',posted:'Contabilizzata',ready:'Inviata',failed:'Non riuscita',cancelled:'Annullata'};
 const adminErr=error=>{console.error('[YoungExchange Platinum] Errore amministrazione:',error);const message=window.YEI18N?window.YEI18N.error(error):error?.message||String(error);toast('Amministrazione: '+message)};
@@ -1168,7 +1187,7 @@ function adminTable(rows,columns){return '<div class="table-wrap"><table><thead>
 function yeAdmPriceTable(){
  const codes=[...new Set(assets.map(a=>a.symbol.toUpperCase()))].filter(c=>c!=='EUR').sort();
  const rows=codes.map(c=>{const a=assets.find(x=>x.symbol.toUpperCase()===c);return {name:a?a.name:c,symbol:a?a.symbol:c,price:window.YEPrices?YEPrices.rate(c):null,at:window.YEPrices?YEPrices.at(c):null,change:a?q(a)?.price_change_percentage_24h:null}});
- return adminTable(rows,[['Asset',a=>adminCell(a.name)+' ('+adminCell(a.symbol)+')'],['Prezzo EUR',a=>a.price==null?'—':eurPrice(a.price)],['Aggiornato',a=>adminCell(adminDate(a.at))],['Variazione 24h',a=>a.change==null?'—':fmt(a.change)+'%']]);
+ return adminTable(rows,[['Asset',a=>adminCell(a.name)+' ('+adminCell(a.symbol)+')'],['Prezzo EUR',a=>a.price==null?'—':eurPriceAbs(a.price)],['Aggiornato',a=>adminCell(adminDate(a.at))],['Variazione 24h',a=>a.change==null?'—':fmt(a.change)+'%']]);
 }
 function adminTools(rows,kind){
  const id='adm-'+kind;
@@ -1224,7 +1243,7 @@ function yeQuoteCell(r){
  const target=r.target==='EUR'?1:q(assets.find(a=>a.symbol===r.target)||{})?.current_price;
  if(!source||!target||!lastFetch||Date.now()-lastFetch>120000)return '<span class="small">Quotazione non disponibile o scaduta</span>';
  const rate=source/target;
- return '<span class="small">1 '+esc(r.currency)+' ≈ '+fmt(rate,8)+' '+esc(r.target)+'<br>Stima: '+fmt(Number(r.amount)*rate,8)+' '+esc(r.target)+'<br>CoinGecko · '+esc(new Date(lastFetch).toLocaleTimeString(window.YEI18N?.locale?.()||'it-IT'))+' · indicativa</span>';
+ return '<span class="small">1 '+esc(r.currency)+' ≈ '+fmt(rate,8)+' '+esc(r.target)+'<br>Stima: '+fmt(Number(r.amount)*rate,8)+' '+esc(r.target)+'<br>CoinGecko · '+esc(yeDate(lastFetch,{hour:'2-digit',minute:'2-digit',second:'2-digit'}))+' · indicativa</span>';
 }
 async function yeAttachQueue(section){
  if(!['deposits','withdrawals','crypto','transactions'].includes(section))return;
@@ -1250,7 +1269,7 @@ async function yeAdmLoadRequests(){
 }
 function yeAdmApplyBadges(){
  document.querySelectorAll('[data-admin-badge]').forEach(b=>{const n=yeAdmCounts[b.dataset.adminBadge];const show=Number.isInteger(n)&&n>0;b.hidden=!show;b.textContent=show?(n>99?'99+':String(n)):'';const host=b.closest('button');if(host)host.setAttribute('aria-label',adminSectionLabel(b.dataset.adminBadge)+(show?' · '+n+(n===1?' richiesta in attesa':' richieste in attesa'):''))});
- const live=$('yeAdmLive');if(live&&yeAdmCountsAt)live.lastElementChild.textContent='Aggiornato alle '+new Date(yeAdmCountsAt).toLocaleTimeString(window.YEI18N?.locale?.()||'it-IT',{hour:'2-digit',minute:'2-digit'});
+ const live=$('yeAdmLive');if(live&&yeAdmCountsAt)live.lastElementChild.textContent='Aggiornato alle '+yeDate(yeAdmCountsAt,{hour:'2-digit',minute:'2-digit'});
 }
 function yeAdmRefreshCounts(force){
  if(!isAdmin||!session||!$('yeAdmin')?.isConnected)return Promise.resolve();
@@ -1293,7 +1312,7 @@ const yeAdmStatusInfo={active:['Attivo','ok'],unverified:['Non verificato','wr']
 const yeAdmStatusBadge=s=>{const i=yeAdmStatusInfo[s];return i?'<span class="tag yeadm-b-'+i[1]+'">'+i[0]+'</span>':'<span class="tag">—</span>'};
 const yeAdmMissingTable=e=>{const c=e?.code||'';return c==='42P01'||c==='PGRST205'||/does not exist|schema cache/i.test(e?.message||'')};
 const yeAdmAmount=r=>fmt(r.amount,r.currency==='EUR'?2:8)+' '+(r.currency||'');
-const yeAdmDay=v=>{const t=Date.parse(v);return Number.isFinite(t)?new Date(t).toLocaleDateString(window.YEI18N?.locale?.()||'it-IT'):'—'};
+const yeAdmDay=v=>{const t=Date.parse(v);return Number.isFinite(t)?yeDate(t,{dateStyle:'short'}):'—'};
 const yeAdmLabel=u=>u?(u.name||u.email||u.id):'';
 const yeAdmCanReview=r=>r.status==='pending'&&(r.source==='ye_client_requests'||(r.source==='operation_requests'&&r.operation_type==='withdrawal'));
 const yeAdmCanFinalize=r=>r.status==='approved'&&r.source==='operation_requests'&&r.operation_type==='withdrawal';
@@ -1565,7 +1584,7 @@ function yeAdmUsersList(workspace,dir){
   const list=sorted(filtered()),pages=Math.max(1,Math.ceil(list.length/YEADM_PAGE));if(st.page>=pages)st.page=pages-1;
   const slice=list.slice(st.page*YEADM_PAGE,st.page*YEADM_PAGE+YEADM_PAGE);
   table.innerHTML='<div class="table-wrap"><table class="yeadm-users"><thead><tr>'+cols.map(([k,l,nosort,num])=>{const on=st.sort===k;return '<th scope="col"'+(num?' class="yeadm-num"':'')+(nosort?'':' aria-sort="'+(on?(st.dir==='asc'?'ascending':'descending'):'none')+'"')+'>'+(nosort?esc(l):'<button type="button" class="yeadm-sort'+(on?' on':'')+'" data-sort="'+k+'">'+esc(l)+'<span aria-hidden="true">'+(on?(st.dir==='asc'?' ↑':' ↓'):'')+'</span></button>')+'</th>'}).join('')+'</tr></thead><tbody>'+
-   (slice.length?slice.map(u=>{const v=balanceOf(u);return '<tr class="yeadm-click" data-user="'+esc(u.id)+'"><td><button type="button" class="yeadm-rowbtn" data-open-user="'+esc(u.id)+'" aria-label="Apri la scheda di '+esc(yeAdmLabel(u))+'"><span class="yeadm-u"><span class="yeadm-av" aria-hidden="true">'+yeAdmInitials(u.name||u.email)+'</span><span><span>'+esc(u.name||'—')+'</span><small>'+esc(u.email||'—')+'</small></span></span></button></td><td>'+yeAdmStatusBadge(u.status)+'</td><td>'+esc(yeAdmDay(u.registered))+'</td><td>'+esc(adminDate(u.lastLogin))+'</td><td>'+flag(u.iban)+'</td><td>'+flag(u.wallet)+'</td><td class="yeadm-num" data-eur="'+esc(u.id)+'">'+(balances?(Number.isFinite(v)?esc(eur(v)):'—'):'<span class="yeadm-dim" aria-label="in caricamento">…</span>')+'</td></tr>'}).join(''):'<tr><td colspan="7" class="yeadm-empty">Nessun cliente trovato.</td></tr>')+
+   (slice.length?slice.map(u=>{const v=balanceOf(u);return '<tr class="yeadm-click" data-user="'+esc(u.id)+'"><td><button type="button" class="yeadm-rowbtn" data-open-user="'+esc(u.id)+'" aria-label="Apri la scheda di '+esc(yeAdmLabel(u))+'"><span class="yeadm-u"><span class="yeadm-av" aria-hidden="true">'+yeAdmInitials(u.name||u.email)+'</span><span><span>'+esc(u.name||'—')+'</span><small>'+esc(u.email||'—')+'</small></span></span></button></td><td>'+yeAdmStatusBadge(u.status)+'</td><td>'+esc(yeAdmDay(u.registered))+'</td><td>'+esc(adminDate(u.lastLogin))+'</td><td>'+flag(u.iban)+'</td><td>'+flag(u.wallet)+'</td><td class="yeadm-num" data-eur="'+esc(u.id)+'">'+(balances?(Number.isFinite(v)?esc(eurAbs(v)):'—'):'<span class="yeadm-dim" aria-label="in caricamento">…</span>')+'</td></tr>'}).join(''):'<tr><td colspan="7" class="yeadm-empty">Nessun cliente trovato.</td></tr>')+
    '</tbody></table></div>'+yeAdmPager(list.length,st.page,YEADM_PAGE,['cliente','clienti']);
   table.querySelectorAll('[data-pg]').forEach(b=>b.onclick=()=>{st.page+=+b.dataset.pg;draw()});
   table.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{const k=b.dataset.sort;if(st.sort===k)st.dir=st.dir==='asc'?'desc':'asc';else{st.sort=k;st.dir=k==='name'||k==='status'?'asc':'desc'}st.page=0;draw();table.querySelector('[data-sort="'+k+'"]')?.focus()});
@@ -1613,7 +1632,7 @@ async function yeAdmUserCard(workspace,dir,u){
  const walletTable=list=>adminTable(list,[['Valuta',r=>adminCell(r.asset)],['Rete',r=>adminCell(r.network)],['Indirizzo',r=>'<span class="yeadm-mono">'+esc(r.address)+'</span>'],['Memo / tag',r=>adminCell(r.memo)],['Stato',r=>'<span class="tag'+(r.active?' yeadm-b-ok':'')+'">'+(r.active?'Attivo':'Storico')+'</span>'],['Data',r=>adminCell(adminDate(r.updated_at||r.created_at))]]);
  const tabs={
   overview:()=>{const n30=opsAll?opsAll.filter(r=>(Date.parse(r.operation_date)||0)>=month).length:null,pend=ops?ops.filter(r=>r.status==='pending').length:null;
-   return '<div class="yeadm-grid3"><div class="yeadm-mini"><small>Saldo EUR</small><b data-eur-card>'+(wallets?(eurBal==null?'—':esc(eur(eurBal))):'—')+'</b></div><div class="yeadm-mini"><small>Portafogli</small><b>'+(wallets?wallets.length:'—')+'</b></div><div class="yeadm-mini"><small>Operazioni (30 giorni)</small><b>'+(n30==null?'—':n30)+'</b></div></div>'+
+   return '<div class="yeadm-grid3"><div class="yeadm-mini"><small>Saldo EUR</small><b data-eur-card>'+(wallets?(eurBal==null?'—':esc(eurAbs(eurBal))):'—')+'</b></div><div class="yeadm-mini"><small>Portafogli</small><b>'+(wallets?wallets.length:'—')+'</b></div><div class="yeadm-mini"><small>Operazioni (30 giorni)</small><b>'+(n30==null?'—':n30)+'</b></div></div>'+
    '<dl class="yeadm-kv"><dt>Nome</dt><dd>'+esc(u.name||'—')+'</dd><dt>Email</dt><dd>'+esc(u.email||'—')+'</dd><dt>Stato</dt><dd>'+yeAdmStatusBadge(u.status)+'</dd><dt>Registrazione</dt><dd>'+esc(adminDate(u.registered))+'</dd><dt>Ultimo accesso</dt><dd>'+esc(adminDate(u.lastLogin))+'</dd><dt>IBAN</dt><dd>'+(ibans?(activeIban?'<span class="yeadm-mono">'+esc(ibanGruppi(activeIban.iban))+'</span>':'Non assegnato'):'—')+'</dd><dt>Wallet crypto</dt><dd>'+(activeCw?(activeCw.length?activeCw.map(r=>esc(r.asset+(r.network&&r.network!==r.asset?' ('+r.network+')':''))).join(', '):'Non assegnato'):'—')+'</dd><dt>Richieste in attesa</dt><dd>'+(pend==null?'—':pend)+'</dd></dl>'+
    (wallets?'':unavailable(walR,'Saldi'))},
   balances:()=>wallets?adminTable(wallets,[['Valuta',w=>adminCell(w.currency)],['Saldo',w=>'<span class="yeadm-num-c" data-bal="'+esc(w.currency)+'">'+fmt(w.total_balance,w.currency==='EUR'?2:8)+'</span>'],['Impegnato',w=>fmt(w.reserved_balance,w.currency==='EUR'?2:8)],['Disponibile',w=>fmt(w.available_balance,w.currency==='EUR'?2:8)]]):unavailable(walR,'Saldi'),
@@ -2004,6 +2023,10 @@ const yeAccountPreferences=window.YEPreferences&&YEPreferences.create({sb,curren
 window.addEventListener('ye:languagechange',e=>{
  if(session&&yeAccountPreferences&&e.detail?.saveAccount!==false)yeAccountPreferences.update({language:e.detail.language}).catch(err=>{console.warn('Lingua non salvata',err);toast('Preferenze non salvate: '+(err.message||'riprova più tardi'))});
 });
+// Valuta scelta dal selettore in intestazione: stessa chiave ye_preferences della scheda Preferenze.
+window.addEventListener('ye:currencychange',e=>{
+ if(session&&yeAccountPreferences&&e.detail?.saveAccount)yeAccountPreferences.update({currency:e.detail.currency}).catch(err=>{console.warn('Valuta non salvata',err);toast('Preferenze non salvate: '+(err.message||'riprova più tardi'))});
+});
 if(window.YESec)YESec.init({sb,toast,user:()=>session?.user||null,setUser:u=>{if(session&&u)session={...session,user:u}},updatePreferences:(patch,extra)=>yeAccountPreferences.update(patch,extra),profileName:()=>profile?.display_name||'',
  passwordReset,phoneVerification:phone=>phoneVerification(phone),openSupport:()=>{location.hash='support'},openKyc:()=>{location.hash='kyc'}});
 // YEPrices resta la fonte delle operazioni; YELivePrices è solo indicativo.
@@ -2077,7 +2100,7 @@ if(!document.getElementById('ye-chart-style')){const s=document.createElement('s
 const yeOhlcPair=id=>assets.find(a=>a.id===id)?.ohlc||null;
 const yeOhlcCache=new Map();
 const yeOhlcInFlight=new Map();
-function yeCandlePrice(v){return Number(v).toLocaleString(window.YEI18N?.locale?.()||'it-IT',{minimumFractionDigits:2,maximumFractionDigits:v<1?5:2})+' €'}
+function yeCandlePrice(v){return yeMoney(v,{min:2,max:Math.abs(yeToDisp(v))<1?5:2})}
 async function yeGetOhlc(assetId){
  const pair=yeOhlcPair(assetId);if(!pair)throw Error('Mercato OHLC non disponibile per questo asset');
  const saved=yeOhlcCache.get(assetId);if(saved&&Date.now()-saved.at<60000)return saved.data;
@@ -2133,11 +2156,11 @@ function draw(id,assetId){
   const low=Math.min(...rows.map(r=>r.l)),high=Math.max(...rows.map(r=>r.h)),pad=Math.max((high-low)*.09,high*.0005),lo=low-pad,hi=high+pad,py=v=>T+(hi-v)/(hi-lo)*priceH,cw=plotW/rows.length,bw=Math.max(1.5,Math.min(13,cw*.67));
   c.font='11px system-ui';c.textBaseline='middle';
   for(let i=0;i<5;i++){const y=T+priceH*i/4,value=hi-(hi-lo)*i/4;c.strokeStyle='#416a5748';c.setLineDash([2,5]);c.beginPath();c.moveTo(L,y);c.lineTo(W-R+6,y);c.stroke();c.setLineDash([]);c.fillStyle='#9ebbaa';c.textAlign='right';c.fillText(yeCandlePrice(value),W-4,y)}
-  for(let i=0;i<=4;i++){const x=L+plotW*i/4;c.strokeStyle='#3a604a25';c.beginPath();c.moveTo(x,T);c.lineTo(x,H-B);c.stroke();const r=rows[Math.min(rows.length-1,Math.round((rows.length-1)*i/4))];c.fillStyle='#9ebbaa';c.textAlign='center';c.textBaseline='bottom';c.fillText(new Date(r.t).toLocaleString(window.YEI18N?.locale?.()||'it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),x,H-4);c.textBaseline='middle'}
+  for(let i=0;i<=4;i++){const x=L+plotW*i/4;c.strokeStyle='#3a604a25';c.beginPath();c.moveTo(x,T);c.lineTo(x,H-B);c.stroke();const r=rows[Math.min(rows.length-1,Math.round((rows.length-1)*i/4))];c.fillStyle='#9ebbaa';c.textAlign='center';c.textBaseline='bottom';c.fillText(yeDate(r.t,{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),x,H-4);c.textBaseline='middle'}
   const maxVol=Math.max(1,...rows.map(r=>r.v));rows.forEach((r,i)=>{const x=L+(i+.5)*cw,up=r.c>=r.o,color=up?'#31e5a4':'#ff7185';c.fillStyle=up?'#31e5a455':'#ff718555';const vh=r.v/maxVol*volH;c.fillRect(x-bw/2,H-B-vh,bw,Math.max(1,vh));c.strokeStyle=color;c.lineWidth=1.15;c.beginPath();c.moveTo(x,py(r.h));c.lineTo(x,py(r.l));c.stroke();c.fillStyle=color;c.fillRect(x-bw/2,py(Math.max(r.o,r.c)),bw,Math.max(1,py(Math.min(r.o,r.c))-py(Math.max(r.o,r.c))))});
   if(state.ma){c.beginPath();let first=true;for(let i=0;i<rows.length;i++){const globalIndex=start+i;if(globalIndex<19)continue;let sum=0;for(let j=globalIndex-19;j<=globalIndex;j++)sum+=all[j].c;const x=L+(i+.5)*cw,y=py(sum/20);if(first){c.moveTo(x,y);first=false}else c.lineTo(x,y)}c.strokeStyle='#f5c95f';c.lineWidth=1.8;c.stroke()}
   const current=Number(quotes[assetId]?.current_price);if(Number.isFinite(current)&&current>=lo&&current<=hi){c.strokeStyle='#33e5a57a';c.setLineDash([5,5]);c.beginPath();c.moveTo(L,py(current));c.lineTo(W-R,py(current));c.stroke();c.setLineDash([])}
-  if(state.cross&&state.hover>=start&&state.hover<end){const i=state.hover-start,x=L+(i+.5)*cw,r=all[state.hover];c.strokeStyle='#d7f9e6a0';c.setLineDash([3,4]);c.beginPath();c.moveTo(x,T);c.lineTo(x,H-B);c.stroke();c.setLineDash([]);tip.hidden=false;tip.textContent=new Date(r.t).toLocaleString(window.YEI18N?.locale?.()||'it-IT')+' · O '+yeCandlePrice(r.o)+' · H '+yeCandlePrice(r.h)+' · L '+yeCandlePrice(r.l)+' · C '+yeCandlePrice(r.c)+' · Vol '+r.v.toLocaleString(window.YEI18N?.locale?.()||'it-IT',{maximumFractionDigits:3})}else tip.hidden=true;
+  if(state.cross&&state.hover>=start&&state.hover<end){const i=state.hover-start,x=L+(i+.5)*cw,r=all[state.hover];c.strokeStyle='#d7f9e6a0';c.setLineDash([3,4]);c.beginPath();c.moveTo(x,T);c.lineTo(x,H-B);c.stroke();c.setLineDash([]);tip.hidden=false;tip.textContent=yeDate(r.t,{dateStyle:'short',timeStyle:'medium'})+' · O '+yeCandlePrice(r.o)+' · H '+yeCandlePrice(r.h)+' · L '+yeCandlePrice(r.l)+' · C '+yeCandlePrice(r.c)+' · Vol '+r.v.toLocaleString(window.YEI18N?.locale?.()||'it-IT',{maximumFractionDigits:3})}else tip.hidden=true;
   const summary=$(id==='mainChart'?'yeChartSummaryMain':'yeChartSummaryMarket');if(summary&&rows.length){const last=rows.at(-1),first=rows[0],delta=(last.c/first.o-1)*100;const fields=[['Apertura',yeCandlePrice(last.o)],['Massimo',yeCandlePrice(last.h)],['Minimo',yeCandlePrice(last.l)],['Chiusura',yeCandlePrice(last.c)],['Variazione intervallo',(delta>=0?'+':'')+delta.toFixed(2)+'%'],['Volume',last.v.toLocaleString(window.YEI18N?.locale?.()||'it-IT',{maximumFractionDigits:3})]];summary.innerHTML=fields.map(([k,v])=>'<div><span>'+k+'</span><strong>'+v+'</strong></div>').join('');}const mainPrice=$('yeChartPriceMain');if(mainPrice&&id==='mainChart'){const q=Number(quotes[state.assetId]?.current_price);if(Number.isFinite(q)&&q>0)mainPrice.textContent=yeCandlePrice(q)}const info=host.querySelector('.ye-chart-info');if(info)info.textContent=state.end&&state.end<all.length?'Storico · trascina per navigare':'Ultime candele · trascina per esplorare';
  };
  const load=async()=>{const request=++state.serial;state.rows=[];render();try{const data=await yeLoadChartRows(assetId,state.interval);if(yeChartState.get(id)!==state||request!==state.serial)return;state.rows=data;state.end=data.length;state.visible=Math.min(state.visible,data.length);render()}catch(err){if(yeChartState.get(id)!==state||request!==state.serial)return;const c=canvas.getContext('2d');c.clearRect(0,0,canvas.width,canvas.height);c.fillStyle='#f4b7a9';c.font='13px sans-serif';c.fillText(('Dati OHLC non disponibili: '+err.message).slice(0,95),15,35)}};
@@ -2160,7 +2183,7 @@ function drawSparkFallback(id,assetId){
  const host=canvas.parentElement;
  let tip=host.querySelector('.ye-chart-tooltip');
  if(!tip){host.style.position='relative';tip=document.createElement('div');tip.className='ye-chart-tooltip';tip.hidden=true;host.appendChild(tip)}
- const priceFormat=n=>'€ '+Number(n).toLocaleString(window.YEI18N?.locale?.()||'it-IT',{minimumFractionDigits:2,maximumFractionDigits:n<1?5:2});
+ const priceFormat=n=>yeMoney(n,{min:2,max:Math.abs(yeToDisp(n))<1?5:2});
  if(values.length<2){const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#9ab3a5';ctx.font='13px sans-serif';ctx.fillText('Storico non disponibile: attendi i dati di mercato.',18,40);return}
  let hover=-1;
  const render=()=>{
@@ -2185,7 +2208,7 @@ function drawSparkFallback(id,assetId){
   }
   const start=Date.now()-7*86400000;
   ctx.textAlign='center';ctx.fillStyle='#8eab9a';ctx.textBaseline='bottom';
-  for(let i=0;i<=4;i++){const x=left+pw*i/4;const dt=new Date(start+7*86400000*i/4);ctx.fillText(dt.toLocaleDateString(window.YEI18N?.locale?.()||'it-IT',{day:'2-digit',month:'short'}),x,h-4)}
+  for(let i=0;i<=4;i++){const x=left+pw*i/4;const dt=new Date(start+7*86400000*i/4);ctx.fillText(yeDate(dt,{day:'2-digit',month:'short'}),x,h-4)}
   const up=values.at(-1)>=values[0],stroke=up?'#38e5a3':'#f37d87';
   const fill=ctx.createLinearGradient(0,top,0,h-bottom);fill.addColorStop(0,up?'rgba(56,229,163,.25)':'rgba(243,125,135,.20)');fill.addColorStop(1,'rgba(56,229,163,0)');
   ctx.beginPath();points.forEach(([x,yy],i)=>i?ctx.lineTo(x,yy):ctx.moveTo(x,yy));ctx.lineTo(points.at(-1)[0],h-bottom);ctx.lineTo(left,h-bottom);ctx.closePath();ctx.fillStyle=fill;ctx.fill();
@@ -2195,7 +2218,7 @@ function drawSparkFallback(id,assetId){
   ctx.fillStyle='#38e5a3';ctx.beginPath();ctx.arc(w-right+9,ly,4,0,Math.PI*2);ctx.fill();
   if(hover>=0){const i=Math.min(values.length-1,hover),[x,yy]=points[i];ctx.setLineDash([4,4]);ctx.strokeStyle='rgba(232,255,242,.45)';ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,h-bottom);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=stroke;ctx.beginPath();ctx.arc(x,yy,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#0c2118';ctx.lineWidth=2;ctx.stroke()}
  };
- const move=e=>{const r=canvas.getBoundingClientRect(),x=e.clientX-r.left;hover=Math.max(0,Math.min(values.length-1,Math.round((x-14)/Math.max(1,r.width-98)*(values.length-1))));const date=new Date(Date.now()-7*86400000+hover/(values.length-1)*7*86400000);tip.textContent=date.toLocaleString(window.YEI18N?.locale?.()||'it-IT',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+' · '+priceFormat(values[hover]);tip.hidden=false;tip.style.left=Math.max(10,Math.min(r.width-170,x+12))+'px';tip.style.top='44px';render()};
+ const move=e=>{const r=canvas.getBoundingClientRect(),x=e.clientX-r.left;hover=Math.max(0,Math.min(values.length-1,Math.round((x-14)/Math.max(1,r.width-98)*(values.length-1))));const date=new Date(Date.now()-7*86400000+hover/(values.length-1)*7*86400000);tip.textContent=yeDate(date,{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+' · '+priceFormat(values[hover]);tip.hidden=false;tip.style.left=Math.max(10,Math.min(r.width-170,x+12))+'px';tip.style.top='44px';render()};
  const leave=()=>{hover=-1;tip.hidden=true;render()};
  canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerleave',leave);
  window.addEventListener('resize',render);

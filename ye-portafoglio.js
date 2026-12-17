@@ -227,8 +227,14 @@
   const pxCache = new Map();
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const eur = n => '€ ' + nf(n);
-  const eurPrice = v => '€ ' + nf(v, 2, v < 0.01 ? 8 : v < 1 ? 4 : 2);
+  // Valori e prezzi indicativi nella valuta di visualizzazione; i movimenti del conto EUR restano in euro (fmtAmount).
+  const money = (n, price) => {
+    const cur = root.YECurrency;
+    if (!cur) return '€ ' + (price ? nf(n, 2, n < 0.01 ? 8 : n < 1 ? 4 : 2) : nf(n));
+    try { return price ? cur.formatPrice(Number(n || 0)) : cur.format(Number(n || 0)); } catch (e) { return '€ ' + nf(n); }
+  };
+  const eur = n => money(n, false);
+  const eurPrice = v => money(v, true);
   const sk = (w, h) => '<span class="ywp-sk" style="width:' + w + ';height:' + h + '"></span>';
   const pctHtml = v => v == null ? '' : '<span class="' + (v >= 0 ? 'up' : 'dn') + '">' + (v >= 0 ? '▲ +' : '▼ ') + nf(v) + '%</span>';
   const ops = () => root.YEOps || null;
@@ -549,7 +555,7 @@
     const pts = withLive(c.pts, totals(holdings()).total, Date.now());
     draw(pts, pts[pts.length - 1].v >= pts[0].v, false);
   }
-  const tipDate = t => new Date(t).toLocaleString(root.YEI18N?.locale?.()||'it-IT', st.period === '1A' ? { day: '2-digit', month: '2-digit', year: 'numeric' } : { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const tipDate = t => (root.YEI18N?.formatDate || ((v, o) => new Date(v).toLocaleString('it-IT', o)))(t, st.period === '1A' ? { day: '2-digit', month: '2-digit', year: 'numeric' } : { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   // Tooltip: data/ora e importo del punto reale più vicino al puntatore.
   function showTip(clientX) {
     const wrap = $('ywpChartW'), cur = $('ywpCur'), tip = $('ywpTip');

@@ -98,7 +98,7 @@ async function priceRefreshTests() {
   const fs = require('node:fs');
   const source = fs.readFileSync(require.resolve('../ye-operazioni.js'), 'utf8');
   const flush = () => new Promise(resolve => setImmediate(resolve));
-  function harness(setup) {
+  function harness(setup, extra = {}) {
     let now = Date.parse('2026-12-08T12:00:00Z');
     const nodes = new Map(), intervals = [], timeouts = new Map();
     const PICKER = ['.pk-l', '.pk-ch', '.pk-q'];
@@ -126,7 +126,8 @@ async function priceRefreshTests() {
       document: { createElement: element, body: element(), addEventListener() {}, removeEventListener() {} },
       Date: class extends Date { static now() { return now; } },
       setInterval(fn) { intervals.push(fn); return fn; }, clearInterval() {},
-      setTimeout(fn, delay) { timeouts.set(fn, delay); return fn; }, clearTimeout(fn) { timeouts.delete(fn); }
+      setTimeout(fn, delay) { timeouts.set(fn, delay); return fn; }, clearTimeout(fn) { timeouts.delete(fn); },
+      ...extra
     };
     vm.runInNewContext(source, sandbox);
     const api = sandbox.YEOps;
@@ -196,6 +197,23 @@ async function priceRefreshTests() {
   eq(conversion.state.converts.length, 1, 'prezzo cambiato non ripete la conversione automaticamente');
   await conversion.nodes.get('#yeopGo').onclick(); await flush();
   eq(conversion.state.converts[1].p_expected_rate, 3, 'nuova conferma usa il nuovo preventivo server');
+
+  // Valuta di visualizzazione USD: la conversione invia solo dati del preventivo server in euro.
+  const usd = require('../ye-currency.js').create({ storage: { getItem: k => k === 'yeExchangeRates' ? JSON.stringify({ timestamp: Date.now(), rates: { USD: 1.17, CHF: 0.93 } }) : null, setItem() {} } });
+  usd.setCurrency('USD');
+  const display = harness(null, { YECurrency: usd });
+  display.state.quote = () => ({ data: { rate: 2, out: 2, ttl: 15, eur_value: 10 }, error: null });
+  display.state.convert = () => ({ data: { ok: true }, error: null });
+  display.api.openConvert('EUR'); await flush();
+  display.nodes.get('#yeopMx').onclick();
+  display.debounce(); await flush(); await flush();
+  const shown = display.nodes.get('#yeopEv').textContent;
+  eq(shown.startsWith('≈ € 10,00'), true, 'controvalore operativo in euro');
+  eq(shown.includes('11,70'), true, 'controvalore in USD solo come indicazione aggiuntiva');
+  await display.nodes.get('#yeopGo').onclick(); await flush(); await flush();
+  eq(display.state.converts[0].p_expected_rate, 2, 'p_expected_rate = tasso del preventivo server anche con valuta USD');
+  const sent = JSON.stringify([display.state.quotes, display.state.converts]);
+  eq(/USD|CHF|1\.17|0\.93/.test(sent), false, 'nessun dato della valuta di visualizzazione inviato al server');
 
   const missing = harness();
   missing.state.assets[1].eur_rate = null;
