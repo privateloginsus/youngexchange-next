@@ -29,7 +29,7 @@ function cryptoAddressHint(network){
  return 'un indirizzo '+network+' è 0x seguito da 40 caratteri esadecimali';
 }
 function cryptoAbbr(address){const s=String(address||'');return s.length>18?s.slice(0,10)+'…'+s.slice(-6):s}
-const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=(n,d=2)=>Number(n||0).toLocaleString('it-IT',{minimumFractionDigits:d,maximumFractionDigits:d});const eur=n=>'€ '+fmt(n);const assets=[];let isAdmin=false,adminChecked=false,adminSelectedUser=null,adminStatusFilter='',session=null,profile=null,wallets=[],quotes={},history=[],selected='bitcoin',mode='login',lastFetch=0,loading=false;const toast=msg=>{const t=$('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),5500)};
+const $=id=>document.getElementById(id);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=(n,d=2)=>Number(n||0).toLocaleString(window.YEI18N?.locale?.()||'it-IT',{minimumFractionDigits:d,maximumFractionDigits:d});const eur=n=>'€ '+fmt(n);const assets=[];let isAdmin=false,adminChecked=false,adminSelectedUser=null,adminStatusFilter='',session=null,profile=null,wallets=[],quotes={},history=[],selected='bitcoin',mode='login',lastFetch=0,loading=false;const toast=msg=>{const t=$('toast');t.textContent=window.YEI18N&&/(?:non riuscit|non disponibile|non aggiornat|non salv|errore|error|failed)/i.test(String(msg))?window.YEI18N.error(msg):msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),5500)};
 // Icona moneta dal catalogo YE_COINS: SVG open source oppure cerchio nel
 // colore ufficiale del marchio con il glifo/simbolo. Nessun logo disegnato a mano.
 function coinIcon(a,size=29){
@@ -82,7 +82,7 @@ let authEmail='';
 const AUTH_TXT={login:['Accedi al tuo conto','Inserisci la tua email per continuare.'],password:['Accedi al tuo conto','Inserisci la password per continuare.'],register:['Crea il tuo conto','Inizia il tuo percorso con YoungExchange.'],forgot:['Recupera la password','Ti invieremo un link per reimpostare la password.'],recovery:['Imposta una nuova password','Scegli una nuova password di almeno 12 caratteri.']};
 const AUTH_STEP={login:'stepEmail',password:'stepPassword',register:'stepRegister',forgot:'stepForgot',recovery:'stepRecovery'};
 const AUTH_EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-function authErr(id,t,inp){const el=$(id);if(el){el.textContent=t||'';el.classList.remove('ok')}if(inp)inp.setAttribute('aria-invalid',t?'true':'false')}
+function authErr(id,t,inp){if(window.YEI18N&&/(?:non riuscit|non disponibile|non aggiornat|non salv|errore|error|failed)/i.test(String(t)))t=window.YEI18N.error(t);const el=$(id);if(el){el.textContent=t||'';el.classList.remove('ok')}if(inp)inp.setAttribute('aria-invalid',t?'true':'false')}
 function authOk(id,t){const el=$(id);if(el){el.textContent=t;el.classList.add('ok')}}
 function authBusy(btn,on){if(btn){btn.classList.toggle('load',!!on);btn.disabled=!!on}}
 function authMode(m){mode=m;const t=AUTH_TXT[m]||AUTH_TXT.login;$('authTitle').textContent=t[0];$('authDesc').textContent=t[1];for(const k in AUTH_STEP){const el=$(AUTH_STEP[k]);if(el)el.hidden=k!==m}const prog=$('authProg');if(prog){prog.hidden=!(m==='login'||m==='password');if(prog.children[1])prog.children[1].className=m==='password'?'on':''}const alt=$('authAlt');if(alt)alt.innerHTML=m==='register'?'Hai già un account? <button type="button" id="tabRegister">Accedi</button>':'Non hai un account? <button type="button" id="tabRegister">Registrati</button>';const cw=$('capsWarn');if(cw)cw.hidden=true;for(const id of ['errEmail','errPassword','errRegister','errForgot','errRecovery'])authErr(id,'');const scr=$('authScreen');if(scr&&!scr.hidden&&!scr.classList.contains('lg-pre')){const f=scr.querySelector('.lg-step:not([hidden]) input');if(f)setTimeout(()=>{try{f.focus({preventScroll:true})}catch(e){}},30)}}
@@ -149,16 +149,16 @@ function yeSyncQuotes(changes=[]){
   }
  }else if(old)delete old.current_price}
 }
-function yeMarketCount(){const store=window.YELivePrices||window.YEPrices;return store?store.codes().filter(c=>c!=='EUR'&&store.rate(c)>0).length:0}
+function yeMarketCount(){return assets.filter(a=>a.symbol!=='EUR').length}
 const yeServerState=()=>window.YEPrices?(YEPrices.marketState||YEPrices.state)(assets.filter(a=>a.available!==false).map(a=>a.symbol)):null;
 const yePxLive=()=>!!yeServerState()?.live;
 // Stato live basato su updated_at dei prezzi server.
 function yeMarketStatus(){
  const el=$('marketStatus'),s=yeServerState();if(!el||!s)return;
  const box=el.closest('.market-status'),dot=box&&box.querySelector('.dot');
- if(el.textContent!==s.text)el.textContent=s.text;
+ if(el._yeSourceText!==s.text){el._yeSourceText=s.text;el.textContent=s.text}
  if(dot){const waiting=s.text==='Caricamento mercati'||s.text==='Dati di mercato in aggiornamento';dot.classList.toggle('is-late',!waiting&&!s.live);dot.classList.toggle('is-wait',waiting)}
- if(box){const t=s.text+(s.oldest?' · prezzo più vecchio: ore '+new Date(s.oldest).toLocaleTimeString('it-IT'):'');if(box.title!==t){box.title=t;box.setAttribute('aria-label',t)}}
+ if(box){const t=s.text+(s.oldest?' · prezzo più vecchio: ore '+new Date(s.oldest).toLocaleTimeString(window.YEI18N?.locale?.()||'it-IT'):'');if(box._yeSourceTitle!==t){box._yeSourceTitle=t;box.title=t;box.setAttribute('aria-label',t)}}
 }
 function yeStartupPreview(){
  const root=$('pageContent'),store=window.YELivePrices||window.YEPrices;if(!root)return;
@@ -225,7 +225,13 @@ function yeMarketRefreshUI(){
  if(key==='markets'&&$('marketChart'))$('marketChart')._yeCandle?.paint?.();
 }
 setInterval(yeMarketRefreshUI,1000);
-const q=a=>quotes[a.id];const eurPrice=v=>'€ '+Number(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:v<.01?8:v<1?4:2});const pctArrow=v=>v==null||!Number.isFinite(Number(v))?'—':`<span class="${v>=0?'positive':'negative'}">${v>=0?'▲':'▼'} ${fmt(Math.abs(v))}%</span>`;const change=a=>{const item=q(a);const v=item?.yeBaseline24h>0?(item.current_price/item.yeBaseline24h-1)*100:item?.price_change_percentage_24h;return pctArrow(v)};const change7=a=>pctArrow(q(a)?.price_change_percentage_7d_in_currency);const coin=a=>`<div class="coin">${coinIcon(a,39)}<div><div class="coin-name">${esc(a.name)}</div><div class="coin-sub">${esc(a.symbol)}</div></div></div>`;const price=a=>a.available===false?'Prezzo non disponibile':q(a)?.current_price!=null?eurPrice(q(a).current_price):'—';const livePrice=a=>`<span data-ye-price="${esc(a.id)}">${price(a)}</span>`;const liveChange=a=>`<span data-ye-change="${esc(a.id)}">${change(a)}</span>`;const liveChange7=a=>`<span data-ye-change7="${esc(a.id)}">${change7(a)}</span>`;const wallet=a=>wallets.find(w=>w.currency===a);const balance=a=>Number(wallet(a)?.balance||0);const total=()=>wallets.reduce((sum,w)=>sum+(w.currency==='EUR'?Number(w.balance):Number(w.balance)*(assets.find(a=>a.symbol===w.currency)?q(assets.find(a=>a.symbol===w.currency))?.current_price||0:0)),0);
+window.addEventListener('ye:languagechange',()=>{
+ yeMarketDirty=true;yeMarketRefreshUI();
+ if(window.YEWallet)YEWallet.onPrices();
+ $('mainChart')?._yeCandle?.paint?.();
+ $('marketChart')?._yeCandle?.paint?.();
+});
+const q=a=>quotes[a.id];const eurPrice=v=>'€ '+Number(v).toLocaleString(window.YEI18N?.locale?.()||'it-IT',{minimumFractionDigits:2,maximumFractionDigits:v<.01?8:v<1?4:2});const pctArrow=v=>v==null||!Number.isFinite(Number(v))?'—':`<span class="${v>=0?'positive':'negative'}">${v>=0?'▲':'▼'} ${fmt(Math.abs(v))}%</span>`;const change=a=>{const item=q(a);const v=item?.yeBaseline24h>0?(item.current_price/item.yeBaseline24h-1)*100:item?.price_change_percentage_24h;return pctArrow(v)};const change7=a=>pctArrow(q(a)?.price_change_percentage_7d_in_currency);const coin=a=>`<div class="coin">${coinIcon(a,39)}<div><div class="coin-name">${esc(a.name)}</div><div class="coin-sub">${esc(a.symbol)}</div></div></div>`;const price=a=>a.available===false?'Prezzo non disponibile':q(a)?.current_price!=null?eurPrice(q(a).current_price):'—';const livePrice=a=>`<span data-ye-price="${esc(a.id)}">${price(a)}</span>`;const liveChange=a=>`<span data-ye-change="${esc(a.id)}">${change(a)}</span>`;const liveChange7=a=>`<span data-ye-change7="${esc(a.id)}">${change7(a)}</span>`;const wallet=a=>wallets.find(w=>w.currency===a);const balance=a=>Number(wallet(a)?.balance||0);const total=()=>wallets.reduce((sum,w)=>sum+(w.currency==='EUR'?Number(w.balance):Number(w.balance)*(assets.find(a=>a.symbol===w.currency)?q(assets.find(a=>a.symbol===w.currency))?.current_price||0:0)),0);
 const heading=(title,sub,right='')=>`<div class="page-heading"><div><h1>${title}</h1><p>${sub}</p></div>${right}</div>`;const card=(label,value,foot='')=>`<div class="card"><div class="card-label">${label}</div><div class="metric">${value}</div><div class="small">${foot}</div></div>`;const empty=`<div class="empty">Nessun movimento da mostrare.<br>Le attività del conto appariranno qui quando disponibili.</div>`;
 // ===== Pannello Mercati: filtri, ricerca, ordinamento, mini-grafici, preferiti =====
 let yeMktTab='all',yeMktSearch='',yeMktSort=null,yeMktDir=-1,mainAsset='bitcoin';
@@ -245,7 +251,7 @@ const yePanelHasPrice=a=>a.available!==false&&Number(q(a)?.current_price)>0;
 const yePanelPrice=a=>{
  if(!yePanelHasPrice(a))return '—';
  const value=Number(q(a).current_price);
- return value<.01?'€ '+value.toLocaleString('it-IT',{minimumFractionDigits:8,maximumFractionDigits:8}):eurPrice(value);
+ return value<.01?'€ '+value.toLocaleString(window.YEI18N?.locale?.()||'it-IT',{minimumFractionDigits:8,maximumFractionDigits:8}):eurPrice(value);
 };
 function yeMarketPct(a){
  if(!yePanelHasPrice(a))return null;
@@ -399,7 +405,7 @@ function yePriceTime(symbols){
  const store=window.YELivePrices||window.YEPrices;
  const ts=symbols.filter(s=>s!=='EUR').map(s=>store?store.at(s):null).filter(Boolean);
  const t=ts.length?Math.min(...ts):null;
- return t?'<span class="ye-tool-time">Ultimo prezzo usato: ore '+new Date(t).toLocaleTimeString('it-IT')+'</span>':'';
+ return t?'<span class="ye-tool-time">Ultimo prezzo usato: ore '+new Date(t).toLocaleTimeString(window.YEI18N?.locale?.()||'it-IT')+'</span>':'';
 }
 const yeToolOpts=(sel,withEur)=>((withEur?['EUR']:[]).concat(assets.map(a=>a.symbol))).map(s=>'<option'+(s===sel?' selected':'')+'>'+s+'</option>').join('');
 // Selettore moneta con icona e ricerca (Convertitore, Profitto/Perdita, Obiettivo).
@@ -594,7 +600,7 @@ function yeTrendSpec(){
  return {kind:'eur',coin:s.coin,title:s.coin,unit:'€',ref};
 }
 const yeTrendKey=spec=>spec.kind==='eur'?spec.coin:spec.base+'>'+spec.quote;
-const yeTrendFmt=(v,unit)=>unit==='€'?eurPrice(v):Number(v).toLocaleString('it-IT',{maximumSignificantDigits:6})+' '+unit;
+const yeTrendFmt=(v,unit)=>unit==='€'?eurPrice(v):Number(v).toLocaleString(window.YEI18N?.locale?.()||'it-IT',{maximumSignificantDigits:6})+' '+unit;
 function yeTrendHeadHtml(title,stale,source){
  return '<div class="ye-trend-head"><span class="ye-trend-title">Andamento · '+esc(title)+'</span>'
   +(stale?'<span class="ye-trend-stale">Dati non aggiornati</span>':'')
@@ -674,7 +680,7 @@ function yeTrendPaint(){
   const px=X(pts[best].t).toFixed(1),py=Y(pts[best].v).toFixed(1);
   cross.setAttribute('x1',px);cross.setAttribute('x2',px);cross.setAttribute('visibility','visible');
   dot.setAttribute('cx',px);dot.setAttribute('cy',py);dot.setAttribute('visibility','visible');
-  tip.textContent=new Date(pts[best].t).toLocaleString('it-IT',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+' · '+yeTrendFmt(pts[best].v,d.spec.unit);
+  tip.textContent=new Date(pts[best].t).toLocaleString(window.YEI18N?.locale?.()||'it-IT',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+' · '+yeTrendFmt(pts[best].v,d.spec.unit);
   tip.hidden=false;
   tip.style.left=Math.max(4,Math.min(r.width-160,Number(px)+10))+'px';
   tip.style.top='6px';
@@ -824,7 +830,7 @@ function yeHeatClock(){
  const dot=$('yeHeatDot'),t=$('yeHeatTime');if(!dot||!t)return;
  const store=window.YELivePrices||window.YEPrices,s=store?store.state():null;
  dot.className=s&&s.live?'is-live':'is-stale';
- t.textContent=s&&s.newest?new Date(s.newest).toLocaleTimeString('it-IT'):'—';
+ t.textContent=s&&s.newest?new Date(s.newest).toLocaleTimeString(window.YEI18N?.locale?.()||'it-IT'):'—';
 }
 const yeHeatPct=v=>(v>0?'+':'')+v.toFixed(2).replace('.',',')+'%';
 const yeHeatCard=(label,r)=>'<div class="ye-heat-card">'+label+'<b class="'+(r.v>=0?'positive':'negative')+'">'+r.a.symbol+' '+yeHeatPct(r.v)+'</b></div>';
@@ -1024,7 +1030,7 @@ function ycStatus(s){
 }
 const ycReason=r=>{const v=r&&(r.rejection_reason??r.reject_reason??r.review_reason??r.decision_reason??r.reason??r.motivo);return v==null?'':String(v).trim()};
 const ycAmount=r=>{const n=Number(r.amount);if(!Number.isFinite(n))return '—';const k=ycKind(r.type);return (k==='deposit'?'+':k==='withdraw'?'−':'')+fmt(Math.abs(n),r.currency==='EUR'?2:8)+(r.currency?' '+r.currency:'')};
-const ycDate=v=>{const d=new Date(v);return v&&!isNaN(d)?d.toLocaleString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—'};
+const ycDate=v=>{const d=new Date(v);return v&&!isNaN(d)?d.toLocaleString(window.YEI18N?.locale?.()||'it-IT',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—'};
 async function activity(){
  const uid=session.user.id;
  const [ops,reqs,entries,internal]=await Promise.all([
@@ -1120,10 +1126,10 @@ function adminPage(){
   '<div id="adminWorkspace" class="yeadm-ws ye-plat-workspace"><section class="card yeadm-loading" aria-busy="true"><span class="yeadm-spin" aria-hidden="true"></span>Caricamento dati amministrativi…</section></div></div></div>';
 }
 // PLATINUM: helper amministrativi centralizzati. Ogni RPC applica le autorizzazioni nel database.
-const adminDate=value=>{if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':date.toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'})};
+const adminDate=value=>{if(!value)return '—';const date=new Date(value);return Number.isNaN(date.getTime())?'—':date.toLocaleString(window.YEI18N?.locale?.()||'it-IT',{dateStyle:'short',timeStyle:'short'})};
 const adminOperationLabels={deposit:'Deposito',withdrawal:'Prelievo',transfer:'Trasferimento',swap:'Conversione',buy:'Acquisto',sell:'Vendita',internal_deposit:'Accredito interno',manual_credit:'Rettifica positiva',manual_debit:'Rettifica negativa'};
 const adminStatusLabels={pending:'In attesa',approved:'Approvata',rejected:'Rifiutata',completed:'Completata',posted:'Contabilizzata',ready:'Inviata',failed:'Non riuscita',cancelled:'Annullata'};
-const adminErr=error=>{console.error('[YoungExchange Platinum] Errore amministrazione:',error);toast('Amministrazione: '+(error?.message||String(error)))};
+const adminErr=error=>{console.error('[YoungExchange Platinum] Errore amministrazione:',error);const message=window.YEI18N?window.YEI18N.error(error):error?.message||String(error);toast('Amministrazione: '+message)};
 async function adminRpc(name,args={}){
  if(!sb||!session||!isAdmin)throw Error('Sessione amministratore non autorizzata.');
  const {data,error}=await sb.rpc(name,args);
@@ -1194,7 +1200,7 @@ function yeQuoteCell(r){
  const target=r.target==='EUR'?1:q(assets.find(a=>a.symbol===r.target)||{})?.current_price;
  if(!source||!target||!lastFetch||Date.now()-lastFetch>120000)return '<span class="small">Quotazione non disponibile o scaduta</span>';
  const rate=source/target;
- return '<span class="small">1 '+esc(r.currency)+' ≈ '+fmt(rate,8)+' '+esc(r.target)+'<br>Stima: '+fmt(Number(r.amount)*rate,8)+' '+esc(r.target)+'<br>CoinGecko · '+esc(new Date(lastFetch).toLocaleTimeString('it-IT'))+' · indicativa</span>';
+ return '<span class="small">1 '+esc(r.currency)+' ≈ '+fmt(rate,8)+' '+esc(r.target)+'<br>Stima: '+fmt(Number(r.amount)*rate,8)+' '+esc(r.target)+'<br>CoinGecko · '+esc(new Date(lastFetch).toLocaleTimeString(window.YEI18N?.locale?.()||'it-IT'))+' · indicativa</span>';
 }
 async function yeAttachQueue(section){
  if(!['deposits','withdrawals','crypto','transactions'].includes(section))return;
@@ -1220,7 +1226,7 @@ async function yeAdmLoadRequests(){
 }
 function yeAdmApplyBadges(){
  document.querySelectorAll('[data-admin-badge]').forEach(b=>{const n=yeAdmCounts[b.dataset.adminBadge];const show=Number.isInteger(n)&&n>0;b.hidden=!show;b.textContent=show?(n>99?'99+':String(n)):'';const host=b.closest('button');if(host)host.setAttribute('aria-label',adminSectionLabel(b.dataset.adminBadge)+(show?' · '+n+(n===1?' richiesta in attesa':' richieste in attesa'):''))});
- const live=$('yeAdmLive');if(live&&yeAdmCountsAt)live.lastElementChild.textContent='Aggiornato alle '+new Date(yeAdmCountsAt).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+ const live=$('yeAdmLive');if(live&&yeAdmCountsAt)live.lastElementChild.textContent='Aggiornato alle '+new Date(yeAdmCountsAt).toLocaleTimeString(window.YEI18N?.locale?.()||'it-IT',{hour:'2-digit',minute:'2-digit'});
 }
 function yeAdmRefreshCounts(force){
  if(!isAdmin||!session||!$('yeAdmin')?.isConnected)return Promise.resolve();
@@ -1263,7 +1269,7 @@ const yeAdmStatusInfo={active:['Attivo','ok'],unverified:['Non verificato','wr']
 const yeAdmStatusBadge=s=>{const i=yeAdmStatusInfo[s];return i?'<span class="tag yeadm-b-'+i[1]+'">'+i[0]+'</span>':'<span class="tag">—</span>'};
 const yeAdmMissingTable=e=>{const c=e?.code||'';return c==='42P01'||c==='PGRST205'||/does not exist|schema cache/i.test(e?.message||'')};
 const yeAdmAmount=r=>fmt(r.amount,r.currency==='EUR'?2:8)+' '+(r.currency||'');
-const yeAdmDay=v=>{const t=Date.parse(v);return Number.isFinite(t)?new Date(t).toLocaleDateString('it-IT'):'—'};
+const yeAdmDay=v=>{const t=Date.parse(v);return Number.isFinite(t)?new Date(t).toLocaleDateString(window.YEI18N?.locale?.()||'it-IT'):'—'};
 const yeAdmLabel=u=>u?(u.name||u.email||u.id):'';
 const yeAdmCanReview=r=>r.status==='pending'&&(r.source==='ye_client_requests'||(r.source==='operation_requests'&&r.operation_type==='withdrawal'));
 const yeAdmCanFinalize=r=>r.status==='approved'&&r.source==='operation_requests'&&r.operation_type==='withdrawal';
@@ -2042,7 +2048,7 @@ if(!document.getElementById('ye-chart-style')){const s=document.createElement('s
 const yeOhlcPair=id=>assets.find(a=>a.id===id)?.ohlc||null;
 const yeOhlcCache=new Map();
 const yeOhlcInFlight=new Map();
-function yeCandlePrice(v){return Number(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:v<1?5:2})+' €'}
+function yeCandlePrice(v){return Number(v).toLocaleString(window.YEI18N?.locale?.()||'it-IT',{minimumFractionDigits:2,maximumFractionDigits:v<1?5:2})+' €'}
 async function yeGetOhlc(assetId){
  const pair=yeOhlcPair(assetId);if(!pair)throw Error('Mercato OHLC non disponibile per questo asset');
  const saved=yeOhlcCache.get(assetId);if(saved&&Date.now()-saved.at<60000)return saved.data;
@@ -2098,12 +2104,12 @@ function draw(id,assetId){
   const low=Math.min(...rows.map(r=>r.l)),high=Math.max(...rows.map(r=>r.h)),pad=Math.max((high-low)*.09,high*.0005),lo=low-pad,hi=high+pad,py=v=>T+(hi-v)/(hi-lo)*priceH,cw=plotW/rows.length,bw=Math.max(1.5,Math.min(13,cw*.67));
   c.font='11px system-ui';c.textBaseline='middle';
   for(let i=0;i<5;i++){const y=T+priceH*i/4,value=hi-(hi-lo)*i/4;c.strokeStyle='#416a5748';c.setLineDash([2,5]);c.beginPath();c.moveTo(L,y);c.lineTo(W-R+6,y);c.stroke();c.setLineDash([]);c.fillStyle='#9ebbaa';c.textAlign='right';c.fillText(yeCandlePrice(value),W-4,y)}
-  for(let i=0;i<=4;i++){const x=L+plotW*i/4;c.strokeStyle='#3a604a25';c.beginPath();c.moveTo(x,T);c.lineTo(x,H-B);c.stroke();const r=rows[Math.min(rows.length-1,Math.round((rows.length-1)*i/4))];c.fillStyle='#9ebbaa';c.textAlign='center';c.textBaseline='bottom';c.fillText(new Date(r.t).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),x,H-4);c.textBaseline='middle'}
+  for(let i=0;i<=4;i++){const x=L+plotW*i/4;c.strokeStyle='#3a604a25';c.beginPath();c.moveTo(x,T);c.lineTo(x,H-B);c.stroke();const r=rows[Math.min(rows.length-1,Math.round((rows.length-1)*i/4))];c.fillStyle='#9ebbaa';c.textAlign='center';c.textBaseline='bottom';c.fillText(new Date(r.t).toLocaleString(window.YEI18N?.locale?.()||'it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}),x,H-4);c.textBaseline='middle'}
   const maxVol=Math.max(1,...rows.map(r=>r.v));rows.forEach((r,i)=>{const x=L+(i+.5)*cw,up=r.c>=r.o,color=up?'#31e5a4':'#ff7185';c.fillStyle=up?'#31e5a455':'#ff718555';const vh=r.v/maxVol*volH;c.fillRect(x-bw/2,H-B-vh,bw,Math.max(1,vh));c.strokeStyle=color;c.lineWidth=1.15;c.beginPath();c.moveTo(x,py(r.h));c.lineTo(x,py(r.l));c.stroke();c.fillStyle=color;c.fillRect(x-bw/2,py(Math.max(r.o,r.c)),bw,Math.max(1,py(Math.min(r.o,r.c))-py(Math.max(r.o,r.c))))});
   if(state.ma){c.beginPath();let first=true;for(let i=0;i<rows.length;i++){const globalIndex=start+i;if(globalIndex<19)continue;let sum=0;for(let j=globalIndex-19;j<=globalIndex;j++)sum+=all[j].c;const x=L+(i+.5)*cw,y=py(sum/20);if(first){c.moveTo(x,y);first=false}else c.lineTo(x,y)}c.strokeStyle='#f5c95f';c.lineWidth=1.8;c.stroke()}
   const current=Number(quotes[assetId]?.current_price);if(Number.isFinite(current)&&current>=lo&&current<=hi){c.strokeStyle='#33e5a57a';c.setLineDash([5,5]);c.beginPath();c.moveTo(L,py(current));c.lineTo(W-R,py(current));c.stroke();c.setLineDash([])}
-  if(state.cross&&state.hover>=start&&state.hover<end){const i=state.hover-start,x=L+(i+.5)*cw,r=all[state.hover];c.strokeStyle='#d7f9e6a0';c.setLineDash([3,4]);c.beginPath();c.moveTo(x,T);c.lineTo(x,H-B);c.stroke();c.setLineDash([]);tip.hidden=false;tip.textContent=new Date(r.t).toLocaleString('it-IT')+' · O '+yeCandlePrice(r.o)+' · H '+yeCandlePrice(r.h)+' · L '+yeCandlePrice(r.l)+' · C '+yeCandlePrice(r.c)+' · Vol '+r.v.toLocaleString('it-IT',{maximumFractionDigits:3})}else tip.hidden=true;
-  const summary=$(id==='mainChart'?'yeChartSummaryMain':'yeChartSummaryMarket');if(summary&&rows.length){const last=rows.at(-1),first=rows[0],delta=(last.c/first.o-1)*100;const fields=[['Apertura',yeCandlePrice(last.o)],['Massimo',yeCandlePrice(last.h)],['Minimo',yeCandlePrice(last.l)],['Chiusura',yeCandlePrice(last.c)],['Variazione intervallo',(delta>=0?'+':'')+delta.toFixed(2)+'%'],['Volume',last.v.toLocaleString('it-IT',{maximumFractionDigits:3})]];summary.innerHTML=fields.map(([k,v])=>'<div><span>'+k+'</span><strong>'+v+'</strong></div>').join('');}const mainPrice=$('yeChartPriceMain');if(mainPrice&&id==='mainChart'){const q=Number(quotes[state.assetId]?.current_price);if(Number.isFinite(q)&&q>0)mainPrice.textContent=yeCandlePrice(q)}const info=host.querySelector('.ye-chart-info');if(info)info.textContent=state.end&&state.end<all.length?'Storico · trascina per navigare':'Ultime candele · trascina per esplorare';
+  if(state.cross&&state.hover>=start&&state.hover<end){const i=state.hover-start,x=L+(i+.5)*cw,r=all[state.hover];c.strokeStyle='#d7f9e6a0';c.setLineDash([3,4]);c.beginPath();c.moveTo(x,T);c.lineTo(x,H-B);c.stroke();c.setLineDash([]);tip.hidden=false;tip.textContent=new Date(r.t).toLocaleString(window.YEI18N?.locale?.()||'it-IT')+' · O '+yeCandlePrice(r.o)+' · H '+yeCandlePrice(r.h)+' · L '+yeCandlePrice(r.l)+' · C '+yeCandlePrice(r.c)+' · Vol '+r.v.toLocaleString(window.YEI18N?.locale?.()||'it-IT',{maximumFractionDigits:3})}else tip.hidden=true;
+  const summary=$(id==='mainChart'?'yeChartSummaryMain':'yeChartSummaryMarket');if(summary&&rows.length){const last=rows.at(-1),first=rows[0],delta=(last.c/first.o-1)*100;const fields=[['Apertura',yeCandlePrice(last.o)],['Massimo',yeCandlePrice(last.h)],['Minimo',yeCandlePrice(last.l)],['Chiusura',yeCandlePrice(last.c)],['Variazione intervallo',(delta>=0?'+':'')+delta.toFixed(2)+'%'],['Volume',last.v.toLocaleString(window.YEI18N?.locale?.()||'it-IT',{maximumFractionDigits:3})]];summary.innerHTML=fields.map(([k,v])=>'<div><span>'+k+'</span><strong>'+v+'</strong></div>').join('');}const mainPrice=$('yeChartPriceMain');if(mainPrice&&id==='mainChart'){const q=Number(quotes[state.assetId]?.current_price);if(Number.isFinite(q)&&q>0)mainPrice.textContent=yeCandlePrice(q)}const info=host.querySelector('.ye-chart-info');if(info)info.textContent=state.end&&state.end<all.length?'Storico · trascina per navigare':'Ultime candele · trascina per esplorare';
  };
  const load=async()=>{const request=++state.serial;state.rows=[];render();try{const data=await yeLoadChartRows(assetId,state.interval);if(yeChartState.get(id)!==state||request!==state.serial)return;state.rows=data;state.end=data.length;state.visible=Math.min(state.visible,data.length);render()}catch(err){if(yeChartState.get(id)!==state||request!==state.serial)return;const c=canvas.getContext('2d');c.clearRect(0,0,canvas.width,canvas.height);c.fillStyle='#f4b7a9';c.font='13px sans-serif';c.fillText(('Dati OHLC non disponibili: '+err.message).slice(0,95),15,35)}};
  const locate=e=>{const rect=canvas.getBoundingClientRect(),n=Math.min(state.visible,state.rows.length),end=Math.max(n,Math.min(state.rows.length,state.end||state.rows.length));return Math.max(end-n,Math.min(end-1,end-n+Math.floor((e.clientX-rect.left-L)/Math.max(1,rect.width-L-R)*n)))};
@@ -2125,7 +2131,7 @@ function drawSparkFallback(id,assetId){
  const host=canvas.parentElement;
  let tip=host.querySelector('.ye-chart-tooltip');
  if(!tip){host.style.position='relative';tip=document.createElement('div');tip.className='ye-chart-tooltip';tip.hidden=true;host.appendChild(tip)}
- const priceFormat=n=>'€ '+Number(n).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:n<1?5:2});
+ const priceFormat=n=>'€ '+Number(n).toLocaleString(window.YEI18N?.locale?.()||'it-IT',{minimumFractionDigits:2,maximumFractionDigits:n<1?5:2});
  if(values.length<2){const ctx=canvas.getContext('2d');ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#9ab3a5';ctx.font='13px sans-serif';ctx.fillText('Storico non disponibile: attendi i dati di mercato.',18,40);return}
  let hover=-1;
  const render=()=>{
@@ -2150,7 +2156,7 @@ function drawSparkFallback(id,assetId){
   }
   const start=Date.now()-7*86400000;
   ctx.textAlign='center';ctx.fillStyle='#8eab9a';ctx.textBaseline='bottom';
-  for(let i=0;i<=4;i++){const x=left+pw*i/4;const dt=new Date(start+7*86400000*i/4);ctx.fillText(dt.toLocaleDateString('it-IT',{day:'2-digit',month:'short'}),x,h-4)}
+  for(let i=0;i<=4;i++){const x=left+pw*i/4;const dt=new Date(start+7*86400000*i/4);ctx.fillText(dt.toLocaleDateString(window.YEI18N?.locale?.()||'it-IT',{day:'2-digit',month:'short'}),x,h-4)}
   const up=values.at(-1)>=values[0],stroke=up?'#38e5a3':'#f37d87';
   const fill=ctx.createLinearGradient(0,top,0,h-bottom);fill.addColorStop(0,up?'rgba(56,229,163,.25)':'rgba(243,125,135,.20)');fill.addColorStop(1,'rgba(56,229,163,0)');
   ctx.beginPath();points.forEach(([x,yy],i)=>i?ctx.lineTo(x,yy):ctx.moveTo(x,yy));ctx.lineTo(points.at(-1)[0],h-bottom);ctx.lineTo(left,h-bottom);ctx.closePath();ctx.fillStyle=fill;ctx.fill();
@@ -2160,7 +2166,7 @@ function drawSparkFallback(id,assetId){
   ctx.fillStyle='#38e5a3';ctx.beginPath();ctx.arc(w-right+9,ly,4,0,Math.PI*2);ctx.fill();
   if(hover>=0){const i=Math.min(values.length-1,hover),[x,yy]=points[i];ctx.setLineDash([4,4]);ctx.strokeStyle='rgba(232,255,242,.45)';ctx.beginPath();ctx.moveTo(x,top);ctx.lineTo(x,h-bottom);ctx.stroke();ctx.setLineDash([]);ctx.fillStyle=stroke;ctx.beginPath();ctx.arc(x,yy,5,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#0c2118';ctx.lineWidth=2;ctx.stroke()}
  };
- const move=e=>{const r=canvas.getBoundingClientRect(),x=e.clientX-r.left;hover=Math.max(0,Math.min(values.length-1,Math.round((x-14)/Math.max(1,r.width-98)*(values.length-1))));const date=new Date(Date.now()-7*86400000+hover/(values.length-1)*7*86400000);tip.textContent=date.toLocaleString('it-IT',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+' · '+priceFormat(values[hover]);tip.hidden=false;tip.style.left=Math.max(10,Math.min(r.width-170,x+12))+'px';tip.style.top='44px';render()};
+ const move=e=>{const r=canvas.getBoundingClientRect(),x=e.clientX-r.left;hover=Math.max(0,Math.min(values.length-1,Math.round((x-14)/Math.max(1,r.width-98)*(values.length-1))));const date=new Date(Date.now()-7*86400000+hover/(values.length-1)*7*86400000);tip.textContent=date.toLocaleString(window.YEI18N?.locale?.()||'it-IT',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})+' · '+priceFormat(values[hover]);tip.hidden=false;tip.style.left=Math.max(10,Math.min(r.width-170,x+12))+'px';tip.style.top='44px';render()};
  const leave=()=>{hover=-1;tip.hidden=true;render()};
  canvas.addEventListener('pointermove',move);canvas.addEventListener('pointerleave',leave);
  window.addEventListener('resize',render);

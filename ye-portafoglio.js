@@ -18,7 +18,7 @@
   const OUTFLOW = /withdraw|swap|convert|sell|buy|transfer|debit|fee/i;
   const EPS = 1e-7;
 
-  const nf = (n, d = 2, max) => Number(n || 0).toLocaleString('it-IT', { minimumFractionDigits: d, maximumFractionDigits: max == null ? d : max, useGrouping: 'always' });
+  const nf = (n, d = 2, max) => Number(n || 0).toLocaleString(root.YEI18N?.locale?.()||'it-IT', { minimumFractionDigits: d, maximumFractionDigits: max == null ? d : max, useGrouping: 'always' });
 
   // Variazione 24h come nel resto del sito: prezzo attuale contro prezzo di 24 ore fa.
   function pct24(qt) {
@@ -549,7 +549,7 @@
     const pts = withLive(c.pts, totals(holdings()).total, Date.now());
     draw(pts, pts[pts.length - 1].v >= pts[0].v, false);
   }
-  const tipDate = t => new Date(t).toLocaleString('it-IT', st.period === '1A' ? { day: '2-digit', month: '2-digit', year: 'numeric' } : { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const tipDate = t => new Date(t).toLocaleString(root.YEI18N?.locale?.()||'it-IT', st.period === '1A' ? { day: '2-digit', month: '2-digit', year: 'numeric' } : { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   // Tooltip: data/ora e importo del punto reale più vicino al puntatore.
   function showTip(clientX) {
     const wrap = $('ywpChartW'), cur = $('ywpCur'), tip = $('ywpTip');

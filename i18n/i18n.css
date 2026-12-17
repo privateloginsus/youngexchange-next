@@ -1,0 +1,80 @@
+.ye-language-switch {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border: 1px solid rgba(134, 183, 158, .3);
+  border-radius: 9px;
+  background: rgba(10, 34, 25, .52);
+  color: #a9c1b4;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.ye-language-switch button {
+  min-width: 24px;
+  padding: 3px 1px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.ye-language-switch button.is-active {
+  color: #71e2ad;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.ye-language-switch button:focus-visible {
+  outline: 2px solid #71e2ad;
+  outline-offset: 2px;
+}
+.ye-language-switch > span {
+  opacity: .55;
+}
+.lg-top .ye-language-switch {
+  margin-left: auto;
+  background: rgba(10, 34, 25, .72);
+}
+#appScreen .top-actions .ye-language-switch {
+  margin-left: 9px;
+}
+@media (max-width: 600px) {
+  #appScreen .top-actions {
+    gap: 5px;
+  }
+  #appScreen .top-actions .ye-language-switch {
+    gap: 4px;
+    margin-left: 2px;
+    padding: 5px 6px;
+    font-size: 11px;
+  }
+  #appScreen .top-actions #signout {
+    margin-left: 2px !important;
+    padding: 7px 8px !important;
+    font-size: 10px !important;
+  }
+}
+@media (max-width: 380px) {
+  #appScreen .top-actions .market-status {
+    display: none;
+  }
+  #appScreen .top-actions .avatar {
+    display: none;
+  }
+  #appScreen .main .topbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  #appScreen .top-actions {
+    width: 100%;
+    margin-left: 0;
+    justify-content: flex-start;
+  }
+  #appScreen .top-actions .ye-language-switch {
+    margin-left: 0;
+  }
+}

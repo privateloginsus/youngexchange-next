@@ -45,15 +45,18 @@ function fromNumber(n){
  if(!Number.isFinite(n))return null;
  return parse(Math.abs(n).toFixed(8),false)*(n<0?-1n:1n);
 }
-// Formato all'italiana (1.234,56) con il numero di decimali richiesto.
+// Formato numerico secondo la lingua attiva, senza perdere precisione BigInt.
 function fmt(v,dec=2){
  if(v==null)return '—';
  const neg=v<0n,abs=neg?-v:v;
  const f=10n**BigInt(SCALE-dec);
  const r=divRound(abs,f);
  const s=r.toString().padStart(dec+1,'0');
- const int=(dec?s.slice(0,-dec):s).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
- return (neg?'-':'')+(dec?int+','+s.slice(-dec):int);
+ const locale=root.YEI18N?.locale?.()||'it-IT';
+ const int=dec?s.slice(0,-dec):s;
+ const grouped=new Intl.NumberFormat(locale,{maximumFractionDigits:0,useGrouping:'always'}).format(BigInt(int));
+ const decimal=new Intl.NumberFormat(locale).formatToParts(1.1).find(p=>p.type==='decimal')?.value||',';
+ return (neg?'-':'')+grouped+(dec?decimal+s.slice(-dec):'');
 }
 const toNumber=v=>v==null?NaN:Number(v)/Number(ONE);
 

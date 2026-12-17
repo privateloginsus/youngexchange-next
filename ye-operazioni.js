@@ -23,7 +23,7 @@
   const num = v => { const n = Number(v); return Number.isFinite(n) ? n : NaN; };
   const one = d => (Array.isArray(d) ? d[0] : d) ?? null;
   const decOf = s => DEC[s] ?? 8;
-  const nf = (v, d) => Number(v || 0).toLocaleString('it-IT', { minimumFractionDigits: d === 2 ? 2 : 0, maximumFractionDigits: d });
+  const nf = (v, d) => Number(v || 0).toLocaleString(root.YEI18N?.locale?.()||'it-IT', { minimumFractionDigits: d === 2 ? 2 : 0, maximumFractionDigits: d });
   const netLabel = code => NETWORK_LABEL[String(code || '').toUpperCase()] || String(code || '');
 
   function parseAmount(raw) {
@@ -63,7 +63,8 @@
     const m = e && typeof e.message === 'string' ? e.message : String(e ?? '');
     // Il database blocca l'operazione per verifica KYC mancante: si apre la pagina di verifica (ye-kyc.js).
     if (root.YEKyc && typeof root.YEKyc.onKycError === 'function' && /verifica kyc richiesta/i.test(m)) root.YEKyc.onKycError();
-    return m.replace(/^[a-z_]+:\s*/i, '').trim() || 'Operazione non riuscita.';
+    const message = m.replace(/^[a-z_]+:\s*/i, '').trim() || 'Operazione non riuscita.';
+    return root.YEI18N && typeof root.YEI18N.error === 'function' ? root.YEI18N.error(message) : message;
   }
   const isPriceChanged = e => /prezzo[\s\S]{0,20}cambiat/i.test(errorMessage(e));
 
@@ -356,9 +357,9 @@
   }
   // I prezzi sono aggiornati dal server ogni minuto (ye_prices): il browser non li aggiorna mai.
   const listAssets = force => readAssets(force);
-  const fmtEur = v => '€ ' + Number(v).toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: v >= 1 ? 2 : v >= 0.01 ? 4 : 8 });
+  const fmtEur = v => '€ ' + Number(v).toLocaleString(root.YEI18N?.locale?.()||'it-IT', { minimumFractionDigits: 2, maximumFractionDigits: v >= 1 ? 2 : v >= 0.01 ? 4 : 8 });
   // Tassi piccoli con cifre significative (es. 1 PEPE = 0,0000000667 SOL), altrimenti i decimali dell'asset.
-  const fmtRate = (v, d) => v > 0 && v < 1 ? Number(v).toLocaleString('it-IT', { maximumSignificantDigits: 6 }) : nf(v, d);
+  const fmtRate = (v, d) => v > 0 && v < 1 ? Number(v).toLocaleString(root.YEI18N?.locale?.()||'it-IT', { maximumSignificantDigits: 6 }) : nf(v, d);
   const pctHtml = v => v == null || !Number.isFinite(v) ? '' : ' <span class="' + (v >= 0 ? 'up' : 'dn') + '">' + (v >= 0 ? '▲' : '▼') + ' ' + nf(Math.abs(v), 2) + '%</span>';
 
   function openConvert(preset) {

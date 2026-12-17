@@ -65,13 +65,14 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const sk = (w, h) => '<span class="yse-sk" style="width:' + w + ';height:' + h + '"></span>';
-  const dt = (v, time) => { const d = new Date(v); return isNaN(d) ? null : d.toLocaleString('it-IT', time ? { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: '2-digit', year: 'numeric' }); };
+  const dt = (v, time) => { const d = new Date(v); return isNaN(d) ? null : d.toLocaleString(root.YEI18N?.locale?.()||'it-IT', time ? { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: '2-digit', year: 'numeric' }); };
   const COUNTRIES = ['Italia', 'Austria', 'Belgio', 'Bulgaria', 'Cipro', 'Croazia', 'Danimarca', 'Estonia', 'Finlandia', 'Francia', 'Germania', 'Grecia', 'Irlanda', 'Lettonia', 'Lituania', 'Lussemburgo', 'Malta', 'Paesi Bassi', 'Polonia', 'Portogallo', 'Repubblica Ceca', 'Romania', 'San Marino', 'Slovacchia', 'Slovenia', 'Spagna', 'Svezia', 'Svizzera', 'Ungheria', 'Regno Unito'];
   const TOTP_HELP = 'Codice a 6 cifre da Google Authenticator, Authy o simili';
   const PHONE = () => typeof (ctx && ctx.phoneVerification) === 'function';
 
   // ---- Toast e modal (stile anteprima) ----
   function toast(m) {
+    if (root.YEI18N && /(?:non riuscit|non disponibile|errore|error|failed|:)/i.test(String(m))) m = root.YEI18N.error(m);
     let t = $('yseToast');
     if (!t) { t = document.createElement('div'); t.id = 'yseToast'; t.className = 'yse-toast'; t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite'); document.body.append(t); }
     t.textContent = m; t.classList.add('on');

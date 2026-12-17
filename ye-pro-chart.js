@@ -16,15 +16,17 @@ const VOL_UP='rgba(46,229,157,.36)',VOL_DOWN='rgba(255,93,108,.36)';
 const FLUSH_MS=100,MAX_ROWS=1500,RETRY_MS=5000,RPC_REFRESH_MS=60000,JUMP_RELOAD_MS=15000;
 const PREF_KEY='yeChartPrefs';
 const nfCache=new Map();
-const nf=(min,max=min)=>{const k=min+'/'+max;let f=nfCache.get(k);if(!f){f=new Intl.NumberFormat('it-IT',{minimumFractionDigits:min,maximumFractionDigits:max});nfCache.set(k,f)}return f};
-const dtf={
- hm:new Intl.DateTimeFormat('it-IT',{hour:'2-digit',minute:'2-digit'}),
- d:new Intl.DateTimeFormat('it-IT',{day:'numeric',month:'short'}),
- m:new Intl.DateTimeFormat('it-IT',{month:'short'}),
- y:new Intl.DateTimeFormat('it-IT',{year:'numeric'}),
- full:new Intl.DateTimeFormat('it-IT',{weekday:'short',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}),
- fullD:new Intl.DateTimeFormat('it-IT',{weekday:'short',day:'2-digit',month:'short',year:'numeric'})
-};
+const locale=()=>window.YEI18N?.locale?.()||'it-IT';
+const nf=(min,max=min)=>{const k=locale()+'/'+min+'/'+max;let f=nfCache.get(k);if(!f){f=new Intl.NumberFormat(locale(),{minimumFractionDigits:min,maximumFractionDigits:max});nfCache.set(k,f)}return f};
+const makeDtf=()=>({
+ hm:new Intl.DateTimeFormat(locale(),{hour:'2-digit',minute:'2-digit'}),
+ d:new Intl.DateTimeFormat(locale(),{day:'numeric',month:'short'}),
+ m:new Intl.DateTimeFormat(locale(),{month:'short'}),
+ y:new Intl.DateTimeFormat(locale(),{year:'numeric'}),
+ full:new Intl.DateTimeFormat(locale(),{weekday:'short',day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}),
+ fullD:new Intl.DateTimeFormat(locale(),{weekday:'short',day:'2-digit',month:'short',year:'numeric'})
+});
+let dtf=makeDtf();
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
 let S=null,preloaded=null;
@@ -53,7 +55,7 @@ const intervalLabel=()=>{
  const i=INTERVALS.find(x=>x[0]===S.interval);return i?i[1]:S.interval+'m';
 };
 function findIdx(arr,t){let lo=0,hi=arr.length-1;while(lo<=hi){const m=(lo+hi)>>1;if(arr[m].t===t)return m;if(arr[m].t<t)lo=m+1;else hi=m-1}return-1}
-function setText(el,text){if(el&&el.textContent!==text)el.textContent=text}
+function setText(el,text){if(el&&el._yeSourceText!==text){el._yeSourceText=text;el.textContent=text}}
 
 // ---------- interfaccia ----------
 function buildDom(root){
@@ -93,7 +95,7 @@ function createChart(){
   grid:{vertLines:{color:'rgba(120,170,148,.055)'},horzLines:{color:'rgba(120,170,148,.055)'}},
   rightPriceScale:{borderVisible:false,scaleMargins:{top:.1,bottom:.24},minimumWidth:64},
   timeScale:{borderVisible:false,timeVisible:true,secondsVisible:false,rightOffset:5,barSpacing:10,minBarSpacing:6,fixLeftEdge:false,tickMarkFormatter:tickFmt},
-  localization:{locale:'it-IT',timeFormatter:t=>(S&&S.step>=86400?dtf.fullD:dtf.full).format(new Date(t*1000))},
+  localization:{locale:window.YEI18N?.locale?.()||'it-IT',timeFormatter:t=>(S&&S.step>=86400?dtf.fullD:dtf.full).format(new Date(t*1000))},
   crosshair:{mode:LW.CrosshairMode.Normal,
    vertLine:{color:'rgba(190,255,225,.32)',style:LW.LineStyle.Dashed,labelBackgroundColor:'#0d5a40'},
    horzLine:{color:'rgba(190,255,225,.32)',style:LW.LineStyle.Dashed,labelBackgroundColor:'#0d5a40'}},
@@ -474,6 +476,13 @@ function toggleFullscreen(){
 function setPseudoFs(on){S.pseudoFs=on;S.root.classList.toggle('is-pseudo-fs',on);document.documentElement.classList.toggle('ye-tv-lock',on);S.fs=on;syncToolbar()}
 function onFsChange(){if(!S)return;S.fs=document.fullscreenElement===S.root||S.pseudoFs;syncToolbar()}
 function onKey(e){if(e.key==='Escape'&&S&&S.pseudoFs)setPseudoFs(false)}
+function setLocale(){
+ nfCache.clear();dtf=makeDtf();
+ if(!S||!S.chart)return;
+ S.chart.applyOptions({localization:{locale:locale(),timeFormatter:t=>(S&&S.step>=86400?dtf.fullD:dtf.full).format(new Date(t*1000))}});
+ renderLegend();renderSide();schedule();
+}
+window.addEventListener('ye:languagechange',setLocale);
 
 function show(rootId,asset){
  const root=document.getElementById(rootId);
@@ -536,7 +545,7 @@ function destroy(){
 }
 window.addEventListener('pagehide',()=>{destroy();clearPreload()});
 
-window.YEChart={show,destroy,preload,clearPreload,
+window.YEChart={show,destroy,preload,clearPreload,setLocale,
  headerPrice:assetId=>S&&S.rootId==='yeTvMain'&&S.asset.id===assetId?S.displayClose:null,
  _state:()=>S};
 })();

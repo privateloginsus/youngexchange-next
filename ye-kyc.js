@@ -105,7 +105,8 @@
     if (e && e.code === 'TIMEOUT') return 'Il server non ha risposto entro 15 secondi. Controlla la connessione e premi Riprova.';
     const m = errText0(e).replace(/^[A-Z0-9_]+:\s*/, '').trim();
     if (/failed to fetch|networkerror|load failed/i.test(m)) return 'Connessione non disponibile. Controlla la rete e premi Riprova.';
-    return m || 'Operazione non riuscita. Riprova.';
+    const message = m || 'Operazione non riuscita. Riprova.';
+    return root.YEI18N && typeof root.YEI18N.error === 'function' ? root.YEI18N.error(message) : message;
   }
   function withTimeout(p, ms) {
     let t;
