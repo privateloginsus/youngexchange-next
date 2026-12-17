@@ -81,7 +81,17 @@
   };
   const phoneIsValid = value => !String(value || '').trim() || /^\d{6,12}$/.test(String(value));
   const completeness = items => Math.round(items.filter(Boolean).length * 100 / items.length);
-  const pure = { securityScore, parseUA, maskId, hasPassword, totpFactors, mfaError, countryCode, phoneParts, phoneIsValid, completeness };
+  // notify_prefs uses these boolean keys; absent keys must use the defaults below, including in future email delivery.
+  const NOTIFICATIONS = [
+    ['operations_completed', 'Operazioni completate', true],
+    ['deposit_details_ready', 'Dati di deposito pronti', true],
+    ['identity_verification_result', 'Esito verifica identità', true],
+    ['new_device_sign_in', 'Nuovo accesso da dispositivo mai usato', true],
+    ['news', 'Novità', false]
+  ];
+  const notificationPrefs = saved => Object.fromEntries(NOTIFICATIONS.map(([key, , fallback]) =>
+    [key, typeof saved?.[key] === 'boolean' ? saved[key] : fallback]));
+  const pure = { securityScore, parseUA, maskId, hasPassword, totpFactors, mfaError, countryCode, phoneParts, phoneIsValid, completeness, notificationPrefs };
   if (!root.document) return pure;
 
   // ---------- Interfaccia (browser) ----------
@@ -281,21 +291,23 @@
   }
 
   function panePre() {
-    const prefs = user().user_metadata?.ye_preferences || {};
-    const timeZone = st.prefsDraft?.timeZone || st.preferences?.timeZone || prefs.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    if (st.userState === 'loading') return '<div class="yse-card" role="status">' + text('Caricamento preferenze…') + '</div>';
+    if (st.userState === 'err') return '<div class="yse-card" role="alert">' + text('Impossibile caricare le preferenze.') + ' <button type="button" class="yse-btn" data-a="reload-preferences">' + text('Riprova') + '</button></div>';
+    const timeZone = st.prefsDraft.timeZone ?? st.preferences.timeZone;
     const zones = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
     const zoneList = zones.map(zone => '<option value="' + esc(zone) + '"></option>').join('');
     const changed = st.prefsDirty;
-    const notifications = [
-      'Operazioni completate', 'Dati di deposito pronti', 'Esito verifica identità',
-      'Nuovo accesso da dispositivo mai usato', 'Novità'
-    ].map(label => '<div class="yse-row"><div class="yse-tx"><b>' + text(label) + '</b><small>' + text('Invio email non configurato') + '</small></div><span class="yse-pill wa">' + text('Non disponibile') + '</span></div>').join('');
+    const disabled = st.prefsSaving ? ' disabled' : '';
+    const notifications = NOTIFICATIONS.map(([key, label]) => {
+      const on = st.prefsDraft.notify[key];
+      return '<div class="yse-row yse-notification"><div class="yse-tx"><b>' + text(label) + '</b></div><button type="button" class="yse-switch" role="switch" aria-label="' + esc(text(label)) + '" aria-checked="' + on + '" data-notify="' + key + '"' + disabled + '><span aria-hidden="true"></span></button></div>';
+    }).join('');
     return '<div class="yse-grid"><div class="yse-col"><div class="yse-card"><h3>' + text('Preferenze') + '</h3><div class="yse-sub">' + text('Lingua, fuso orario e valuta di visualizzazione') + '</div>' +
-      '<div class="yse-f2"><div class="yse-field"><label for="yseLanguage">' + text('Lingua') + '</label><select id="yseLanguage" aria-label="' + esc(text('Lingua')) + '"><option value="it"' + (root.YEI18N?.language !== 'en' ? ' selected' : '') + '>Italiano</option><option value="en"' + (root.YEI18N?.language === 'en' ? ' selected' : '') + '>English</option></select></div>' +
-      '<div class="yse-field"><label for="yseTimezone">' + text('Fuso orario') + '</label><input id="yseTimezone" list="yseTimezones" value="' + esc(timeZone) + '" autocomplete="off" aria-describedby="yseTimezoneErr"><datalist id="yseTimezones">' + zoneList + '</datalist><small class="yse-err" id="yseTimezoneErr" role="alert"></small></div>' +
+      '<div class="yse-f2"><div class="yse-field"><label for="yseLanguage">' + text('Lingua') + '</label><select id="yseLanguage" aria-label="' + esc(text('Lingua')) + '"' + disabled + '><option value="it"' + (root.YEI18N?.language !== 'en' ? ' selected' : '') + '>Italiano</option><option value="en"' + (root.YEI18N?.language === 'en' ? ' selected' : '') + '>English</option></select></div>' +
+      '<div class="yse-field"><label for="yseTimezone">' + text('Fuso orario') + '</label><input id="yseTimezone" list="yseTimezones" value="' + esc(timeZone) + '" autocomplete="off" aria-describedby="yseTimezoneErr"' + disabled + '><datalist id="yseTimezones">' + zoneList + '</datalist><small class="yse-err" id="yseTimezoneErr" role="alert"></small></div>' +
       '<div class="yse-field"><label for="yseCurrency">' + text('Valuta di visualizzazione') + '</label><select id="yseCurrency" disabled aria-label="' + esc(text('Valuta di visualizzazione')) + '"><option value="EUR" selected>EUR – Euro</option></select></div></div>' +
-      '<div class="yse-save-state" id="ysePrefsState" role="status" aria-live="polite">' + text(changed ? 'Modifiche non salvate' : 'Nessuna modifica') + '</div><div class="yse-acts yse-mt"><button type="button" class="yse-btn pr" data-a="save-preferences"' + (changed ? '' : ' disabled') + '>' + text('Salva modifiche') + '</button><button type="button" class="yse-btn" data-a="cancel-preferences"' + (changed ? '' : ' disabled') + '>' + text('Annulla') + '</button></div></div>' +
-      '<div class="yse-card"><h3>' + text('Notifiche email') + '</h3><div class="yse-sub">' + text('Queste notifiche non vengono inviate via email dal sistema.') + '</div>' + notifications + '</div></div>' +
+      '<div class="yse-save-state" id="ysePrefsState" role="status" aria-live="polite">' + text(changed ? 'Modifiche non salvate' : 'Nessuna modifica') + '</div><div class="yse-acts yse-mt"><button type="button" class="yse-btn pr" data-a="save-preferences"' + (changed && !st.prefsSaving ? '' : ' disabled') + '>' + text('Salva modifiche') + '</button><button type="button" class="yse-btn" data-a="cancel-preferences"' + (changed && !st.prefsSaving ? '' : ' disabled') + '>' + text('Annulla') + '</button></div></div>' +
+      '<div class="yse-card"><h3>' + text('Notifiche email') + '</h3><div class="yse-sub">' + text('Scegli quali email vuoi ricevere. Le email verranno inviate appena il servizio di posta sarà attivo.') + '</div>' + notifications + '</div></div>' +
       '<div class="yse-col"><div class="yse-card"><h3>' + text('Impostazioni locali') + '</h3><div class="yse-sub">' + text('La lingua segue il selettore IT | EN del sito; il fuso orario viene salvato nel tuo account.') + '</div><p class="yse-m">' + text('La valuta EUR è l’unica valuta di visualizzazione disponibile.') + '</p></div></div></div>';
   }
 
@@ -323,24 +335,26 @@
 
   // ---- Dati ----
   async function loadUser() {
-    const my = st;
+    const my = st, request = ++st.userLoadSeq;
     try {
       const r = await ctx.sb.auth.getUser();
       if (r.error) throw r.error;
-      if (my !== st) return;
+      if (my !== st || request !== st.userLoadSeq) return;
+      if (!r.data?.user) throw new Error('Utente non disponibile');
       st.user = r.data.user; ctx.setUser(r.data.user);
       st.kyc = root.YEKyc?.status?.() || null;
-      st.preferences = { timeZone: r.data.user?.user_metadata?.ye_preferences?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' };
-      st.prefsDraft = { timeZone: st.preferences.timeZone };
+      st.preferences = { timeZone: r.data.user?.user_metadata?.ye_preferences?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', notify: notificationPrefs(r.data.user?.user_metadata?.notify_prefs) };
+      st.prefsDraft = { timeZone: st.preferences.timeZone, notify: { ...st.preferences.notify } };
       st.profileDirty = false;
       st.prefsDirty = false;
+      st.userState = 'ok';
     } catch (e) {
-      if (my !== st) return;
+      if (my !== st || request !== st.userLoadSeq) return;
       console.warn('Dati utente non aggiornati', e);
       toast('Dati del conto non aggiornati: ' + (e.message || 'riprova più tardi'));
+      st.userState = 'err';
     }
-    st.userState = 'ok';
-    if (st.tab === 'pro') { const b = $('ysePanes'); if (b) b.dataset.loaded = '0'; }
+    if (st.tab === 'pro' || st.tab === 'pre') { const b = $('ysePanes'); if (b) b.dataset.loaded = '0'; }
     render();
   }
   async function loadFactors() {
@@ -520,34 +534,52 @@
     } finally { btn.disabled = false; }
   }
 
+  function updatePreferencesState() {
+    st.prefsDirty = st.prefsDraft.timeZone !== st.preferences.timeZone ||
+      NOTIFICATIONS.some(([key]) => st.prefsDraft.notify[key] !== st.preferences.notify[key]);
+    const state = $('ysePrefsState'), save = document.querySelector('[data-a="save-preferences"]'), cancel = document.querySelector('[data-a="cancel-preferences"]');
+    if (state) state.textContent = text(st.prefsDirty ? 'Modifiche non salvate' : 'Nessuna modifica');
+    if (save) save.disabled = !st.prefsDirty || st.prefsSaving;
+    if (cancel) cancel.disabled = !st.prefsDirty || st.prefsSaving;
+  }
   function bindPreferencesForm() {
     const timezone = $('yseTimezone');
     if (!timezone) return;
-    const initial = st.preferences?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     timezone.addEventListener('input', () => {
-      st.prefsDraft = { timeZone: timezone.value.trim() };
-      st.prefsDirty = st.prefsDraft.timeZone !== initial;
-      const state = $('ysePrefsState'), save = document.querySelector('[data-a="save-preferences"]'), cancel = document.querySelector('[data-a="cancel-preferences"]');
-      if (state) state.textContent = text(st.prefsDirty ? 'Modifiche non salvate' : 'Nessuna modifica');
-      if (save) save.disabled = !st.prefsDirty;
-      if (cancel) cancel.disabled = !st.prefsDirty;
+      st.prefsDraft.timeZone = timezone.value.trim();
+      updatePreferencesState();
     });
     $('yseLanguage')?.addEventListener('change', event => root.YEI18N?.setLanguage(event.target.value));
   }
-  async function savePreferences(btn) {
+  async function savePreferences() {
     const timezone = $('yseTimezone')?.value.trim();
     const err = $('yseTimezoneErr');
     try { new Intl.DateTimeFormat(undefined, { timeZone: timezone }); }
     catch (e) { if (err) err.textContent = text('Inserisci un fuso orario valido.'); $('yseTimezone')?.focus(); return; }
-    btn.disabled = true;
+    const my = st;
+    const notify = { ...st.prefsDraft.notify };
+    st.prefsSaving = true;
+    const box = $('ysePanes'); if (box) box.dataset.loaded = '0';
+    render();
     try {
-      const r = await ctx.sb.auth.updateUser({ data: { ye_preferences: { timeZone: timezone, currency: 'EUR' } } });
+      const r = await ctx.sb.auth.updateUser({ data: {
+        ye_preferences: { ...user().user_metadata?.ye_preferences, timeZone: timezone, currency: 'EUR' },
+        notify_prefs: { ...user().user_metadata?.notify_prefs, ...notify }
+      } });
       if (r.error) throw r.error;
-      if (r.data?.user) { st.user = r.data.user; ctx.setUser(r.data.user); }
-      st.preferences = { timeZone: timezone }; st.prefsDraft = { timeZone: timezone }; st.prefsDirty = false;
-      toast(text('Modifiche salvate')); render();
-    } catch (e) { toast(text('Preferenze non salvate:') + ' ' + (e.message || text('riprova più tardi'))); }
-    finally { btn.disabled = false; }
+      if (my !== st) return;
+      if (!r.data?.user) throw new Error('Utente non disponibile');
+      st.user = r.data.user; ctx.setUser(r.data.user);
+      st.preferences = { timeZone: timezone, notify }; st.prefsDraft = { timeZone: timezone, notify: { ...notify } };
+      st.prefsSaving = false; st.prefsDirty = false;
+      toast(text('Preferenze salvate')); render();
+    } catch (e) {
+      if (my !== st) return;
+      st.prefsSaving = false; st.prefsDirty = true;
+      toast(text('Preferenze non salvate:') + ' ' + (e.message || text('riprova più tardi')));
+      const box = $('ysePanes'); if (box) box.dataset.loaded = '0';
+      render();
+    }
   }
   async function downloadData(btn) {
     btn.disabled = true;
@@ -634,11 +666,23 @@
     host.addEventListener('click', async e => {
       const t = e.target.closest('button');
       if (!t || !st) return;
+      if (st.prefsSaving) return;
       if (t.dataset.tab) {
+        if (st.tab === t.dataset.tab) return;
         if ((st.profileDirty || st.prefsDirty) && !await confirmModal('Modifiche non salvate', 'Vuoi abbandonare le modifiche non salvate?', 'Abbandona', 'dg')) return;
         st.profileDirty = false; st.prefsDirty = false;
-        st.prefsDraft = { timeZone: st.preferences?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' };
-        st.tab = t.dataset.tab; render(); return;
+        if (st.preferences.notify) st.prefsDraft = { timeZone: st.preferences.timeZone, notify: { ...st.preferences.notify } };
+        st.tab = t.dataset.tab;
+        if (st.tab === 'pre') { st.userState = 'loading'; render(); loadUser(); }
+        else render();
+        return;
+      }
+      if (t.dataset.notify && Object.hasOwn(st.prefsDraft.notify, t.dataset.notify)) {
+        const key = t.dataset.notify;
+        st.prefsDraft.notify[key] = !st.prefsDraft.notify[key];
+        t.setAttribute('aria-checked', String(st.prefsDraft.notify[key]));
+        updatePreferencesState();
+        return;
       }
       const a = t.dataset.a;
       if (a === 'password') ctx.passwordReset();
@@ -650,8 +694,9 @@
       else if (a === 'save-profile') saveProfile(t);
       else if (a === 'cancel-profile') { st.profileDirty = false; render(); }
       else if (a === 'change-email') changeEmail();
-      else if (a === 'save-preferences') savePreferences(t);
-      else if (a === 'cancel-preferences') { st.prefsDirty = false; st.prefsDraft = { timeZone: st.preferences.timeZone }; render(); }
+      else if (a === 'save-preferences') savePreferences();
+      else if (a === 'cancel-preferences') { st.prefsDirty = false; st.prefsDraft = { timeZone: st.preferences.timeZone, notify: { ...st.preferences.notify } }; render(); }
+      else if (a === 'reload-preferences') { st.userState = 'loading'; render(); loadUser(); }
       else if (a === 'kyc') { if (ctx.openKyc) ctx.openKyc(); }
       else if (a === 'download-data') downloadData(t);
       else if (a === 'close-account') closeAccount();
@@ -675,7 +720,7 @@
   const languageChanged = () => {
     if (!st) return;
     const form = $('yseProfile'), values = st.profileDirty && form ? profileValues(form) : null;
-    const timezone = st.prefsDirty ? $('yseTimezone')?.value : null;
+    const prefsDirty = st.prefsDirty;
     st.profileDirty = false; st.prefsDirty = false;
     render();
     if (values) {
@@ -688,17 +733,14 @@
         updateProfileState();
       }
     }
-    if (timezone != null) {
-      const input = $('yseTimezone');
-      if (input) { input.value = timezone; input.dispatchEvent(new Event('input', { bubbles: true })); }
-    }
+    if (prefsDirty && st.tab === 'pre') updatePreferencesState();
   };
 
   function mount() {
     unmount();
     const host = $('yse');
     if (!host || !ctx || !ctx.sb) return;
-    st = { tab: 'sec', user: null, userState: 'loading', kyc: null, preferences: {}, prefsDraft: {}, profileDirty: false, prefsDirty: false, factors: { state: 'loading', verified: [], pending: [] } };
+    st = { tab: 'sec', user: null, userState: 'loading', userLoadSeq: 0, kyc: null, preferences: {}, prefsDraft: {}, profileDirty: false, prefsDirty: false, prefsSaving: false, factors: { state: 'loading', verified: [], pending: [] } };
     bind(host);
     window.addEventListener('beforeunload', beforeUnload);
     window.addEventListener('ye:kycstatuschange', kycChanged);

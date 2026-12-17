@@ -45,5 +45,14 @@ eq(S.phoneParts('+447911123456'), { prefix: '+44', number: '7911123456' }, 'pref
 eq([S.phoneIsValid('123456'), S.phoneIsValid('123456789012'), S.phoneIsValid('12345'), S.phoneIsValid('1234567890123'), S.phoneIsValid('123-456')], [true, true, false, false, false], 'validazione telefono solo cifre');
 eq(S.completeness([true, true, false, false, false]), 40, 'percentuale profilo');
 
+eq(S.notificationPrefs(), {
+  operations_completed: true, deposit_details_ready: true, identity_verification_result: true,
+  new_device_sign_in: true, news: false
+}, 'preferenze email predefinite');
+eq(S.notificationPrefs({ operations_completed: false, news: true, deposit_details_ready: 'false' }), {
+  operations_completed: false, deposit_details_ready: true, identity_verification_result: true,
+  new_device_sign_in: true, news: true
+}, 'preferenze salvate e valori parziali o non validi');
+
 console.log(failed ? failed + ' test falliti' : 'Tutti i test superati');
 process.exit(failed ? 1 : 0);

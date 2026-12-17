@@ -18,6 +18,14 @@
 #appScreen .yse-ic.sm{width:30px;height:30px}
 #appScreen .yse-tx{flex:1;min-width:0}
 #appScreen .yse-tx b{display:block}
+#appScreen .yse-row.yse-notification>.yse-tx{flex:1 1 0;min-width:0}
+#appScreen .yse-notification .yse-tx b{overflow-wrap:anywhere}
+#appScreen .yse button.yse-switch{position:relative;display:block;flex:none;width:46px;height:26px;min-height:0;padding:0;margin:0;border:1px solid var(--yse-line);border-radius:99px;background:rgba(255,255,255,.12);box-shadow:none;cursor:pointer}
+#appScreen .yse button.yse-switch span{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#cfe9dc;transition:transform .2s}
+#appScreen .yse button.yse-switch[aria-checked="true"]{background:linear-gradient(135deg,var(--yse-g),var(--yse-g2))}
+#appScreen .yse button.yse-switch[aria-checked="true"] span{transform:translateX(20px);background:#03140d}
+#appScreen .yse button.yse-switch:focus-visible{outline:2px solid var(--yse-g);outline-offset:3px}
+#appScreen .yse button.yse-switch:disabled{opacity:.55;cursor:wait}
 #appScreen .yse-tx small,#appScreen .yse-m{color:var(--yse-m);overflow-wrap:anywhere}
 #appScreen .yse-tx small{display:block}
 #appScreen .yse-btn,.yse-modal .yse-btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--yse-line);background:rgba(255,255,255,.03);color:var(--yse-t);padding:8px 14px;border-radius:11px;font:700 14px/1.3 "DM Sans",system-ui,sans-serif;cursor:pointer;white-space:nowrap;text-decoration:none;box-shadow:none;width:auto;margin:0;min-height:0;text-transform:none;letter-spacing:0}
@@ -111,4 +119,4 @@
  #appScreen .yse-ring{width:110px;height:110px}
  #appScreen .yse-ring svg{width:110px;height:110px}
 }
-@media(prefers-reduced-motion:reduce){#appScreen .yse-sk{animation:none}#appScreen .yse-ring circle+circle{transition:none}}
+@media(prefers-reduced-motion:reduce){#appScreen .yse-sk{animation:none}#appScreen .yse-ring circle+circle,#appScreen .yse button.yse-switch span{transition:none}}
