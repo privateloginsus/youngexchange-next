@@ -1419,7 +1419,20 @@ async function yeAdmAssignIban(clientId,clientLabel,f){
   toast('IBAN salvato: il cliente lo vede subito nel pulsante Deposita.');yeAdmDirCache=null;return true;
  }catch(err){adminErr(err);return false}
 }
-async function yeAdmAssignWallet(clientId,clientLabel,f){
+// Errori del database sul salvataggio wallet → messaggio tradotto; known=false solo per errori non riconosciuti.
+function yeAdmWalletErrorMessage(err,network){
+ const t=(k,v)=>window.YEI18N?YEI18N.t(k,v):k;
+ const raw=[err?.message,err?.details,err?.hint].filter(Boolean).join(' '),code=String(err?.code||''),status=Number(err?.status)||0;
+ if(/già assegnato a un altro cliente/i.test(raw))return {known:true,text:t('adminWalletAddressTaken')};
+ if(/ccw_formato_indirizzo|client_crypto_wallets_address_format/i.test(raw)){
+  const hint=network==='TRC20'?t('adminWalletHintTRC20'):network==='BTC'?t('adminWalletHintBTC'):['ETH','ERC20','BEP20'].includes(network)?t('adminWalletHintEVM',{network}):[t('adminWalletHintTRC20'),t('adminWalletHintEVM',{network:'ERC20/BEP20/ETH'}),t('adminWalletHintBTC')].join('; ');
+  return {known:true,text:t('adminWalletAddressInvalid',{hint})};
+ }
+ if(/ccw_asset_rete|client_crypto_wallets_asset_network/i.test(raw))return {known:true,text:t('adminWalletNetworkInvalid')};
+ if(code==='42501'||status===401||status===403||/permission denied|row-level security|permesso negato|non autorizzat|amministratore non riconosciut|not (an )?admin/i.test(raw))return {known:true,text:t('adminPermissionDenied')};
+ return {known:false,text:t('genericDatabaseError')};
+}
+async function yeAdmAssignWallet(clientId,clientLabel,f,form){
  if(!clientId){toast('Seleziona un cliente.');return false}
  const asset=f.asset,network=f.network;
  if(!network){toast('Seleziona la rete per '+asset+' (ERC20, TRC20 o BEP20): è obbligatoria.');return false}
@@ -1430,7 +1443,13 @@ async function yeAdmAssignWallet(clientId,clientLabel,f){
   const ins=await sb.from('client_crypto_wallets').insert({client_id:clientId,asset,network,address,memo:String(f.memo||'').trim()||null,note:String(f.note||'').trim()||null});
   if(ins.error)throw ins.error;
   toast('Wallet salvato: il cliente lo vede subito nel pulsante Deposita.');yeAdmDirCache=null;return true;
- }catch(err){adminErr(err);return false}
+ }catch(err){
+  const m=yeAdmWalletErrorMessage(err,network);
+  if(!m.known)console.error('[YoungExchange Platinum] Assegna wallet: errore non riconosciuto:',err?.message||String(err),err);
+  const box=form?.querySelector('[data-yeadm-wallet-err]');
+  if(box){box.textContent=m.text;box.hidden=false}
+  toast(m.text);return false;
+ }
 }
 // Finestre "Assegna IBAN" e "Assegna wallet": usate dalla scheda cliente e dalle richieste di deposito.
 function yeAdmIbanDialog({clientId,label,email,opener,onDone}){
@@ -1438,8 +1457,8 @@ function yeAdmIbanDialog({clientId,label,email,opener,onDone}){
   onOk:async form=>{const v=n=>form.elements[n].value;if(await yeAdmAssignIban(clientId,email||label,{iban:v('iban'),intestatario:v('intestatario'),banca:v('banca'),causale:v('causale')})){if(onDone)await onDone();return}return false}});
 }
 function yeAdmWalletDialog({clientId,label,email,opener,onDone,asset}){
- const d=yeAdmDialog({opener,title:'Assegna wallet · '+label,ok:'Salva wallet',html:'<p class="small">Un nuovo indirizzo per la stessa valuta e rete disattiva il precedente; nessun wallet viene cancellato.</p><label for="yeAdmWa">Valuta</label><select id="yeAdmWa" name="asset">'+yeCryptoWalletOptions()+'</select><label for="yeAdmWn">Rete</label><select id="yeAdmWn" name="network"></select><label for="yeAdmWi">Indirizzo</label><input id="yeAdmWi" name="address" required maxlength="100" autocomplete="off"><label for="yeAdmWm">Memo / tag (facoltativo)</label><input id="yeAdmWm" name="memo" maxlength="100" autocomplete="off"><label for="yeAdmWo">Note</label><input id="yeAdmWo" name="note" maxlength="200" placeholder="Note interne (facoltative)" autocomplete="off">',
-  onOk:async form=>{const v=n=>form.elements[n].value;if(await yeAdmAssignWallet(clientId,email||label,{asset:v('asset'),network:v('network'),address:v('address'),memo:v('memo'),note:v('note')})){if(onDone)await onDone();return}return false}});
+ const d=yeAdmDialog({opener,title:'Assegna wallet · '+label,ok:'Salva wallet',html:'<p class="small">Un nuovo indirizzo per la stessa valuta e rete disattiva il precedente; nessun wallet viene cancellato.</p><label for="yeAdmWa">Valuta</label><select id="yeAdmWa" name="asset">'+yeCryptoWalletOptions()+'</select><label for="yeAdmWn">Rete</label><select id="yeAdmWn" name="network"></select><label for="yeAdmWi">Indirizzo</label><input id="yeAdmWi" name="address" required maxlength="100" autocomplete="off"><label for="yeAdmWm">Memo / tag (facoltativo)</label><input id="yeAdmWm" name="memo" maxlength="100" autocomplete="off"><label for="yeAdmWo">Note</label><input id="yeAdmWo" name="note" maxlength="200" placeholder="Note interne (facoltative)" autocomplete="off"><div class="yeadm-alert" role="alert" data-yeadm-wallet-err data-ye-i18n-manual hidden></div>',
+  onOk:async form=>{const v=n=>form.elements[n].value;const box=form.querySelector('[data-yeadm-wallet-err]');if(box){box.hidden=true;box.textContent=''}if(await yeAdmAssignWallet(clientId,email||label,{asset:v('asset'),network:v('network'),address:v('address'),memo:v('memo'),note:v('note')},form)){if(onDone)await onDone();return}return false}});
  if(d){if(asset&&CRYPTO_NETWORKS[asset])d.form.elements.asset.value=asset;yeAdmBindNetwork(d.form)}
  return d;
 }

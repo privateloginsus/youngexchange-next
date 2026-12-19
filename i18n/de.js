@@ -47,6 +47,13 @@ window.YE_TRANSLATIONS_DE = {
   deposit: 'Einzahlung', withdraw: 'Auszahlung', transfer: 'Überweisung', convert: 'Umtauschen',
   requiredKyc: 'Identitätsprüfung erforderlich',
   genericDatabaseError: 'Der Vorgang konnte nicht abgeschlossen werden. Bitte versuchen Sie es später erneut.',
+  adminWalletAddressTaken: 'Diese Adresse ist bereits einem anderen Kunden zugewiesen. Verwenden Sie eine andere Adresse.',
+  adminWalletAddressInvalid: 'Ungültige Adresse für das ausgewählte Netzwerk. Erwartetes Format: {hint}.',
+  adminWalletHintTRC20: 'TRC20: beginnt mit T, 34 Zeichen',
+  adminWalletHintEVM: '{network}: 0x + 40 Zeichen',
+  adminWalletHintBTC: 'BTC: bc1… oder 1…/3…',
+  adminWalletNetworkInvalid: 'Das gewählte Netzwerk ist für diese Währung nicht gültig.',
+  adminPermissionDenied: 'Sie haben keine Berechtigung für diesen Vorgang.',
   documentItalianOnly: 'Dieses Dokument ist nur auf Italienisch verfügbar.',
   sourceMap: {
     'Modalità grafico': 'Diagrammstil', 'Aggiornamento': 'Aktualisierung', 'Mercato aperto': 'Markt geöffnet',
