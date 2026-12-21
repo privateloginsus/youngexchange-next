@@ -1,0 +1,53 @@
+/* Verifica del dispositivo (ye-dispositivo.js) – grafica da anteprima-verifica-dispositivo.html */
+html.yedv-lock,html.yedv-lock body{overflow:hidden}
+.yedv{--yedv-p:#08140f;--yedv-p2:#0b1c15;--yedv-line:rgba(60,200,140,.16);--yedv-t:#eafaf2;--yedv-m:#8fb3a2;--yedv-g:#27e59a;--yedv-g2:#14b87a;--yedv-r:#ff6b6b;
+ position:fixed;inset:0;z-index:2147483000;overflow-y:auto;display:grid;place-items:center;padding:20px 16px;
+ background:radial-gradient(1000px 600px at 80% -10%,rgba(39,229,154,.12),transparent),#030b09;color:var(--yedv-t);font:14px/1.5 "DM Sans",system-ui,sans-serif;text-align:left}
+.yedv *,.yedv *::before,.yedv *::after{box-sizing:border-box}
+.yedv-box{width:100%;max-width:450px;background:linear-gradient(160deg,var(--yedv-p2),var(--yedv-p));border:1px solid var(--yedv-line);border-radius:22px;padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.yedv-brand{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+.yedv-bl{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px}
+.yedv-logo{width:36px;height:36px;border-radius:50%;border:2px solid var(--yedv-g);display:grid;place-items:center;color:var(--yedv-g);font-weight:800}
+.yedv-out{background:none;border:0;color:var(--yedv-m);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline;padding:6px}
+.yedv-steps{display:flex;gap:6px;margin-bottom:18px}
+.yedv-steps i{flex:1;height:5px;border-radius:9px;background:rgba(255,255,255,.1)}
+.yedv-steps i.on{background:var(--yedv-g)}
+.yedv-steps i.cur{background:linear-gradient(90deg,var(--yedv-g),rgba(255,255,255,.1))}
+.yedv-kick{font-size:11px;letter-spacing:.14em;color:var(--yedv-g);font-weight:700;text-transform:uppercase}
+.yedv h1{margin:4px 0 6px;font-size:22px;line-height:1.25;color:var(--yedv-t)}
+.yedv-sub{color:var(--yedv-m);margin:0 0 16px}
+.yedv-sub b{color:var(--yedv-t)}
+.yedv-codes{display:flex;gap:8px;justify-content:center;margin:6px 0}
+.yedv-codes input{width:clamp(38px,11.5vw,46px);height:54px;text-align:center;font-size:22px;font-weight:700;background:rgba(255,255,255,.04);border:1px solid var(--yedv-line);border-radius:12px;color:var(--yedv-t);font-family:inherit;padding:0;caret-color:var(--yedv-g)}
+.yedv-codes input:focus{outline:0;border-color:var(--yedv-g);box-shadow:0 0 0 3px rgba(39,229,154,.18)}
+.yedv-codes.bad input{border-color:var(--yedv-r)}
+.yedv label{display:block;font-size:12px;color:var(--yedv-m);margin:12px 0 5px;font-weight:600}
+.yedv-ph{display:flex;gap:8px}
+.yedv-ph select,.yedv-ph input{background:rgba(255,255,255,.04);border:1px solid var(--yedv-line);border-radius:12px;color:var(--yedv-t);padding:12px;font:inherit;min-height:46px}
+.yedv-ph select{width:112px;background:#0b1c15}
+.yedv-ph input{flex:1;min-width:0}
+.yedv-ph select:focus,.yedv-ph input:focus{outline:0;border-color:var(--yedv-g)}
+.yedv-er{color:var(--yedv-r);font-size:12px;min-height:18px;margin:8px 0 0;text-align:center}
+.yedv-er:empty{min-height:0;margin:0}
+.yedv-info{color:var(--yedv-m);font-size:12px;margin:6px 0 0;text-align:center}
+.yedv-info:empty{display:none}
+.yedv-btn{width:100%;margin-top:12px;border:0;border-radius:13px;padding:13px;font:inherit;font-weight:800;font-size:15px;cursor:pointer;background:linear-gradient(135deg,var(--yedv-g),var(--yedv-g2));color:#03140d}
+.yedv-btn:disabled{opacity:.4;cursor:not-allowed}
+.yedv-btn:focus-visible,.yedv-lnk:focus-visible,.yedv-out:focus-visible{outline:2px solid var(--yedv-g);outline-offset:2px}
+.yedv-lnk{background:none;border:0;color:var(--yedv-g);font:inherit;font-weight:700;cursor:pointer;padding:6px}
+.yedv-lnk:disabled{color:var(--yedv-m);cursor:default}
+.yedv-row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:13px;color:var(--yedv-m)}
+.yedv .yedv-chk{display:flex;gap:8px;align-items:center;margin-top:14px;font-size:13px;color:var(--yedv-t);font-weight:400;cursor:pointer}
+.yedv-chk input{accent-color:#27e59a;width:17px;height:17px;margin:0;flex:none}
+.yedv-ic{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;font-size:28px;margin:6px auto 14px;background:rgba(39,229,154,.12);color:var(--yedv-g)}
+.yedv-ic.warn{background:rgba(255,107,107,.12);color:var(--yedv-r)}
+.yedv-c{text-align:center}
+.yedv-spin{display:block;width:34px;height:34px;margin:10px auto 16px;border-radius:50%;border:3px solid rgba(255,255,255,.12);border-top-color:var(--yedv-g);animation:yedv-rot .9s linear infinite}
+@keyframes yedv-rot{to{transform:rotate(360deg)}}
+.yedv-note{margin:16px 0 0;padding-top:12px;border-top:1px solid var(--yedv-line);font-size:12px;color:var(--yedv-m)}
+@media (max-width:380px){.yedv-box{padding:20px 16px}.yedv-codes{gap:6px}.yedv-ph{flex-direction:column}.yedv-ph select{width:100%}}
+@media (prefers-reduced-motion:reduce){.yedv-spin{animation:none}}
+/* Scheda Sicurezza: elenco dei dispositivi fidati */
+.yedv-devs{list-style:none;margin:0;padding:0}
+.yse .yse-dot.off,.yse-ev .yse-dot.off{background:rgba(255,255,255,.25);box-shadow:none}
+.yse-h4{margin:16px 0 2px;font-size:13px;font-weight:700;color:#8fb3a2;letter-spacing:.02em}

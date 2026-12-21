@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /reset-password.html
 
 Sitemap: https://youngexchange.eu/sitemap.xml

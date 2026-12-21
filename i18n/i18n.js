@@ -199,6 +199,7 @@
     const message = String(value?.message || value || '').trim();
     if (!message) return t('genericDatabaseError');
     if (/verifica kyc richiesta/i.test(message)) return t('requiredKyc');
+    if (/verifica del dispositivo richiesta/i.test(message)) return t('dvRequired');
     for (const [source] of substitutions) {
       if (message.toLowerCase() === source.toLowerCase()) return substitute(source);
     }

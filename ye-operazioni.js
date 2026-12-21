@@ -63,6 +63,8 @@
     const m = e && typeof e.message === 'string' ? e.message : String(e ?? '');
     // Il database blocca l'operazione per verifica KYC mancante: si apre la pagina di verifica (ye-kyc.js).
     if (root.YEKyc && typeof root.YEKyc.onKycError === 'function' && /verifica kyc richiesta/i.test(m)) root.YEKyc.onKycError();
+    // Dispositivo non verificato: si riapre la verifica sopra la finestra, che resta aperta con i dati (ye-dispositivo.js).
+    if (root.YEDevice && typeof root.YEDevice.onDeviceError === 'function' && /verifica del dispositivo richiesta/i.test(m)) root.YEDevice.onDeviceError();
     const message = m.replace(/^[a-z_]+:\s*/i, '').trim() || 'Operazione non riuscita.';
     return root.YEI18N && typeof root.YEI18N.error === 'function' ? root.YEI18N.error(message) : message;
   }

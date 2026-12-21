@@ -12,4 +12,8 @@ Il file [invite-user.html](invite-user.html) è il template YoungExchange per le
 
 **Nota:** il deploy della Edge Function non aggiorna automaticamente i template di Supabase Auth. Il template HTML presente nel repository non risulta attivo finché non viene installato nel Dashboard.
 
+## Reimpostazione password
+
+Il sito chiama `resetPasswordForEmail` con `redirectTo` = `window.location.origin + '/reset-password.html'`. In Authentication → URL Configuration aggiungere tra gli URL di redirect autorizzati `https://youngexchange.eu/reset-password.html` (e, per lo sviluppo, l'indirizzo locale usato, ad esempio `http://localhost:8000/reset-password.html`). Il template **Reset password** può restare quello predefinito (`{{ .ConfirmationURL }}`).
+
 Non modificare saldi, registrazioni contabili o operazioni finanziarie durante il collaudo.

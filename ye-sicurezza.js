@@ -247,6 +247,7 @@
       '</div><div class="yse-col">' +
       '<div class="yse-card"><h3>Dispositivi e sessioni</h3><div class="yse-sub">Dove il tuo conto è attualmente aperto</div>' +
       '<div class="yse-ev"><span class="yse-dot"></span><div class="yse-tx"><b>Questo dispositivo</b><small>' + esc(dev ? dev + ' · adesso' : 'adesso') + '</small></div><span class="yse-pill ok">Attuale</span></div>' +
+      (root.YEDevice ? '<h4 class="yse-h4">' + esc(root.YEI18N ? root.YEI18N.t('dvTrustedTitle') : 'Dispositivi fidati') + '</h4><div id="yseDevices" data-ye-i18n-manual></div>' : '') +
       '<div class="yse-mt"><button type="button" class="yse-btn dg" data-a="others">Esci da tutti gli altri dispositivi</button></div></div>' +
       (st.userState === 'loading' ? '<div class="yse-card">' + sk('140px', '18px') + '<div class="yse-ev">' + sk('100%', '30px') + '</div></div>'
         : last ? '<div class="yse-card"><h3>Accessi recenti</h3><div class="yse-sub">Controlla che li riconosci tutti</div><div class="yse-ev"><div class="yse-ic sm" aria-hidden="true">✓</div><div class="yse-tx"><b>Accesso riuscito</b></div><small class="yse-m">' + esc(last) + '</small></div></div>' : '') +
@@ -382,6 +383,7 @@
     document.querySelectorAll('#yseNav [data-tab]').forEach(b => { const on = b.dataset.tab === st.tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
     if (st.tab === 'pro') bindProfileForm();
     if (st.tab === 'pre') bindPreferencesForm(); else stopClock();
+    if (st.tab === 'sec' && root.YEDevice) root.YEDevice.securityCard($('yseDevices'), { confirm: confirmModal, toast }).catch(() => {});
   }
 
   // ---- Dati ----
@@ -493,14 +495,18 @@
   }
 
   async function signOutOthers(btn) {
-    if (!await confirmModal('Esci da tutti gli altri dispositivi', 'Dove il tuo conto è attualmente aperto', 'Conferma', 'dg')) return;
+    const sub = root.YEDevice && root.YEI18N ? root.YEI18N.t('dvOthersConfirmSub') : 'Dove il tuo conto è attualmente aperto';
+    if (!await confirmModal('Esci da tutti gli altri dispositivi', sub, 'Conferma', 'dg')) return;
     btn.disabled = true;
     try {
+      // Gli altri dispositivi perdono anche la fiducia: al prossimo accesso servono di nuovo i codici.
+      if (root.YEDevice) await root.YEDevice.revokeOthers();
       const r = await ctx.sb.auth.signOut({ scope: 'others' });
       if (r && r.error) throw r.error;
       toast('Disconnesso da tutti gli altri dispositivi');
     } catch (e) { toast('Operazione non riuscita: ' + (e.message || 'riprova più tardi')); }
     finally { btn.disabled = false; }
+    if (st && st.tab === 'sec' && root.YEDevice) root.YEDevice.securityCard($('yseDevices'), { confirm: confirmModal, toast }).catch(() => {});
   }
 
   function profileValues(form) {
