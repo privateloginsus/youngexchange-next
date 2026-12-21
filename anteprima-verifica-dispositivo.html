@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>YoungExchange – Verifica del dispositivo (anteprima)</title>
+<style>
+:root{--bg:#030b09;--p:#08140f;--p2:#0b1c15;--line:rgba(60,200,140,.16);--t:#eafaf2;--m:#8fb3a2;--g:#27e59a;--g2:#14b87a;--r:#ff6b6b;--y:#f5c451}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:20px 16px;background:radial-gradient(1000px 600px at 80% -10%,rgba(39,229,154,.12),transparent),var(--bg);color:var(--t);font:14px/1.5 "DM Sans",system-ui,sans-serif}
+.box{width:100%;max-width:450px;background:linear-gradient(160deg,var(--p2),var(--p));border:1px solid var(--line);border-radius:22px;padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.brand{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}.bl{display:flex;align-items:center;gap:10px;font-weight:800;font-size:18px}.logo{width:36px;height:36px;border-radius:50%;border:2px solid var(--g);display:grid;place-items:center;color:var(--g);font-weight:800}
+.out{background:none;border:0;color:var(--m);font:inherit;font-size:12px;cursor:pointer;text-decoration:underline}
+.steps{display:flex;gap:6px;margin-bottom:18px}.steps i{flex:1;height:5px;border-radius:9px;background:rgba(255,255,255,.1)}.steps i.on{background:var(--g)}.steps i.cur{background:linear-gradient(90deg,var(--g),rgba(255,255,255,.1))}
+.kick{font-size:11px;letter-spacing:.14em;color:var(--g);font-weight:700}h1{margin:4px 0 6px;font-size:22px}.sub{color:var(--m);margin-bottom:16px}
+.codes{display:flex;gap:8px;justify-content:center;margin:6px 0}.codes input{width:46px;height:54px;text-align:center;font-size:22px;font-weight:700;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;color:var(--t);font-family:inherit}.codes input:focus{outline:0;border-color:var(--g)}.codes.bad input{border-color:var(--r)}
+label{display:block;font-size:12px;color:var(--m);margin:12px 0 5px;font-weight:600}
+.ph{display:flex;gap:8px}.ph select,.ph input{background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:12px;color:var(--t);padding:12px;font:inherit}.ph select{width:104px;background:#0b1c15}.ph input{flex:1;min-width:0}
+.er{color:var(--r);font-size:12px;min-height:18px;margin-top:8px;text-align:center}
+.btn{width:100%;margin-top:8px;border:0;border-radius:13px;padding:13px;font:inherit;font-weight:800;font-size:15px;cursor:pointer;background:linear-gradient(135deg,var(--g),var(--g2));color:#03140d}.btn:disabled{opacity:.4;cursor:not-allowed}
+.lnk{background:none;border:0;color:var(--g);font:inherit;font-weight:700;cursor:pointer;padding:6px}.lnk:disabled{color:var(--m);cursor:default}
+.row{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:13px;color:var(--m)}
+.chk{display:flex;gap:8px;align-items:center;margin-top:14px;font-size:13px;color:var(--t)}.chk input{accent-color:#27e59a;width:17px;height:17px}
+.ic{width:60px;height:60px;border-radius:50%;display:grid;place-items:center;font-size:28px;margin:6px auto 14px;background:rgba(39,229,154,.12);color:var(--g)}
+.s{display:none}.s.on{display:block}.c{text-align:center}
+.note{margin-top:16px;padding-top:12px;border-top:1px solid var(--line);font-size:12px;color:var(--m)}
+.sim{margin-top:12px;text-align:center;font-size:12px;color:var(--m)}.sim button{background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--t);border-radius:8px;padding:4px 9px;font:inherit;cursor:pointer;margin:0 2px}
+</style></head><body><div>
+<div class="box">
+ <div class="brand"><div class="bl"><div class="logo">Y</div>YoungExchange</div><button class="out">Esci</button></div>
+ <div class="steps" id="st"><i></i><i></i><i></i></div>
+
+ <div class="s on" id="s0"><div class="kick">PASSAGGIO 1 DI 2 · EMAIL</div><h1>Conferma la tua email</h1><div class="sub">Abbiamo inviato un codice a 6 cifre a <b>a***@esempio.it</b>. Vale 10 minuti.</div>
+  <div class="codes" id="c0"></div><div class="er" id="e0" role="alert"></div>
+  <label class="chk"><input type="checkbox" id="rem" checked> Ricorda questo dispositivo per 30 giorni</label>
+  <button class="btn" id="b0" disabled>Verifica</button>
+  <div class="row"><span>Non hai ricevuto il codice?</span><button class="lnk" id="r0" disabled>Invia di nuovo (45)</button></div></div>
+
+ <div class="s" id="s1"><div class="kick">PASSAGGIO 2 DI 2 · CELLULARE</div><h1>Aggiungi il tuo cellulare</h1><div class="sub">Ti invieremo un SMS con un codice. Il numero resta collegato al tuo conto e non si cambia da solo.</div>
+  <label for="pn">Numero di cellulare</label><div class="ph"><select id="px"><option>+39 IT</option><option>+41 CH</option><option>+33 FR</option><option>+49 DE</option><option>+34 ES</option><option>+44 UK</option><option>+1 US/CA</option></select><input id="pn" inputmode="tel" placeholder="333 123 4567" autocomplete="tel-national"></div>
+  <div class="er" id="e1" role="alert"></div><button class="btn" id="b1" disabled>Invia il codice SMS</button></div>
+
+ <div class="s" id="s2"><div class="kick">PASSAGGIO 2 DI 2 · CELLULARE</div><h1>Inserisci il codice SMS</h1><div class="sub">Codice inviato a <b id="to">+39 ••• •••567</b>. Vale 5 minuti.</div>
+  <div class="codes" id="c2"></div><div class="er" id="e2" role="alert"></div><button class="btn" id="b2" disabled>Conferma</button>
+  <div class="row"><button class="lnk" id="ch">Cambia numero</button><button class="lnk" id="r2" disabled>Invia di nuovo (45)</button></div></div>
+
+ <div class="s c" id="s3"><div class="ic">✓</div><h1>Dispositivo verificato</h1><div class="sub">Da ora puoi usare il tuo conto da questo dispositivo per 30 giorni.</div><button class="btn" id="go">Vai al conto</button></div>
+ <div class="note">YoungExchange non ti chiede mai questi codici per telefono, email o chat. Se non sei stato tu a chiederli, cambia la password.</div>
+</div>
+<div class="sim">Prova: codice corretto <b>123456</b> · <button id="x1">Codice sbagliato</button> <button id="x2">Salta a SMS</button> <button id="x3">Ricomincia</button></div></div>
+<script>
+const $=i=>document.getElementById(i);let cur=0,t0,t2;
+function mk(id,btn,err){const w=$(id);w.innerHTML='';const ins=[];for(let i=0;i<6;i++){const x=document.createElement('input');x.maxLength=1;x.inputMode='numeric';x.autocomplete=i?'off':'one-time-code';x.setAttribute('aria-label','Cifra '+(i+1));w.appendChild(x);ins.push(x);
+  x.oninput=()=>{x.value=x.value.replace(/\D/g,'');w.classList.remove('bad');$(err).textContent='';if(x.value&&ins[i+1])ins[i+1].focus();$(btn).disabled=ins.some(a=>!a.value)};
+  x.onkeydown=e=>{if(e.key==='Backspace'&&!x.value&&ins[i-1])ins[i-1].focus()};
+  x.onpaste=e=>{const d=(e.clipboardData.getData('text')||'').replace(/\D/g,'').slice(0,6);if(d.length>1){e.preventDefault();d.split('').forEach((c,k)=>ins[k].value=c);ins[Math.min(d.length,5)].focus();$(btn).disabled=d.length<6}}}
+  w.val=()=>ins.map(a=>a.value).join('');w.clear=()=>ins.forEach(a=>a.value='');return w}
+const C0=mk('c0','b0','e0'),C2=mk('c2','b2','e2');
+function show(n){cur=n;[0,1,2,3].forEach(i=>$('s'+i).classList.toggle('on',i===n));const f=[1,2,2,3][n];document.querySelectorAll('#st i').forEach((x,i)=>{x.className=i<f-(n===3?0:1)?'on':i===f-(n===3?1:1)&&n!==3?'cur':n===3?'on':''})}
+function timer(btn,which){let s=45;btn.disabled=true;clearInterval(which==0?t0:t2);const id=setInterval(()=>{s--;btn.textContent='Invia di nuovo ('+s+')';if(s<=0){clearInterval(id);btn.disabled=false;btn.textContent='Invia di nuovo'}},1000);which==0?t0=id:t2=id;btn.textContent='Invia di nuovo (45)'}
+function bad(C,err,msg){C.classList.add('bad');$(err).textContent=msg}
+$('b0').onclick=()=>{if(C0.val()==='123456')show(1);else bad(C0,'e0','Codice non corretto. Ti restano 4 tentativi.')};
+$('pn').oninput=()=>{$('b1').disabled=$('pn').value.replace(/\D/g,'').length<7;$('e1').textContent=''};
+$('b1').onclick=()=>{if($('pn').value.replace(/\D/g,'').length<7){$('e1').textContent='Numero non valido.';return}$('to').textContent=$('px').value.split(' ')[0]+' ••• •••'+$('pn').value.replace(/\D/g,'').slice(-3);show(2);timer($('r2'),2)};
+$('b2').onclick=()=>{if(C2.val()==='123456')show(3);else bad(C2,'e2','Codice non corretto. Ti restano 4 tentativi.')};
+$('ch').onclick=()=>show(1);$('r0').onclick=()=>timer($('r0'),0);$('r2').onclick=()=>timer($('r2'),2);
+$('x1').onclick=()=>{const C=cur===2?C2:C0;'000000'.split('').forEach((c,i)=>C.children[i].value=c);(cur===2?$('b2'):$('b0')).disabled=false;(cur===2?$('b2'):$('b0')).click()};
+$('x2').onclick=()=>show(1);$('x3').onclick=()=>{C0.clear();C2.clear();$('b0').disabled=$('b2').disabled=true;show(0);timer($('r0'),0)};
+$('go').onclick=()=>alert('Si apre il conto');
+timer($('r0'),0);show(0);
+</script></body></html>
