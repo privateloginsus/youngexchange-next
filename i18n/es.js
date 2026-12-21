@@ -140,6 +140,8 @@ window.YE_TRANSLATIONS_ES = {
   dvErrSendFailed: "No hemos podido enviar el código: inténtalo de nuevo.",
   dvErrDisabled: "La verificación del dispositivo no está activa.",
   dvErrStatus: "No podemos comprobar este dispositivo. Revisa la conexión e inténtalo de nuevo.",
+  dvErrUnauthorized: "El servidor no ha reconocido tu sesión: sal y vuelve a acceder.",
+  dvErrNetwork: "No se puede contactar con el servicio de verificación: revisa la conexión e inténtalo de nuevo.",
   dvErrGeneric: "Algo ha ido mal: inténtalo de nuevo en breve.",
   dvActionFailed: "No se ha podido completar la operación, inténtalo de nuevo.",
   dvPhoneLinked: "Móvil para los códigos",

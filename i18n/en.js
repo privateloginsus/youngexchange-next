@@ -204,6 +204,8 @@ window.YE_TRANSLATIONS_EN = {
   dvErrSendFailed: "We couldn’t send the code: try again.",
   dvErrDisabled: "Device verification is not active.",
   dvErrStatus: "We can’t check this device. Check your connection and try again.",
+  dvErrUnauthorized: "The server didn’t recognise your session: sign out and sign in again.",
+  dvErrNetwork: "The verification service can’t be reached: check your connection and try again.",
   dvErrGeneric: "Something went wrong: try again shortly.",
   dvActionFailed: "The action couldn’t be completed, try again.",
   dvPhoneLinked: "Mobile for codes",

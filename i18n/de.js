@@ -140,6 +140,8 @@ window.YE_TRANSLATIONS_DE = {
   dvErrSendFailed: "Der Code konnte nicht gesendet werden: Versuchen Sie es erneut.",
   dvErrDisabled: "Die Gerätebestätigung ist nicht aktiv.",
   dvErrStatus: "Dieses Gerät kann nicht überprüft werden. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+  dvErrUnauthorized: "Der Server hat Ihre Sitzung nicht erkannt: Melden Sie sich ab und erneut an.",
+  dvErrNetwork: "Der Bestätigungsdienst ist nicht erreichbar: Prüfen Sie die Verbindung und versuchen Sie es erneut.",
   dvErrGeneric: "Etwas ist schiefgelaufen: Versuchen Sie es gleich erneut.",
   dvActionFailed: "Der Vorgang konnte nicht abgeschlossen werden, versuchen Sie es erneut.",
   dvPhoneLinked: "Handy für Codes",

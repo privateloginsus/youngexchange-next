@@ -204,6 +204,8 @@ window.YE_TRANSLATIONS_IT = {
   dvErrSendFailed: "Non siamo riusciti a inviare il codice: riprova.",
   dvErrDisabled: "La verifica del dispositivo non è attiva.",
   dvErrStatus: "Non riusciamo a controllare questo dispositivo. Verifica la connessione e riprova.",
+  dvErrUnauthorized: "Il server non ha riconosciuto la tua sessione: esci e accedi di nuovo.",
+  dvErrNetwork: "Il servizio di verifica non è raggiungibile: controlla la connessione e riprova.",
   dvErrGeneric: "Qualcosa è andato storto: riprova tra poco.",
   dvActionFailed: "Impossibile completare l’operazione, riprova.",
   dvPhoneLinked: "Cellulare per i codici",

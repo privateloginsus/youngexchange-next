@@ -105,18 +105,18 @@ test('codice sbagliato e scaduto: messaggi chiari, caselle svuotate', async () =
   await h.flow.start();
   const nonce = h.s.codeNonce;
   await h.flow.verifyEmail('000000');
-  assert.deepEqual(h.s.error, { key: 'dvErrInvalidCode', vars: { n: 3 } });
+  assert.deepEqual(h.s.error, { key: 'dvErrInvalidCode', vars: { n: 3 }, code: 'invalid_code' });
   assert.ok(h.s.codeNonce > nonce);
   assert.equal(h.s.step, 'email');
   reply = { ok: false, error: 'expired' };
   await h.flow.verifyEmail('111111');
-  assert.deepEqual(h.s.error, { key: 'dvErrExpired' });
+  assert.deepEqual(h.s.error, { key: 'dvErrExpired', code: 'expired' });
   assert.equal(h.s.resend.email, 0, 'si può chiedere subito un nuovo codice');
   await h.flow.verifyEmail('12');
   assert.deepEqual(h.s.error, { key: 'dvErrCodeIncomplete' });
-  assert.deepEqual(D.errorInfo({ error: 'invalid_code', attempts_left: 1 }), { key: 'dvErrInvalidCodeLast' });
-  assert.deepEqual(D.errorInfo({ error: 'phone_in_use' }), { key: 'dvErrPhoneInUse' });
-  assert.deepEqual(D.errorInfo({ error: 'boom', message: 'stack trace' }), { key: 'dvErrGeneric' }, 'nessun dettaglio tecnico');
+  assert.deepEqual(D.errorInfo({ error: 'invalid_code', attempts_left: 1 }), { key: 'dvErrInvalidCodeLast', code: 'invalid_code' });
+  assert.deepEqual(D.errorInfo({ error: 'phone_in_use' }), { key: 'dvErrPhoneInUse', code: 'phone_in_use' });
+  assert.deepEqual(D.errorInfo({ error: 'boom', message: 'stack trace' }), { key: 'dvErrGeneric', code: 'boom' }, 'codice ricevuto, nessun altro dettaglio');
 });
 
 test('email poi cellulare nuovo, poi SMS: dispositivo verificato', async () => {
@@ -167,11 +167,30 @@ test('attesa tra gli invii e sessione scaduta', async () => {
   const h = harness({ statuses: [status()], replies: { send_email: { ok: false, error: 'cooldown', retry_after: 30 } } });
   await h.flow.start();
   assert.equal(h.s.error, null);
-  assert.deepEqual(h.s.info, { key: 'dvErrCooldown', vars: { s: 30 } });
+  assert.deepEqual(h.s.info, { key: 'dvErrCooldown', vars: { s: 30 }, code: 'cooldown' });
   assert.equal(h.s.resend.email, 30);
   const u = harness({ statuses: [status()], replies: { send_email: { ok: false, error: 'unauthorized' } } });
   await u.flow.start();
-  assert.equal(u.events.unauthorized, 1, 'unauthorized porta al login');
+  assert.equal(u.events.unauthorized, 0, 'nessuna uscita silenziosa');
+  assert.deepEqual(u.s.error, { key: 'dvErrUnauthorized', code: 'unauthorized' }, 'errore mostrato con il codice ricevuto');
+});
+
+test('errore sempre mostrato con il campo error e scritto nel log', async () => {
+  const logs = [];
+  const f = D.createFlow({ token: 'T'.repeat(43), lang: () => 'it', timers: fakeTimers(), rpc: async () => status(),
+    invoke: async () => ({ ok: false, error: 'boom_interno' }), onChange() {}, onDone() {}, log: (lvl, msg, data) => logs.push([lvl, msg, data]) });
+  await f.start();
+  assert.deepEqual(f.state.error, { key: 'dvErrGeneric', code: 'boom_interno' }, 'codice sconosciuto comunque visibile');
+  assert.ok(logs.some(([lvl, msg]) => lvl === 'error' && msg.includes('boom_interno')));
+  assert.ok(logs.some(([, msg]) => msg.includes('send_email')));
+  assert.equal(JSON.stringify(D.safeForLog({ ok: false, error: 'x', device_token: 'abc', code: '123456', phone: '+39333' })), JSON.stringify({ ok: false, error: 'x', device_token: '[nascosto]', code: '[nascosto]', phone: '[nascosto]' }));
+});
+
+test('motivo dello stato in console', () => {
+  assert.match(D.statusReason(D.normStatus({ mode: 'off' })), /spenta/);
+  assert.match(D.statusReason(D.normStatus({ mode: 'email', trusted: true })), /già fidato/);
+  assert.match(D.statusReason(D.normStatus({ mode: 'email_sms', email_ok: true })), /senza send_email/);
+  assert.match(D.statusReason(D.normStatus({ mode: 'email_sms' })), /send_email/);
 });
 
 test('incolla del codice nelle 6 caselle', () => {

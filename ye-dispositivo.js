@@ -112,25 +112,39 @@
     return p.code + d;
   }
 
-  // Esito della funzione → chiave del messaggio tradotto (mai dettagli tecnici).
+  // Esito della funzione → messaggio tradotto + codice ricevuto nel campo error (mostrato tra parentesi).
   const ERROR_KEYS = {
+    unauthorized: 'dvErrUnauthorized', network: 'dvErrNetwork',
     expired: 'dvErrExpired', too_many_attempts: 'dvErrTooMany', no_code: 'dvErrNoCode', rate_limited: 'dvErrRateLimited',
     email_first: 'dvErrEmailFirst', invalid_phone: 'dvErrInvalidPhone', country_not_supported: 'dvErrCountry',
     phone_in_use: 'dvErrPhoneInUse', phone_locked: 'dvErrPhoneLocked', send_failed: 'dvErrSendFailed', disabled: 'dvErrDisabled'
   };
   function errorInfo(r) {
     const code = r && typeof r.error === 'string' ? r.error : '';
-    if (code === 'invalid_code') {
-      const n = Math.round(Number(r.attempts_left));
-      if (!(r.attempts_left != null && n >= 0)) return { key: 'dvErrInvalidCodeNoCount' };
-      if (n === 0) return { key: 'dvErrTooMany' };
-      return n === 1 ? { key: 'dvErrInvalidCodeLast' } : { key: 'dvErrInvalidCode', vars: { n } };
-    }
-    if (code === 'cooldown') {
-      const sec = Math.round(Number(r.retry_after));
-      return { key: 'dvErrCooldown', vars: { s: sec > 0 ? sec : RESEND_SECONDS } };
-    }
-    return { key: ERROR_KEYS[code] || 'dvErrGeneric' };
+    const info = (() => {
+      if (code === 'invalid_code') {
+        const n = Math.round(Number(r.attempts_left));
+        if (!(r.attempts_left != null && n >= 0)) return { key: 'dvErrInvalidCodeNoCount' };
+        if (n === 0) return { key: 'dvErrTooMany' };
+        return n === 1 ? { key: 'dvErrInvalidCodeLast' } : { key: 'dvErrInvalidCode', vars: { n } };
+      }
+      if (code === 'cooldown') {
+        const sec = Math.round(Number(r.retry_after));
+        return { key: 'dvErrCooldown', vars: { s: sec > 0 ? sec : RESEND_SECONDS } };
+      }
+      return { key: ERROR_KEYS[code] || 'dvErrGeneric' };
+    })();
+    if (code) info.code = code.slice(0, 80);
+    return info;
+  }
+  // Copia della risposta senza dati sensibili, per la console.
+  const SECRET_KEYS = /^(device_token|p_token|token|code|otp|phone|access_token|refresh_token|jwt|secret)$/i;
+  function safeForLog(o) {
+    if (!o || typeof o !== 'object') return o;
+    if (Array.isArray(o)) return o.map(safeForLog);
+    const out = {};
+    for (const [k, v] of Object.entries(o)) out[k] = SECRET_KEYS.test(k) ? '[nascosto]' : v && typeof v === 'object' ? safeForLog(v) : v;
+    return out;
   }
   function normResult(d) {
     const o = one(d);
@@ -173,13 +187,14 @@
   }
 
   // ---------- Flusso della verifica (indipendente dal DOM) ----------
-  // o = {rpc(name, args) → data, invoke(body) → risposta, token, lang(), timers?, onChange(state), onDone(), onUnauthorized()}
+  // o = {rpc(name, args) → data, invoke(body) → risposta, token, lang(), timers?, onChange(state), onDone(), log?(level, msg, data)}
   function createFlow(o) {
     const T = o.timers || { setInterval: (f, ms) => setInterval(f, ms), clearInterval: id => clearInterval(id) };
     const s = { step: 'loading', status: null, steps: ['email', 'sms'], busy: false, error: null, info: null,
       resend: { email: 0, sms: 0 }, phoneMasked: '', registering: false, remember: true, codeNonce: 0, trustedByServer: false };
     const timers = { email: null, sms: null };
     let alive = true;
+    const log = typeof o.log === 'function' ? o.log : () => {};
     const emit = () => { if (alive && o.onChange) o.onChange(s); };
     const stop = ch => { if (timers[ch] != null) T.clearInterval(timers[ch]); timers[ch] = null; };
     const countdown = (ch, sec) => {
@@ -200,8 +215,9 @@
     async function loadStatus() { setStatus(normStatus(await o.rpc('ye_device_status', { p_token: o.token }))); return s.status; }
 
     async function handleError(r, ch) {
-      if (r.error === 'unauthorized') { alive = false; stop('email'); stop('sms'); o.onUnauthorized(); return; }
       const info = errorInfo(r);
+      log('error', 'risposta non ok da ' + FUNCTION + ' (error = ' + (info.code || '—') + ')', safeForLog(r));
+      // unauthorized: il messaggio resta visibile; l'utente può uscire con "Esci" e accedere di nuovo.
       if (r.error === 'cooldown') { countdown(ch, info.vars.s); s.info = info; s.error = null; return; }
       if (r.error === 'disabled') {
         try { if (!needsVerification(await loadStatus())) { finish(); return; } } catch (e) { /* messaggio sotto */ }
@@ -217,7 +233,7 @@
       const r = await call(action, extra);
       s.busy = false; s.info = null;
       if (!alive) return r;
-      if (r.ok) { s.info = { key: 'dvCodeSent' }; countdown(ch, RESEND_SECONDS); }
+      if (r.ok) { log('info', action + ': ok', safeForLog(r)); s.info = { key: 'dvCodeSent' }; countdown(ch, RESEND_SECONDS); }
       else await handleError(r, ch);
       emit();
       return r;
@@ -235,7 +251,7 @@
       s.busy = false;
       if (!alive) return;
       if (s.trustedByServer || (st && !needsVerification(st))) { stop('email'); stop('sms'); s.step = 'done'; s.error = null; s.info = null; emit(); return; }
-      if (!st) { s.error = { key: 'dvErrStatus' }; emit(); return; }
+      if (!st) { s.error = { key: 'dvErrStatus', code: 'ye_device_status' }; emit(); return; }
       if (ch === 'email' && st.mode === 'email_sms') { st.email_ok = true; await enterSms(); return; }
       s.error = { key: 'dvErrGeneric' }; emit();
     }
@@ -251,10 +267,17 @@
     async function start(pre) {
       alive = true; s.error = null; s.info = null; s.step = 'loading'; s.trustedByServer = false; emit();
       try { if (pre) setStatus(pre); else await loadStatus(); }
-      catch (e) { s.step = 'error'; s.error = { key: 'dvErrStatus' }; emit(); return; }
-      if (!needsVerification(s.status)) { finish(); return; }
-      if (firstStep(s.status) === 'sms') { await enterSms(); return; }
+      catch (e) {
+        log('error', 'ye_device_status non riuscita', { code: e && e.code, message: e && e.message });
+        s.step = 'error'; s.error = { key: 'dvErrStatus', code: String((e && (e.code || e.message)) || 'ye_device_status').slice(0, 80) }; emit(); return;
+      }
+      if (!needsVerification(s.status)) { log('info', 'verifica non necessaria: nessun codice inviato'); finish(); return; }
+      if (firstStep(s.status) === 'sms') {
+        log('info', 'email_ok = true: il passaggio email viene saltato (nessun send_email), si passa all’SMS');
+        await enterSms(); return;
+      }
       s.step = 'email'; s.codeNonce++; emit();
+      log('info', 'passaggio email: chiamo ' + FUNCTION + ' con action send_email');
       await send('email', 'send_email');
     }
     async function submitPhone(prefix, raw) {
@@ -286,8 +309,16 @@
     };
   }
 
+  // Perché la verifica serve o no, in parole semplici (per la console).
+  function statusReason(st) {
+    if (!st) return 'stato non disponibile';
+    if (st.mode === 'off') return "verifica spenta (mode = 'off'): nessun codice viene inviato";
+    if (st.trusted) return 'dispositivo già fidato (trusted = true) per questo identificativo: nessun codice viene inviato';
+    if (firstStep(st) === 'sms') return 'verifica richiesta (mode = ' + st.mode + '), ma email_ok = true: si parte dall’SMS senza send_email';
+    return 'verifica richiesta (mode = ' + st.mode + '): si parte dall’email con send_email';
+  }
   const pure = { STORAGE_KEY, HEADER, RESEND_SECONDS, PREFIXES, newToken, loadToken, stripFunctionHeader, normStatus, needsVerification, stepList, firstStep,
-    maskEmail, maskPhone, normalizePhone, errorInfo, normResult, fillDigits, deviceName, normDevices, createFlow, isDeviceError: e => REQUIRED_RE.test(errText(e)) };
+    maskEmail, maskPhone, normalizePhone, errorInfo, normResult, safeForLog, statusReason, fillDigits, deviceName, normDevices, createFlow, isDeviceError: e => REQUIRED_RE.test(errText(e)) };
   function errText(e) {
     if (e == null) return '';
     if (typeof e === 'string') return e;
@@ -314,17 +345,62 @@
     if (r.error) throw r.error;
     return r.data;
   }
-  async function invoke(body) {
-    const r = await ctx.sb.functions.invoke(FUNCTION, { body });
-    if (r.data != null && !r.error) return r.data;
-    const res = r.error && r.error.context;
-    if (res && typeof res.json === 'function') {
-      try { return await (typeof res.clone === 'function' ? res.clone() : res).json(); }
-      catch (e) { if (res.status === 401) return { ok: false, error: 'unauthorized' }; }
-    }
-    return { ok: false, error: 'unknown' };
+  // Diagnostica in console: mai token, codici o numero completo.
+  function log(level, msg, data) {
+    const c = root.console;
+    if (!c) return;
+    const f = level === 'error' ? c.error : level === 'warn' ? c.warn : c.info;
+    if (data === undefined) f.call(c, '[YEDevice] ' + msg); else f.call(c, '[YEDevice] ' + msg, data);
   }
-  const deviceFetch = (input, init) => root.fetch(input, stripFunctionHeader(input, init));
+  async function invoke(body) {
+    log('info', 'invoke ' + FUNCTION, { action: body.action, lang: body.lang, device_token: body.device_token ? 'presente (' + String(body.device_token).length + ' caratteri)' : 'ASSENTE',
+      code: body.code ? 'presente' : undefined, phone: body.phone ? 'presente' : undefined, remember: body.remember });
+    let r;
+    try { r = await ctx.sb.functions.invoke(FUNCTION, { body }); }
+    catch (e) { log('error', 'invoke non riuscita', { name: e && e.name, message: e && e.message }); return { ok: false, error: 'network' }; }
+    const res = r.response || (r.error && r.error.context);
+    const status = res && typeof res.status === 'number' ? res.status : null;
+    if (r.data != null && !r.error) {
+      log('info', 'risposta ' + FUNCTION + ' HTTP ' + status, safeForLog(one(r.data)));
+      return r.data;
+    }
+    if (res && typeof res.json === 'function') {
+      try {
+        const data = await (typeof res.clone === 'function' ? res.clone() : res).json();
+        log('warn', 'risposta ' + FUNCTION + ' HTTP ' + status, safeForLog(data));
+        if (data && typeof data === 'object' && typeof data.error === 'string') return data;
+        return Object.assign({}, data, { ok: false, error: data && (data.code || data.message) ? String(data.code || data.message) : 'http_' + status });
+      } catch (e) { /* corpo non JSON */ }
+      log('error', 'risposta ' + FUNCTION + ' HTTP ' + status + ' senza JSON');
+      return { ok: false, error: 'http_' + status };
+    }
+    // Richiesta mai arrivata alla funzione (rete, CORS, funzione non raggiungibile).
+    log('error', FUNCTION + ' non raggiungibile', { name: r.error && r.error.name, message: r.error && r.error.message });
+    return { ok: false, error: 'network' };
+  }
+  // Riepilogo di Authorization senza il token: tipo, ruolo e scadenza del JWT.
+  function authSummary(h) {
+    const v = h && h.get ? h.get('Authorization') : null;
+    if (!v) return 'ASSENTE';
+    const tok = v.replace(/^Bearer\s+/i, '');
+    if (/^sb_(publishable|secret)_/.test(tok)) return 'Bearer chiave API (NON è il JWT dell’utente)';
+    const parts = tok.split('.');
+    if (parts.length !== 3) return 'Bearer non JWT';
+    try {
+      const p = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return 'Bearer JWT (role = ' + p.role + ', aal = ' + (p.aal || '—') + ', scade ' + new Date(p.exp * 1000).toISOString() + ')';
+    } catch (e) { return 'Bearer JWT non leggibile'; }
+  }
+  const deviceFetch = (input, init) => {
+    const next = stripFunctionHeader(input, init);
+    const url = typeof input === 'string' ? input : input && (input.url || input.href) || '';
+    if (isFunctionUrl(url) && root.Headers) {
+      const h = new root.Headers(next && next.headers);
+      log('info', 'richiesta ' + ((next && next.method) || 'GET') + ' ' + String(url).split('?')[0], {
+        intestazioni: Array.from(h.keys()), Authorization: authSummary(h), 'x-ye-device': h.has(HEADER) ? 'presente' : 'tolta (il codice è nel corpo: device_token)' });
+    }
+    return root.fetch(input, next);
+  };
 
   // ---- Schermata "Verifica di sicurezza" ----
   function createView(handlers) {
@@ -456,8 +532,9 @@
       state = s;
       el.setAttribute('aria-busy', String(!!s.busy));
       const err = q('#yedvErr'), info = q('#yedvInfo');
-      if (err) err.textContent = s.error ? t(s.error.key, s.error.vars) : '';
-      if (info) info.textContent = !s.error && s.info ? t(s.info.key, s.info.vars) : '';
+      const withCode = m => t(m.key, m.vars) + (m.code ? ' (' + m.code + ')' : '');
+      if (err) err.textContent = s.error ? withCode(s.error) : '';
+      if (info) info.textContent = !s.error && s.info ? withCode(s.info) : '';
       const codes = q('.yedv-codes');
       if (codes) codes.classList.toggle('bad', !!s.error && /Code|Expired|TooMany|NoCode/.test(s.error.key));
       const rs = q('#yedvResend'), left = s.resend[s.step === 'sms' ? 'sms' : 'email'];
@@ -524,10 +601,9 @@
     const promise = new Promise(r => { resolve = r; });
     pending = { promise, resolve, reverify: !!(opts && opts.reverify), hash: location.hash };
     flow = createFlow({
-      rpc, invoke, token: TOKEN, lang,
+      rpc, invoke, token: TOKEN, lang, log,
       onChange: s => { if (view) view.update(s); },
-      onDone: () => close(true),
-      onUnauthorized: () => { signOut(); }
+      onDone: () => close(true)
     });
     view = createView({
       email: () => gateEmail || (ctx.email && ctx.email()) || '',
@@ -543,11 +619,20 @@
 
   // Dopo l'accesso (app.js enter): true = si può entrare; false = l'utente è uscito.
   async function ensure(opts) {
-    if (!ctx || !ctx.sb || !TOKEN) return true;
+    if (!ctx || !ctx.sb) { log('warn', 'controllo saltato: client Supabase non disponibile'); return true; }
+    if (!TOKEN) { log('warn', 'controllo saltato: identificativo del dispositivo non creato (crypto non disponibile)'); return true; }
     gateEmail = opts && opts.email ? String(opts.email) : '';
     if (pending) return pending.promise;
-    let status = null;
-    try { status = normStatus(await rpc('ye_device_status', { p_token: TOKEN })); } catch (e) { status = null; }
+    let status = null, raw;
+    try {
+      raw = await rpc('ye_device_status', { p_token: TOKEN });
+      status = normStatus(raw);
+      log('info', 'ye_device_status', safeForLog(status));
+      log('info', statusReason(status));
+    } catch (e) {
+      log('error', 'ye_device_status non valida o non riuscita', raw !== undefined ? { risposta: safeForLog(one(raw)) } : { code: e && e.code, message: e && e.message });
+      status = null;
+    }
     if (status && !needsVerification(status)) return true;
     return openGate(status);
   }
@@ -557,7 +642,8 @@
     if (!ctx || pending || Date.now() - lastErrAt < 2000) return;
     lastErrAt = Date.now();
     let status = null;
-    try { status = normStatus(await rpc('ye_device_status', { p_token: TOKEN })); } catch (e) { status = null; }
+    try { status = normStatus(await rpc('ye_device_status', { p_token: TOKEN })); log('info', 'operazione rifiutata dal server; ye_device_status', safeForLog(status)); log('info', statusReason(status)); }
+    catch (e) { log('error', 'ye_device_status non riuscita', { code: e && e.code, message: e && e.message }); status = null; }
     if (pending) return;
     if (status && !needsVerification(status)) { if (ctx.toast) ctx.toast(t('dvRequired')); return; }
     openGate(status, { reverify: true });

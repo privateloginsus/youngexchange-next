@@ -140,6 +140,8 @@ window.YE_TRANSLATIONS_FR = {
   dvErrSendFailed: "Nous n’avons pas pu envoyer le code : réessayez.",
   dvErrDisabled: "La vérification de l’appareil n’est pas active.",
   dvErrStatus: "Impossible de vérifier cet appareil. Vérifiez votre connexion et réessayez.",
+  dvErrUnauthorized: "Le serveur n’a pas reconnu votre session : déconnectez-vous puis reconnectez-vous.",
+  dvErrNetwork: "Le service de vérification est injoignable : vérifiez votre connexion et réessayez.",
   dvErrGeneric: "Un problème est survenu : réessayez dans un instant.",
   dvActionFailed: "Impossible de terminer l’opération, réessayez.",
   dvPhoneLinked: "Mobile pour les codes",
