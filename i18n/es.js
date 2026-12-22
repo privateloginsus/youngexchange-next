@@ -183,6 +183,10 @@ window.YE_TRANSLATIONS_ES = {
   dvAdmResetSub: "El cliente tendrá que registrar de nuevo el móvil y verificar cada dispositivo en el próximo acceso.",
   dvAdmResetDone: "Verificación restablecida.",
   sourceMap: {
+    'Copia riferimento': 'Copiar referencia',
+    'Hash transazione': 'Hash de transacción',
+    'Documento interno generato da YoungExchange.': 'Documento interno generado por YoungExchange.',
+    'Non costituisce certificazione fiscale o bancaria.': 'No constituye una certificación fiscal o bancaria.',
     'Modalità grafico': 'Estilo del gráfico', 'Aggiornamento': 'Actualización', 'Mercato aperto': 'Mercado abierto',
     'Mercato fermo': 'Mercado cerrado', 'Prezzo non disponibile': 'Precio no disponible', 'Storico': 'Historial',
     'Ultime candele': 'Últimas velas', 'trascina per navigare': 'arrastre para navegar',

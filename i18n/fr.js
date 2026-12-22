@@ -183,6 +183,10 @@ window.YE_TRANSLATIONS_FR = {
   dvAdmResetSub: "Le client devra enregistrer à nouveau son mobile et vérifier chaque appareil à la prochaine connexion.",
   dvAdmResetDone: "Vérification réinitialisée.",
   sourceMap: {
+    'Copia riferimento': 'Copier la référence',
+    'Hash transazione': 'Hash de transaction',
+    'Documento interno generato da YoungExchange.': 'Document interne généré par YoungExchange.',
+    'Non costituisce certificazione fiscale o bancaria.': 'Ce document ne constitue pas une attestation fiscale ou bancaire.',
     'Modalità grafico': 'Style du graphique', 'Aggiornamento': 'Actualisation', 'Mercato aperto': 'Marché ouvert',
     'Mercato fermo': 'Marché fermé', 'Prezzo non disponibile': 'Prix indisponible', 'Storico': 'Historique',
     'Ultime candele': 'Derniers chandeliers', 'trascina per navigare': 'faites glisser pour naviguer',

@@ -183,6 +183,10 @@ window.YE_TRANSLATIONS_DE = {
   dvAdmResetSub: "Der Kunde muss sein Handy erneut registrieren und bei der nächsten Anmeldung jedes Gerät bestätigen.",
   dvAdmResetDone: "Bestätigung zurückgesetzt.",
   sourceMap: {
+    'Copia riferimento': 'Referenz kopieren',
+    'Hash transazione': 'Transaktions-Hash',
+    'Documento interno generato da YoungExchange.': 'Internes Dokument von YoungExchange.',
+    'Non costituisce certificazione fiscale o bancaria.': 'Dies ist keine steuerliche oder Bankbescheinigung.',
     'Modalità grafico': 'Diagrammstil', 'Aggiornamento': 'Aktualisierung', 'Mercato aperto': 'Markt geöffnet',
     'Mercato fermo': 'Markt geschlossen', 'Prezzo non disponibile': 'Preis nicht verfügbar', 'Storico': 'Verlauf',
     'Ultime candele': 'Letzte Kerzen', 'trascina per navigare': 'zum Navigieren ziehen',

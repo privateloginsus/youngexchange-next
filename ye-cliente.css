@@ -184,6 +184,33 @@ table.yc-t tbody tr.ye-mkt-row.is-no-price{opacity:.55}
 .yc-df{padding:12px 18px;border-top:1px solid var(--yc-line)}
 .yc-x{background:none;border:0;color:var(--yc-mut);font-size:24px;cursor:pointer;line-height:1;padding:2px 6px;width:auto;margin:0}
 .yc-x:hover{color:#fff}
+/* Dettaglio attività: scontrino */
+.yc-dr.yc-receipt-drawer{top:50%;right:auto;left:50%;width:min(420px,calc(100% - 32px));height:auto;max-height:calc(100dvh - 32px);overflow:auto;display:block;background:#081a11;border:1px solid #1c3a2a;border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.4);color:#e7f3ec;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;transform:translate(-50%,-46%);opacity:0;transition:opacity .2s,transform .2s,visibility 0s .2s}
+.yc-dr.yc-receipt-drawer.on{transform:translate(-50%,-50%);opacity:1;transition:opacity .2s,transform .2s}
+.yc-receipt-close{position:absolute;top:14px;right:16px;width:auto;margin:0;padding:0;border:0;background:none;color:#7f9a8c;font-size:20px;line-height:1;cursor:pointer}
+.yc-receipt-top{padding:22px 24px 18px;text-align:center;border-bottom:1px dashed #1f3f2d}
+.yc-receipt-icon{width:44px;height:44px;margin:0 auto 10px;border-radius:50%;background:#0d2117;border:1px solid #28e08a66;display:flex;align-items:center;justify-content:center;color:#28e08a}
+.yc-receipt-icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.yc-receipt-top h2{font-size:16px;margin:0 0 4px}
+.yc-receipt-amount{font:700 26px 'Courier New',monospace;color:#28e08a;margin:10px 0 4px;overflow-wrap:anywhere}
+.yc-receipt-pill{display:inline-block;font-size:11.5px;font-weight:700;letter-spacing:.02em;color:#28e08a;background:#0d2117;border:1px solid #28e08a55;border-radius:20px;padding:4px 12px;margin-top:6px}
+.yc-receipt-icon.wr,.yc-receipt-pill.wr{color:#f3c25b;border-color:#f3c25b66;background:#211c0d}
+.yc-receipt-icon.er,.yc-receipt-pill.er{color:#ff6b6f;border-color:#ff6b6f66;background:#210f10}
+.yc-receipt-icon.mu,.yc-receipt-pill.mu{color:#a7bcb0;border-color:#7f9a8c66;background:#152019}
+.yc-receipt-body{padding:16px 24px 6px}
+.yc-receipt-row{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:10px 0;border-bottom:1px dotted #15271c;font-size:13.5px}
+.yc-receipt-row:last-child{border-bottom:0}
+.yc-receipt-row>span:first-child{color:#7f9a8c;flex-shrink:0}
+.yc-receipt-value{min-width:0;text-align:right;font-weight:600;overflow-wrap:anywhere}
+.yc-receipt-value.mono{font:400 12.5px 'Courier New',monospace;color:#9fd9bb;word-break:break-all}
+.yc-receipt-perf{height:10px;background:radial-gradient(circle,#05100b 4px,transparent 4.5px) 0 -5px/16px 10px repeat-x}
+.yc-receipt-footer{padding:16px 24px 22px;text-align:center}
+.yc-receipt-note{font-size:11px;color:#7f9a8c;margin:0 0 14px;line-height:1.5}
+.yc-receipt-actions{display:flex;gap:10px}
+.yc-receipt-actions button{flex:1;min-width:0;width:auto;margin:0;padding:11px;border:1px solid #1c3a2a;border-radius:10px;background:transparent;color:#e7f3ec;font-size:13px;font-weight:700;cursor:pointer}
+.yc-receipt-actions button.primary{background:linear-gradient(180deg,#38f29e,#1fcf85);border:0;color:#06150e}
+.yc-receipt-actions button:disabled{opacity:.45;cursor:not-allowed}
+.yc-receipt-drawer button:focus-visible{outline:2px solid #80ffd0;outline-offset:2px}
 .yc-dr details{border:1px solid var(--yc-line);border-radius:12px;padding:11px 14px;margin-bottom:8px;background:rgba(0,10,7,.35)}
 .yc-dr summary{cursor:pointer;font-weight:500}
 .yc-dr details p{margin:8px 0 2px;color:var(--yc-mut);white-space:pre-line}

@@ -954,7 +954,7 @@ const ycDash=v=>{const s=v==null?'':String(v).trim();return s?esc(s):'—'};
 // --- Pannello laterale (Assistenza, scheda moneta, dettaglio attività) ---
 let ycDrawerClose=null,ycDrawerOpener=null,ycDrawerClear=0,ycPage='',ycHash='';
 function ycNavMark(key){document.querySelectorAll('#nav a').forEach(a=>{const on=a.dataset.page===key;a.classList.toggle('active',on);if(on)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
-function ycDrawer(title,body,{foot='',wide=false,onClose=null}={}){
+function ycDrawer(title,body,{foot='',wide=false,onClose=null,receipt=false}={}){
  let ov=$('ycOverlay'),dr=$('ycDrawer');
  if(!dr){
   ov=document.createElement('div');ov.id='ycOverlay';ov.className='yc-ov';
@@ -969,7 +969,8 @@ function ycDrawer(title,body,{foot='',wide=false,onClose=null}={}){
  clearTimeout(ycDrawerClear);
  if(dr.classList.contains('on')){const f=ycDrawerClose;ycDrawerClose=null;if(f)f()}else ycDrawerOpener=document.activeElement;
  dr.classList.toggle('wide',wide);
- dr.innerHTML='<div class="yc-dh"><h2 id="ycDrawerTitle">'+title+'</h2><button type="button" class="yc-x" aria-label="Chiudi" data-yc-close>×</button></div><div class="yc-db" id="ycDrawerBody">'+body+'</div>'+(foot?'<div class="yc-df">'+foot+'</div>':'');
+ dr.classList.toggle('yc-receipt-drawer',receipt);
+ dr.innerHTML=receipt?body:'<div class="yc-dh"><h2 id="ycDrawerTitle">'+title+'</h2><button type="button" class="yc-x" aria-label="Chiudi" data-yc-close>×</button></div><div class="yc-db" id="ycDrawerBody">'+body+'</div>'+(foot?'<div class="yc-df">'+foot+'</div>':'');
  dr.querySelector('[data-yc-close]').onclick=()=>ycCloseDrawer();
  ycDrawerClose=onClose;ov.classList.add('on');dr.classList.add('on');
  setTimeout(()=>{if(dr.classList.contains('on')&&!dr.contains(document.activeElement))dr.querySelector('[data-yc-close]')?.focus({preventScroll:true})},40);
@@ -1095,9 +1096,9 @@ async function activity(){
  if(internal.error)console.warn('Depositi interni non disponibili:',internal.error.message);
  if(location.hash.slice(1).split('?')[0]!=='activity'||!$('ycActivity'))return;
  ycActRows=[
-  ...(ops.data||[]).map(r=>({src:'Richiesta operativa',type:r.operation_type,currency:r.currency,amount:r.amount,status:r.status,at:r.created_at,ref:r.id,reason:ycReason(r),dest:r.destination_address||r.destination||''})),
-  ...(reqs.data||[]).map(r=>({src:'Richiesta del cliente',type:r.kind||r.operation_type,currency:r.currency,amount:r.amount,status:r.status,at:r.created_at,ref:r.reference||r.id,reason:ycReason(r),dest:r.destination||'',target:r.target||''})),
-  ...(internal.data||[]).map(r=>({src:'Deposito registrato',type:'internal_deposit',currency:r.currency,amount:r.amount,status:'registered',at:r.created_at,ref:r.reference||'',reason:''}))
+  ...(ops.data||[]).map(r=>({src:'Richiesta operativa',type:r.operation_type,currency:r.currency,amount:r.amount,status:r.status,at:r.created_at,ref:r.id,reason:ycReason(r),dest:r.destination_address||r.destination||'',tx_hash:r.tx_hash})),
+  ...(reqs.data||[]).map(r=>({src:'Richiesta del cliente',type:r.kind||r.operation_type,currency:r.currency,amount:r.amount,status:r.status,at:r.created_at,ref:r.reference||r.id,reason:ycReason(r),dest:r.destination||'',target:r.target||'',tx_hash:r.tx_hash})),
+  ...(internal.data||[]).map(r=>({src:'Deposito registrato',type:'internal_deposit',currency:r.currency,amount:r.amount,status:'registered',at:r.created_at,ref:r.reference||'',reason:'',tx_hash:r.tx_hash}))
  ].sort((x,y)=>new Date(y.at)-new Date(x.at));
  ycRenderActivity();
  const led=$('ycLedger');
@@ -1115,8 +1116,13 @@ function ycRenderActivity(){
 }
 function ycActDetail(r){
  const [label,cls]=ycStatus(r.status);
- const kv=[['Tipo',esc(ycTypeLabel(r.type))],['Importo',esc(ycAmount(r))],['Stato','<span class="yc-b '+cls+'">'+esc(label)+'</span>'],...(r.reason?[['Motivo',esc(r.reason)]]:[]),['Data',esc(ycDate(r.at))],['Origine',esc(r.src)],...(r.dest?[['Destinazione','<span class="yc-mono">'+esc(r.dest)+'</span>']]:[]),...(r.target?[['Asset desiderato',esc(r.target)]]:[]),['Riferimento',r.ref?'<span class="yc-mono">'+esc(r.ref)+'</span>':'—']];
- ycDrawer(esc(ycTypeLabel(r.type)),'<div class="yc-kv">'+kv.map(([k,v])=>'<span>'+k+'</span><div>'+v+'</div>').join('')+'</div>'+(r.status==='approved'?'<p class="yc-mut" style="margin:14px 0 0">L’approvazione non equivale all’esecuzione di un trasferimento esterno.</p>':''));
+ const title=ycTypeLabel(r.type),hash=r.tx_hash==null?'':String(r.tx_hash).trim();
+ const icon=cls==='ok'?'M5 13l4 4L19 7':cls==='wr'?'M12 6v6l4 2':cls==='er'?'M6 6l12 12M18 6L6 18':'M12 7v5m0 4h.01';
+ const kv=[['Tipo',esc(title)],...(r.reason?[['Motivo',esc(r.reason)]]:[]),['Data',esc(ycDate(r.at))],['Origine',esc(r.src)],...(r.dest?[['Destinazione',esc(r.dest),true]]:[]),...(r.target?[['Asset desiderato',esc(r.target)]]:[]),['Riferimento',r.ref?esc(r.ref):'—',true],...(hash?[['Hash transazione',esc(hash),true]]:[])];
+ const body='<button type="button" class="yc-receipt-close" aria-label="Chiudi" data-yc-close>×</button><div class="yc-receipt-top"><div class="yc-receipt-icon '+cls+'">'+ycSvg(icon)+'</div><h2 id="ycDrawerTitle">'+esc(title)+'</h2><div class="yc-receipt-amount" data-ye-i18n-manual>'+esc(ycAmount(r))+'</div><span class="yc-receipt-pill '+cls+'">'+esc(label)+'</span></div><div class="yc-receipt-body">'+kv.map(([k,v,mono])=>'<div class="yc-receipt-row"><span>'+k+'</span><span class="yc-receipt-value'+(mono?' mono':'')+'"'+(mono?' data-ye-i18n-manual':'')+'>'+v+'</span></div>').join('')+'</div><div class="yc-receipt-perf" aria-hidden="true"></div><div class="yc-receipt-footer">'+(r.status==='approved'?'<p class="yc-receipt-note">L’approvazione non equivale all’esecuzione di un trasferimento esterno.</p>':'')+'<p class="yc-receipt-note">Documento interno generato da YoungExchange.<br>Non costituisce certificazione fiscale o bancaria.</p><div class="yc-receipt-actions"><button type="button" data-yc-copy'+(r.ref?'':' disabled')+'>Copia riferimento</button><button type="button" class="primary" data-yc-done>Chiudi</button></div></div>';
+ const dr=ycDrawer(esc(title),body,{receipt:true});
+ dr.querySelector('[data-yc-done]').onclick=()=>ycCloseDrawer();
+ dr.querySelector('[data-yc-copy]').onclick=async()=>{try{await navigator.clipboard.writeText(String(r.ref));toast('Copiato ✓')}catch(e){toast('Copia non riuscita: copia il dato manualmente.')}};
 }
 function ycConfirm({title,text,ok='Conferma'}){
  return new Promise(resolve=>{
