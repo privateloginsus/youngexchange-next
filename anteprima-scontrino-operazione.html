@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>Anteprima - Scontrino operazione</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  :root{
+    --bg:#05100b;
+    --panel:#0a1a12;
+    --border:#1c3a2a;
+    --green:#28e08a;
+    --green-dim:#9fd9bb;
+    --text:#e7f3ec;
+    --muted:#7f9a8c;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at 20% 0%, rgba(40,224,138,.07), transparent 45%),
+      var(--bg);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    color:var(--text);
+    padding:32px 16px 64px;
+  }
+  .wrap{max-width:420px;margin:0 auto;}
+  h1{font-size:17px;margin:0 0 4px;}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 20px;line-height:1.5;}
+  .toggle{
+    display:flex;gap:8px;margin-bottom:22px;
+  }
+  .toggle button{
+    flex:1;
+    background:#0a1a12;
+    border:1px solid var(--border);
+    color:var(--green-dim);
+    padding:9px;
+    border-radius:10px;
+    font-size:12.5px;
+    cursor:pointer;
+  }
+  .toggle button.active{
+    background:#0d2117;
+    border-color:var(--green);
+    color:var(--green);
+    font-weight:700;
+  }
+
+  /* ===== scontrino ===== */
+  .receipt{
+    position:relative;
+    background:#081a11;
+    border:1px solid var(--border);
+    border-radius:18px;
+    padding:0;
+    box-shadow:0 20px 60px rgba(0,0,0,.4);
+  }
+  .receipt-top{
+    padding:22px 24px 18px;
+    text-align:center;
+    border-bottom:1px dashed #1f3f2d;
+  }
+  .close{
+    position:absolute;
+    top:14px; right:16px;
+    color:var(--muted);
+    font-size:16px;
+    cursor:pointer;
+  }
+  .status-icon{
+    width:44px;height:44px;
+    margin:0 auto 10px;
+    border-radius:50%;
+    background:#0d2117;
+    border:1px solid #28e08a66;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .status-icon svg{width:22px;height:22px;}
+  .receipt-top h2{
+    font-size:16px;margin:0 0 4px;
+  }
+  .amount{
+    font-family:'Courier New',monospace;
+    font-size:26px;
+    font-weight:700;
+    color:var(--green);
+    margin:10px 0 4px;
+  }
+  .status-pill{
+    display:inline-block;
+    font-size:11.5px;
+    font-weight:700;
+    letter-spacing:.02em;
+    color:#28e08a;
+    background:#0d2117;
+    border:1px solid #28e08a55;
+    border-radius:20px;
+    padding:4px 12px;
+    margin-top:6px;
+  }
+
+  .receipt-body{
+    padding:16px 24px 6px;
+  }
+  .row{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:12px;
+    padding:10px 0;
+    border-bottom:1px dotted #15271c;
+    font-size:13.5px;
+  }
+  .row:last-child{border-bottom:none;}
+  .row .label{color:var(--muted);}
+  .row .value{
+    text-align:right;
+    font-weight:600;
+    word-break:break-all;
+  }
+  .row .value.mono{
+    font-family:'Courier New',monospace;
+    font-weight:400;
+    color:var(--green-dim);
+    font-size:12.5px;
+  }
+  .row.hash-row{
+    display:none;
+  }
+  .row.hash-row.show{
+    display:flex;
+  }
+
+  .receipt-footer{
+    padding:16px 24px 22px;
+    text-align:center;
+  }
+  .footer-note{
+    font-size:11px;
+    color:var(--muted);
+    margin:0 0 14px;
+    line-height:1.5;
+  }
+  .actions{
+    display:flex;
+    gap:10px;
+  }
+  .actions button{
+    flex:1;
+    padding:11px;
+    border-radius:10px;
+    font-size:13px;
+    font-weight:700;
+    cursor:pointer;
+    border:1px solid var(--border);
+    background:transparent;
+    color:var(--text);
+  }
+  .actions button.primary{
+    background:linear-gradient(180deg,#38f29e,#1fcf85);
+    border:none;
+    color:#06150e;
+  }
+
+  /* perforazione decorativa in cima, stile scontrino */
+  .perf{
+    height:10px;
+    background:
+      radial-gradient(circle, var(--bg) 4px, transparent 4.5px) 0 -5px / 16px 10px repeat-x;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Anteprima — Dettaglio operazione in stile scontrino</h1>
+  <p class="sub">Clicca i pulsanti per vedere la versione con e senza hash della transazione.</p>
+
+  <div class="toggle">
+    <button id="btnWith" class="active">Con hash (deposito cripto)</button>
+    <button id="btnWithout">Senza hash (es. EUR)</button>
+  </div>
+
+  <div class="receipt">
+    <div class="close">✕</div>
+    <div class="receipt-top">
+      <div class="status-icon">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M5 13l4 4L19 7" stroke="#28e08a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </div>
+      <h2>Accredito interno</h2>
+      <div class="amount" id="amountVal">+4,23884881 ETH</div>
+      <div class="status-pill">Registrato sul conto</div>
+    </div>
+
+    <div class="receipt-body">
+      <div class="row"><span class="label">Tipo</span><span class="value">Accredito interno</span></div>
+      <div class="row"><span class="label">Data</span><span class="value">22/12/2026, 15:02</span></div>
+      <div class="row"><span class="label">Origine</span><span class="value">Deposito registrato</span></div>
+      <div class="row"><span class="label">Riferimento</span><span class="value mono">SSSRTER444</span></div>
+      <div class="row hash-row show" id="hashRow">
+        <span class="label">Hash transazione</span>
+        <span class="value mono" id="hashVal">8f3a7c21e9b04d6f…c21a9e21c4</span>
+      </div>
+    </div>
+
+    <div class="perf"></div>
+
+    <div class="receipt-footer">
+      <p class="footer-note">Documento interno generato da YoungExchange.<br>Non costituisce certificazione fiscale o bancaria.</p>
+      <div class="actions">
+        <button type="button">Copia riferimento</button>
+        <button type="button" class="primary">Chiudi</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const btnWith = document.getElementById('btnWith');
+  const btnWithout = document.getElementById('btnWithout');
+  const hashRow = document.getElementById('hashRow');
+  const amountVal = document.getElementById('amountVal');
+
+  btnWith.addEventListener('click', () => {
+    btnWith.classList.add('active');
+    btnWithout.classList.remove('active');
+    hashRow.classList.add('show');
+    amountVal.textContent = '+4,23884881 ETH';
+  });
+  btnWithout.addEventListener('click', () => {
+    btnWithout.classList.add('active');
+    btnWith.classList.remove('active');
+    hashRow.classList.remove('show');
+    amountVal.textContent = '+1.000,00 EUR';
+  });
+</script>
+</body>
+</html>
