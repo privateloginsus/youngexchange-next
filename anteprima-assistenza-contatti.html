@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<title>Anteprima - Assistenza Contatti</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+  :root{
+    --bg:#05100b;
+    --panel:#0a1a12;
+    --border:#1c3a2a;
+    --green:#28e08a;
+    --green-dim:#9fd9bb;
+    --text:#e7f3ec;
+    --muted:#7f9a8c;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at 15% 0%, rgba(40,224,138,.07), transparent 45%),
+      var(--bg);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    color:var(--text);
+    padding:32px 16px 64px;
+  }
+  .wrap{max-width:460px;margin:0 auto;}
+  h1{font-size:16px;margin:0 0 20px;color:var(--muted);font-weight:600;}
+
+  .modal{
+    background:#081a11;
+    border:1px solid var(--border);
+    border-radius:18px;
+    box-shadow:0 20px 60px rgba(0,0,0,.4);
+  }
+  .modal-head{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    padding:20px 22px 14px;
+  }
+  .modal-head h2{font-size:17px;margin:0;}
+  .close{color:var(--muted);font-size:16px;cursor:pointer;}
+
+  .tabs{
+    display:flex;
+    gap:4px;
+    padding:0 22px 14px;
+    border-bottom:1px solid #15271c;
+  }
+  .tabs span{
+    font-size:13px;
+    color:var(--muted);
+    padding:6px 10px 10px;
+    cursor:pointer;
+  }
+  .tabs span.active{
+    color:var(--text);
+    font-weight:700;
+    border-bottom:2px solid var(--green);
+  }
+
+  .status-bar{
+    margin:18px 22px 0;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    background:#0d2117;
+    border:1px solid #28e08a44;
+    border-radius:10px;
+    padding:10px 12px;
+    font-size:12.5px;
+  }
+  .status-dot{
+    width:8px;height:8px;border-radius:50%;
+    background:var(--green);
+    box-shadow:0 0 6px var(--green);
+  }
+  .status-bar.closed .status-dot{
+    background:#e0a93b;
+    box-shadow:0 0 6px #e0a93b;
+  }
+  .status-bar b{color:var(--green);}
+  .status-bar.closed b{color:#e0c88a;}
+
+  .list{padding:16px 22px 22px;}
+  .item{
+    display:flex;
+    align-items:flex-start;
+    gap:12px;
+    padding:14px 0;
+    border-bottom:1px solid #10231a;
+  }
+  .item:last-child{border-bottom:none;}
+  .icon{
+    width:34px;height:34px;
+    flex:0 0 34px;
+    border-radius:9px;
+    background:#0d2117;
+    border:1px solid #1f3f2d;
+    display:flex;align-items:center;justify-content:center;
+  }
+  .icon svg{width:16px;height:16px;stroke:var(--green);}
+  .item .label{font-size:11.5px;color:var(--muted);margin-bottom:3px;}
+  .item .value{font-size:14px;font-weight:600;color:var(--text);}
+  .item .value.link{color:var(--green);}
+  .item .sub{font-size:12px;color:var(--muted);margin-top:2px;}
+
+  .toggle{display:flex;gap:8px;margin-bottom:18px;}
+  .toggle button{
+    flex:1;background:#0a1a12;border:1px solid var(--border);
+    color:var(--green-dim);padding:8px;border-radius:10px;font-size:12px;cursor:pointer;
+  }
+  .toggle button.active{background:#0d2117;border-color:var(--green);color:var(--green);font-weight:700;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Anteprima — Assistenza / Contatti</h1>
+
+  <div class="toggle">
+    <button id="btnOpen" class="active">Mostra: assistenza aperta</button>
+    <button id="btnClosed">Mostra: assistenza chiusa</button>
+  </div>
+
+  <div class="modal">
+    <div class="modal-head">
+      <h2>Assistenza</h2>
+      <div class="close">✕</div>
+    </div>
+    <div class="tabs">
+      <span>Chat</span><span>FAQ</span><span>Richieste</span><span class="active">Contatti</span>
+    </div>
+
+    <div class="status-bar" id="statusBar">
+      <div class="status-dot"></div>
+      <span>Assistenza <b id="statusText">aperta ora</b></span>
+    </div>
+
+    <div class="list">
+      <div class="item">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none"><path d="M3 7l9 6 9-6M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1z" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div>
+          <div class="label">Email</div>
+          <div class="value link">youngexchange@pec-dev.it</div>
+        </div>
+      </div>
+
+      <div class="item">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.8 19.8 0 01-8.63-3.07 19.5 19.5 0 01-6-6 19.8 19.8 0 01-3.07-8.67A2 2 0 014.11 2h3a2 2 0 012 1.72c.12.9.33 1.78.63 2.62a2 2 0 01-.45 2.11L8.1 9.62a16 16 0 006 6l1.17-1.17a2 2 0 012.11-.45c.84.3 1.72.51 2.62.63A2 2 0 0122 16.92z" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div>
+          <div class="label">Telefono</div>
+          <div class="value">+39 06 8715 3493</div>
+        </div>
+      </div>
+
+      <div class="item">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke-width="1.6"/><path d="M12 7v5l3 3" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div>
+          <div class="label">Orari</div>
+          <div class="value">Dal lunedì al venerdì, 9:00–19:00</div>
+          <div class="sub">Ora italiana (CET/CEST)</div>
+        </div>
+      </div>
+
+      <div class="item">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none"><path d="M13 2L4.5 12.5H11L10 22l9-11.5H12.5L13 2z" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <div>
+          <div class="label">Tempi di risposta</div>
+          <div class="value">Quasi immediati in orario di apertura</div>
+        </div>
+      </div>
+
+      <div class="item">
+        <div class="icon"><svg viewBox="0 0 24 24" fill="none"><path d="M21 10c0 6-9 12-9 12s-9-6-9-12a9 9 0 0118 0z" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><circle cx="12" cy="10" r="2.6" stroke-width="1.6"/></svg></div>
+        <div>
+          <div class="label">Sede</div>
+          <div class="value">Torino, Italia</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const btnOpen = document.getElementById('btnOpen');
+  const btnClosed = document.getElementById('btnClosed');
+  const statusBar = document.getElementById('statusBar');
+  const statusText = document.getElementById('statusText');
+
+  btnOpen.addEventListener('click', () => {
+    btnOpen.classList.add('active'); btnClosed.classList.remove('active');
+    statusBar.classList.remove('closed');
+    statusText.textContent = 'aperta ora';
+  });
+  btnClosed.addEventListener('click', () => {
+    btnClosed.classList.add('active'); btnOpen.classList.remove('active');
+    statusBar.classList.add('closed');
+    statusText.textContent = 'chiusa, riapre lunedì alle 9:00';
+  });
+</script>
+</body>
+</html>
