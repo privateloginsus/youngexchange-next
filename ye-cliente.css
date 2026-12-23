@@ -203,9 +203,7 @@ table.yc-t tbody tr.ye-mkt-row.is-no-price{opacity:.55}
 .yc-receipt-row>span:first-child{color:#7f9a8c;flex-shrink:0}
 .yc-receipt-value{min-width:0;text-align:right;font-weight:600;overflow-wrap:anywhere}
 .yc-receipt-value.mono{font:400 12.5px 'Courier New',monospace;color:#9fd9bb;word-break:break-all}
-.yc-receipt-perf{height:10px;background:radial-gradient(circle,#05100b 4px,transparent 4.5px) 0 -5px/16px 10px repeat-x}
-.yc-receipt-footer{padding:16px 24px 22px;text-align:center}
-.yc-receipt-note{font-size:11px;color:#7f9a8c;margin:0 0 14px;line-height:1.5}
+.yc-receipt-footer{padding:32px 24px 22px;text-align:center}
 .yc-receipt-actions{display:flex;gap:10px}
 .yc-receipt-actions button{flex:1;min-width:0;width:auto;margin:0;padding:11px;border:1px solid #1c3a2a;border-radius:10px;background:transparent;color:#e7f3ec;font-size:13px;font-weight:700;cursor:pointer}
 .yc-receipt-actions button.primary{background:linear-gradient(180deg,#38f29e,#1fcf85);border:0;color:#06150e}

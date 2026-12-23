@@ -67,6 +67,8 @@ vm.runInContext('let ycActRows=[];' + activitySource + detailSource + ';this.row
   assert.match(receipt.body, /Hash transazione/);
   assert.match(receipt.body, /&lt;hash&gt;&amp;/);
   assert.doesNotMatch(receipt.body, /<hash>/);
+  assert.doesNotMatch(receipt.body, /Documento interno generato da YoungExchange/);
+  assert.doesNotMatch(receipt.body, /yc-receipt-perf/);
   assert.match(receipt.body, /yc-receipt-icon ok/);
   await buttons['[data-yc-copy]'].onclick();
   assert.equal(copied, 'ref-internal');
@@ -80,7 +82,7 @@ vm.runInContext('let ycActRows=[];' + activitySource + detailSource + ';this.row
   assert.match(receipt.body, /yc-receipt-icon wr/);
   assert.match(receipt.body, /withdraw-hash/);
   context.detail(rows.find(r => r.ref === 'ref-client'));
-  assert.match(receipt.body, /L’approvazione non equivale/);
+  assert.doesNotMatch(receipt.body, /L’approvazione non equivale/);
   context.detail(rows.find(r => !r.ref));
   assert.doesNotMatch(receipt.body, /Hash transazione/);
   assert.match(receipt.body, /data-yc-copy disabled/);
